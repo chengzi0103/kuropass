@@ -724,6 +724,7 @@
 
   function updateCheckoutAvailabilityHint() {
     const hint = el("billCheckoutHint");
+    const providerSelect = el("billCheckoutProvider");
     if (!hint) return;
     if (!relayHealth.online) {
       hint.textContent = "请先确认上方同步节点在线；也可连接官方 sync.kuropass.com 查看套餐并核销 M0 兑换码。";
@@ -734,10 +735,31 @@
       return;
     }
     const providers = relayHealth.checkoutProviders || [];
+    const providerLabels = {
+      creem: "Creem (Card / Apple Pay)",
+      paddle: "Paddle (Card / PayPal)",
+    };
+    if (providerSelect && providers.length > 0) {
+      const prevValue = providerSelect.value;
+      providerSelect.replaceChildren();
+      for (const p of providers) {
+        const key = String(p).toLowerCase();
+        const opt = document.createElement("option");
+        opt.value = key;
+        opt.textContent = providerLabels[key] || key.toUpperCase();
+        providerSelect.appendChild(opt);
+      }
+      if (providers.map((p) => String(p).toLowerCase()).includes(prevValue)) {
+        providerSelect.value = prevValue;
+      }
+    }
     if (providers.length === 0) {
       hint.textContent = "当前云节点未启用在线 MoR 卡通道；个人冷启动请使用上方「M0 兑换码核销」即时激活。";
     } else {
-      hint.textContent = `当前节点已就绪 MoR 收款通道：${providers.map((p) => p.toUpperCase()).join(" / ")} · 支持 Visa / Mastercard / PayPal 与 14 天全额退款。`;
+      const methods = providers.map((p) => String(p).toLowerCase()).includes("paddle")
+        ? "信用卡 / Apple Pay / PayPal"
+        : "信用卡 / Apple Pay";
+      hint.textContent = `当前节点已就绪 MoR 收款通道：${providers.map((p) => String(p).toUpperCase()).join(" / ")} · 支持 ${methods} 与 14 天全额退款。`;
     }
   }
 
