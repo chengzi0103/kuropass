@@ -115,8 +115,8 @@ case "$MODE" in
     build_macos_ffi
     cd "$APP_DIR"
     flutter pub get
-    echo "==> Preparing macOS App Store Archive (com.kuropass.app, Team J374W8U78M)"
-    flutter build macos --release --config-only --dart-define=KUROPASS_APP_STORE=true
+    echo "==> Preparing macOS App Store Archive (com.kuropass.app, Team J374W8U78M, Build ${KUROPASS_BUILD_NUMBER:-1})"
+    flutter build macos --release --config-only --build-number="${KUROPASS_BUILD_NUMBER:-1}" --dart-define=KUROPASS_APP_STORE=true
     ARCHIVE_PATH="$APP_DIR/build/macos/archive/KuroPass.xcarchive"
     mkdir -p "$(dirname "$ARCHIVE_PATH")"
     xcodebuild \
@@ -124,9 +124,12 @@ case "$MODE" in
       -scheme Runner \
       -configuration Release \
       -archivePath "$ARCHIVE_PATH" \
+      -allowProvisioningUpdates \
       archive \
       DEVELOPMENT_TEAM=J374W8U78M \
       CODE_SIGN_STYLE=Automatic \
+      CODE_SIGN_IDENTITY="Apple Development" \
+      FLUTTER_BUILD_NUMBER="${KUROPASS_BUILD_NUMBER:-1}" \
       KUROPASS_MACOS_ENTITLEMENTS=Runner/AppStore.entitlements
     echo "macOS Archive ready at: $ARCHIVE_PATH"
     echo "Open in Xcode Organizer (open \"$ARCHIVE_PATH\") to distribute to Mac App Store."
