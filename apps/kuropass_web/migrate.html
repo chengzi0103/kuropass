@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zero-Trace Password Migration: Bitwarden, 1Password, Chrome &amp; 2FA · KuroPass</title>
+  <meta name="description" content="Migrate passwords, TOTP 2FA seeds, Google Authenticator QR codes, .env API secrets, and SSH keys into KuroPass without leaving plaintext exports behind." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://kuropass.com/migrate.html" />
+  <link rel="alternate" hreflang="en" href="https://kuropass.com/migrate.html" />
+  <link rel="alternate" hreflang="zh-CN" href="https://kuropass.com/zh/migrate.html" />
+  <link rel="alternate" hreflang="x-default" href="https://kuropass.com/migrate.html" />
+  <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms.txt" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="KuroPass" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="zh_CN" />
+  <meta property="og:title" content="Zero-Trace Password Migration: Bitwarden, 1Password, Chrome &amp; 2FA" />
+  <meta property="og:description" content="Import Bitwarden vaults, Google Authenticator QR exports, .env files, and SSH keys cleanly into encrypted KuroPass storage." />
+  <meta property="og:url" content="https://kuropass.com/migrate.html" />
+  <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="KuroPass Zero-Trace Password Migration Guide" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Zero-Trace Password Migration · KuroPass" />
+  <meta name="twitter:description" content="Move from Bitwarden, 1Password, Chrome CSV, Google Authenticator, and .env in minutes." />
+  <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="styles.css?v=8" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "HowTo",
+        "name": "Zero-Trace Migration from Bitwarden & 2FA into KuroPass",
+        "description": "Unlock your existing vault inside a 0700 ephemeral directory, import credentials and TOTP seeds locally, and wipe all temporary plaintext files automatically.",
+        "step": [
+          {
+            "@type": "HowToStep",
+            "position": 1,
+            "name": "Initialize your local KuroPass vault",
+            "text": "Run kuropass init --email you@kuropass.com (or register on kuropass.com/account.html) and store your KPR1 offline recovery code."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 2,
+            "name": "Run the zero-trace Bitwarden wrapper",
+            "text": "Execute bash scripts/migrate_bitwarden.sh to unlock Bitwarden CLI inside a private 0700 temporary directory without permanent plaintext exports."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 3,
+            "name": "Import 2FA codes, .env bundles, and SSH keys",
+            "text": "Scan Google Authenticator otpauth-migration:// QR codes and run kuropass import-env .env --repo <url> --env dev."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 4,
+            "name": "Verify tamper-evident audit chain & browser host",
+            "text": "Run kuropass audit-verify and kuropass install-chrome-host, then let 30s encrypted sync propagate across devices."
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Does scripts/migrate_bitwarden.sh leave unencrypted passwords on my hard drive?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. The script creates a mode 0700 ephemeral temporary directory, imports vault records and TOTP secrets into XChaCha20-Poly1305 SQLite storage, and securely removes temporary files via an exit trap even if interrupted."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can KuroPass import Google Authenticator QR transfers?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Both the mobile/desktop importers and CLI support Google Authenticator otpauth-migration:// payloads alongside standard TOTP secrets."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I migrate plaintext .env files safely?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Run kuropass import-env .env --repo github.com/team/app --env dev. KuroPass automatically separates API keys (api_secret) from plain configuration bundles (env_bundle) and binds them to your Git repository."
+            }
+          }
+        ]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://kuropass.com/" },
+          { "@type": "ListItem", "position": 2, "name": "Zero-Trace Migration", "item": "https://kuropass.com/migrate.html" }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body data-page="migrate">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="index.html" class="brand">
+        <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+        <span>KuroPass</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="index.html" data-i18n="nav.home">Home</a>
+        <a href="compare.html" data-i18n="nav.compare">Compare</a>
+        <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+        <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+        <a href="security.html" data-i18n="nav.security">Security</a>
+        <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+        <a href="sync.html" data-i18n="nav.sync">Sync</a>
+        <a href="account.html" data-i18n="nav.account">Account</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="sync.html" class="relay-pill" title="Zero-knowledge sync relay">
+          <span class="status-dot" id="relayDot"></span>
+          <span id="relayPillText" data-i18n="relay.checking">Checking sync.kuropass.com…</span>
+        </a>
+        <a href="zh/migrate.html" class="lang-btn" hreflang="zh-CN" aria-label="切换简体中文迁移指南">中文</a>
+        <a href="downloads.html" class="btn btn-light btn-sm" data-i18n="nav.cta">Get KuroPass</a>
+        <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="Open menu" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-drawer hidden" id="mobileDrawer" aria-label="Mobile navigation">
+    <a href="index.html" data-i18n="nav.home">Home</a>
+    <a href="compare.html" data-i18n="nav.compare">Compare</a>
+    <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+    <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+    <a href="security.html" data-i18n="nav.security">Security</a>
+    <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+    <a href="sync.html" data-i18n="nav.sync">Sync</a>
+    <a href="account.html" data-i18n="nav.account">Account</a>
+    <div class="mobile-drawer-row">
+      <a href="zh/migrate.html" class="btn btn-dark btn-block" hreflang="zh-CN">中文</a>
+      <a href="downloads.html" class="btn btn-light btn-block" data-i18n="nav.cta">Get KuroPass</a>
+    </div>
+  </nav>
+
+  <main>
+    <section class="subhero">
+      <div class="wrap subhero-inner">
+        <div class="seo-lead-stack">
+          <nav class="breadcrumb" aria-label="Breadcrumb">
+            <a href="index.html">Home</a>
+            <span class="breadcrumb-sep">/</span>
+            <span aria-current="page">Zero-Trace Migration</span>
+          </nav>
+          <span class="badge-pill">Bitwarden · 1Password · 2FA · .env · SSH</span>
+          <h1 class="subhero-title">Migrate passwords, 2FA, and .env secrets without plaintext traces</h1>
+          <p class="subhero-lead">
+            Import Bitwarden JSON/CSV exports, Google Authenticator transfer QR codes, local <code>~/.ssh</code> identities, and repository <code>.env</code> secrets directly into encrypted XChaCha20-Poly1305 custody.
+          </p>
+          <div class="geo-tldr">
+            <span class="geo-tldr-label">Zero-Trace Guarantee</span>
+            <p>
+              <code>bash scripts/migrate_bitwarden.sh</code> eliminates dangling CSV/JSON backups in your Downloads folder by staging inside an isolated <code>0700</code> ephemeral workspace that shreds all temporary artifacts automatically on exit or failure.
+            </p>
+          </div>
+          <div class="hero-actions hero-actions-start">
+            <a href="downloads.html" class="btn btn-light">Download Clients</a>
+            <a href="compare.html" class="btn btn-dark">Compare Vaults</a>
+          </div>
+        </div>
+
+        <div data-ui class="reveal">
+          <div class="ui-head">
+            <span class="ui-title">One-Command Bitwarden Import</span>
+            <button type="button" class="copy-mini" data-copy="bash scripts/migrate_bitwarden.sh">Copy</button>
+          </div>
+          <div class="ui-code-box">
+            <div class="ui-code-label">0700 Ephemeral Pipeline</div>
+            <pre class="ui-code">$ bash scripts/migrate_bitwarden.sh
+# Prompts unlock -> exports JSON in RAM/0700 tmp
+# Imports logins, notes &amp; 2FA TOTP into SQLite
+# Shreds temporary export via trap EXIT
+$ kuropass audit-verify</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sheet">
+      <div class="wrap sheet-stack">
+        <section aria-labelledby="stepsTitle">
+          <div class="highlights-head reveal">
+            <h2 id="stepsTitle" class="section-heading">4-step zero-trace migration workflow</h2>
+          </div>
+
+          <div class="step-grid">
+            <article class="step-card reveal">
+              <span class="step-num">1</span>
+              <h3>Initialize your vault &amp; recovery code</h3>
+              <p>Create your account locally with <code>kuropass init --email you@kuropass.com</code> or inside the desktop/mobile app, and save your offline <code>KPR1</code> recovery code (or optional <code>VL1</code> 2SKD SecretKey).</p>
+            </article>
+
+            <article class="step-card reveal">
+              <span class="step-num">2</span>
+              <h3>Run the zero-trace Bitwarden script</h3>
+              <p>Execute <code>bash scripts/migrate_bitwarden.sh</code> (supports existing cloud logins and <code>--file</code> local imports) or <code>kuropass import-bitwarden &lt;file&gt;</code> for direct JSON/CSV parsing.</p>
+            </article>
+
+            <article class="step-card reveal">
+              <span class="step-num">3</span>
+              <h3>Consolidate 2FA, .env &amp; ~/.ssh keys</h3>
+              <p>Scan Google Authenticator <code>otpauth-migration://</code> transfer QR codes in the desktop/mobile app, classify <code>.env</code> secrets via <code>kuropass import-env</code>, and import local <code>~/.ssh</code> keys.</p>
+            </article>
+
+            <article class="step-card reveal">
+              <span class="step-num">4</span>
+              <h3>Register browser AutoFill &amp; verify audit ledger</h3>
+              <p>Run <code>kuropass install-chrome-host</code> for <code>Alt+Shift+V</code> MV3 AutoFill and run <code>kuropass audit-verify</code> to confirm SHA-256 chain integrity across all imported items.</p>
+            </article>
+          </div>
+        </section>
+
+        <section aria-labelledby="formatsTitle">
+          <div class="highlights-head reveal">
+            <h2 id="formatsTitle" class="section-heading">Supported import sources &amp; classification</h2>
+          </div>
+
+          <div class="grid-2">
+            <article class="surface-card reveal">
+              <h3>Bitwarden, 1Password &amp; Browser CSVs</h3>
+              <p>Supports Bitwarden JSON, encrypted JSON, and standard CSV password exports (Chrome, Edge, Brave, 1Password) including folders, URIs, notes, and TOTP seeds.</p>
+              <div data-ui class="ui-bento-inner">
+                <pre class="ui-code">$ kuropass import-bitwarden vault-export.json
+# Or import CSV exports via desktop/mobile Import Wizard
+# Shred plaintext CSV after kuropass import finishes</pre>
+              </div>
+            </article>
+
+            <article class="surface-card reveal">
+              <h3>Developer .env &amp; Google 2FA Migration</h3>
+              <p><code>kuropass import-env</code> separates high-sensitivity API credentials (<code>api_secret</code>) from non-secret config bundles (<code>env_bundle</code>) and binds them to TOFU-trusted Git worktrees.</p>
+              <div data-ui class="ui-bento-inner">
+                <pre class="ui-code">$ kuropass import-env .env --repo github.com/team/app --env dev
+[kuropass] 4 api_secret + 9 env_bundle records sealed
+# Also decodes Google Authenticator otpauth-migration:// QR URIs</pre>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section aria-labelledby="checklistTitle">
+          <div class="callout-card reveal">
+            <h2 id="checklistTitle">Post-migration hardening checklist</h2>
+            <ul class="check-list">
+              <li>Confirm all devices sync automatically over 30-second zero-knowledge cursors (<code>sync.kuropass.com</code> or self-hosted <code>veyl-relay</code>).</li>
+              <li>Store your offline <code>KPR1</code> recovery code (and <code>VL1</code> SecretKey if opted in) outside cloud storage.</li>
+              <li>Run <code>kuropass trust .</code> inside active Git repositories so shell hooks replace leftover plaintext <code>.env</code> files cleanly.</li>
+              <li>Delete any legacy browser-saved passwords once Chrome MV3 AutoFill (<code>Alt+Shift+V</code>) is verified active.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section aria-labelledby="migrateFaqTitle">
+          <div class="highlights-head reveal">
+            <h2 id="migrateFaqTitle" class="section-heading">Migration FAQ</h2>
+            <a href="faq.html" class="text-link">View all 16 Q&amp;As</a>
+          </div>
+          <div class="faq-list reveal">
+            <details class="faq-item">
+              <summary>Does scripts/migrate_bitwarden.sh leave unencrypted passwords on my hard drive?</summary>
+              <div class="faq-answer">
+                <p>No. The script creates a mode <code>0700</code> ephemeral temporary directory, imports vault records and TOTP secrets into XChaCha20-Poly1305 SQLite storage, and securely removes temporary files via an exit trap even if interrupted.</p>
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>Can KuroPass import Google Authenticator QR transfers?</summary>
+              <div class="faq-answer">
+                <p>Yes. Both the mobile/desktop importers and CLI support Google Authenticator <code>otpauth-migration://</code> payloads alongside standard TOTP secrets.</p>
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>How do I migrate plaintext .env files safely?</summary>
+              <div class="faq-answer">
+                <p>Run <code>kuropass import-env .env --repo github.com/team/app --env dev</code>. KuroPass automatically separates API keys (<code>api_secret</code>) from plain configuration bundles (<code>env_bundle</code>) and binds them to your Git repository.</p>
+              </div>
+            </details>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand-col">
+          <a href="index.html" class="brand">
+            <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+            <span>KUROPASS</span>
+          </a>
+          <p class="footer-brand-note" data-i18n="footer.tagline">Open-Core Rust (MIT / Apache-2.0) · Zero-plaintext password manager &amp; AI Agent gateway</p>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupProduct">Password Manager</h2>
+          <div class="footer-group-links">
+            <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+            <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+            <a href="security.html" data-i18n="nav.security">Security</a>
+            <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+            <a href="sync.html" data-i18n="nav.sync">Sync</a>
+            <a href="account.html" data-i18n="nav.account">Account</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupResources">Guides &amp; Specs</h2>
+          <div class="footer-group-links">
+            <a href="secrets-management.html" data-i18n="footer.secrets">Secrets Management</a>
+            <a href="compare.html" data-i18n="footer.compare">Compare Vaults</a>
+            <a href="ai-agent-secrets.html" data-i18n="footer.aiSecrets">AI Agent Secrets</a>
+            <a href="migrate.html" data-i18n="footer.migrate">Zero-Trace Migration</a>
+            <a href="faq.html" data-i18n="footer.faq">FAQ</a>
+            <a href="llms.txt" data-i18n="footer.llms">llms.txt</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupTools">Verify &amp; Locale</h2>
+          <div class="footer-group-links">
+            <a href="privacy.html" data-i18n="footer.privacy">Privacy Policy</a>
+            <a href="downloads/checksums.txt" data-i18n="footer.checksums">SHA-256 Checksums</a>
+            <a href="https://sync.kuropass.com/_veyl/sync/health" data-i18n="footer.health">Relay Health</a>
+            <a href="zh/migrate.html" hreflang="zh-CN" data-i18n="footer.zhSite">简体中文版</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
+        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <script src="i18n.js?v=8"></script>
+  <script src="app.js?v=7"></script>
+</body>
+</html>

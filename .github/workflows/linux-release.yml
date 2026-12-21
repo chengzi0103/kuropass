@@ -1,0 +1,89 @@
+name: Linux Release Build & Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux desktop & test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang cmake ninja-build pkg-config \
+            libgl1-mesa-dri libgtk-3-dev liblzma-dev libsecret-1-dev libjsoncpp-dev lld llvm \
+            dbus-x11 desktop-file-utils file x11-utils xdg-utils xvfb
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Flutter 3.38.7
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.7'
+          channel: 'stable'
+          cache: true
+
+      - name: Run Rust workspace tests
+        run: cargo test --workspace
+
+      - name: Run Flutter analyze & widget tests
+        working-directory: apps/veyl_app
+        run: |
+          flutter config --enable-linux-desktop
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Build Linux CLI bundle
+        run: bash scripts/build_linux_cli.sh
+
+      - name: Build Linux Desktop GUI bundle
+        run: bash scripts/build_linux.sh
+
+      - name: Smoke-test Linux CLI & GUI bundles
+        run: |
+          set -euo pipefail
+          WORK="$(mktemp -d)"
+          tar -xzf apps/kuropass_web/downloads/KuroPass-cli-linux-x86_64.tar.gz -C "$WORK"
+          PREFIX="$WORK/prefix" "$WORK"/KuroPass-cli-linux-x86_64/install.sh
+          for b in kuropass kuropassd kuropass-relay kuropass-native-host; do
+            ! ldd "$WORK/prefix/bin/$b" | grep -q "not found"
+          done
+          "$WORK/prefix/bin/kuropass" --db "$WORK/cli.db" --password "LinuxCiPass#2026!" init --email "ci@kuropass-test.com" --json >/dev/null
+          "$WORK/prefix/bin/kuropass" --db "$WORK/cli.db" --password "LinuxCiPass#2026!" audit-verify
+
+          tar -xzf apps/kuropass_web/downloads/KuroPass-linux-x86_64.tar.gz -C "$WORK"
+          HOME="$WORK/home" PREFIX="$WORK/home/.local" "$WORK"/KuroPass-linux-x86_64/install.sh
+          ! ldd "$WORK/home/.local/share/kuropass-desktop/kuropass-gui" | grep -q "not found"
+          ! ldd "$WORK/home/.local/share/kuropass-desktop/lib/libveyl_ffi.so" | grep -q "not found"
+          HOME="$WORK/home" XDG_DATA_HOME="$WORK/home/.local/share" \
+            LIBGL_ALWAYS_SOFTWARE=1 dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
+              set -euo pipefail
+              "$HOME/.local/bin/kuropass-gui" >/tmp/gui.log 2>&1 &
+              PID=$!
+              for _ in $(seq 1 20); do
+                if [ -f "$XDG_DATA_HOME/kuropass/kuropass.db" ]; then break; fi
+                sleep 0.5
+              done
+              kill -0 "$PID"
+              test -f "$XDG_DATA_HOME/kuropass/kuropass.db"
+              "$HOME/.local/bin/kuropass-gui" "kuropass://share/ci-test#frag"
+              sleep 1
+              kill "$PID" || true
+            '
+          sha256sum apps/kuropass_web/downloads/KuroPass-*linux-x86_64.tar.gz > apps/kuropass_web/downloads/SHA256SUMS.linux
+          rm -rf "$WORK"
+
+      - name: Upload Linux release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuropass-linux-x86_64
+          path: |
+            apps/kuropass_web/downloads/KuroPass-cli-linux-x86_64.tar.gz
+            apps/kuropass_web/downloads/KuroPass-linux-x86_64.tar.gz
+            apps/kuropass_web/downloads/SHA256SUMS.linux

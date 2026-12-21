@@ -1,0 +1,48 @@
+# Rust
+/target
+**/*.rs.bk
+
+# Vault data, backups, shares & secrets
+*.db
+*.db-wal
+*.db-shm
+*.veylshare
+*.veylbackup
+*.kuroshare
+*.kurobackup
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+
+# Compiled native FFI artifacts & release bundles
+*.dylib
+*.so
+*.a
+*.dll
+apps/kuropass_web/downloads/*.zip
+apps/kuropass_web/downloads/*.apk
+apps/kuropass_web/downloads/*.tar.gz
+
+# Flutter / CocoaPods / Xcode / Gradle generated
+apps/veyl_app/.dart_tool/
+apps/veyl_app/build/
+apps/veyl_app/**/ephemeral/
+apps/veyl_app/**/.symlinks/
+apps/veyl_app/**/Pods/
+apps/veyl_app/android/.gradle/
+apps/veyl_app/android/local.properties
+apps/veyl_app/ios/Flutter/Generated.xcconfig
+apps/veyl_app/.flutter-plugins
+apps/veyl_app/.flutter-plugins-dependencies
+
+# OS
+.DS_Store
+
+# Web build dependencies
+node_modules/

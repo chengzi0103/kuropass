@@ -1,0 +1,276 @@
+name: Release Multi-Platform Binaries
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: Optional release summary for latest.json
+        required: false
+        default: ""
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux desktop & test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang cmake ninja-build pkg-config \
+            libgl1-mesa-dri libgtk-3-dev liblzma-dev libsecret-1-dev libjsoncpp-dev lld llvm \
+            dbus-x11 desktop-file-utils file x11-utils xdg-utils xvfb
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Flutter 3.38.7
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.7'
+          channel: 'stable'
+          cache: true
+
+      - name: Run Rust workspace tests
+        run: cargo test --workspace
+
+      - name: Run Flutter analyze & widget tests
+        working-directory: apps/veyl_app
+        run: |
+          flutter config --enable-linux-desktop
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Build Linux CLI bundle
+        run: bash scripts/build_linux_cli.sh
+
+      - name: Build Linux Desktop GUI bundle
+        run: bash scripts/build_linux.sh
+
+      - name: Smoke-test Linux CLI & GUI bundles
+        run: |
+          set -euo pipefail
+          WORK="$(mktemp -d)"
+          tar -xzf apps/kuropass_web/downloads/KuroPass-cli-linux-x86_64.tar.gz -C "$WORK"
+          PREFIX="$WORK/prefix" "$WORK"/KuroPass-cli-linux-x86_64/install.sh
+          for b in kuropass kuropassd kuropass-relay kuropass-native-host; do
+            ! ldd "$WORK/prefix/bin/$b" | grep -q "not found"
+          done
+          "$WORK/prefix/bin/kuropass" --version
+          "$WORK/prefix/bin/kuropass" --db "$WORK/cli.db" --password "LinuxCiPass#2026!" init --email "ci@kuropass-test.com" --json >/dev/null
+          "$WORK/prefix/bin/kuropass" --db "$WORK/cli.db" --password "LinuxCiPass#2026!" audit-verify
+
+          tar -xzf apps/kuropass_web/downloads/KuroPass-linux-x86_64.tar.gz -C "$WORK"
+          HOME="$WORK/home" PREFIX="$WORK/home/.local" "$WORK"/KuroPass-linux-x86_64/install.sh
+          ! ldd "$WORK/home/.local/share/kuropass-desktop/kuropass-gui" | grep -q "not found"
+          ! ldd "$WORK/home/.local/share/kuropass-desktop/lib/libveyl_ffi.so" | grep -q "not found"
+          HOME="$WORK/home" XDG_DATA_HOME="$WORK/home/.local/share" \
+            LIBGL_ALWAYS_SOFTWARE=1 dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
+              set -euo pipefail
+              "$HOME/.local/bin/kuropass-gui" >/tmp/gui.log 2>&1 &
+              PID=$!
+              for _ in $(seq 1 20); do
+                if [ -f "$XDG_DATA_HOME/kuropass/kuropass.db" ]; then break; fi
+                sleep 0.5
+              done
+              kill -0 "$PID"
+              test -f "$XDG_DATA_HOME/kuropass/kuropass.db"
+              "$HOME/.local/bin/kuropass-gui" "kuropass://share/ci-test#frag"
+              sleep 1
+              kill "$PID" || true
+            '
+          rm -rf "$WORK"
+
+      - name: Upload Linux release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuropass-linux-x86_64
+          path: |
+            apps/kuropass_web/downloads/KuroPass-cli-linux-x86_64.tar.gz
+            apps/kuropass_web/downloads/KuroPass-linux-x86_64.tar.gz
+
+  macos-arm64:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Flutter 3.38.7
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.7'
+          channel: 'stable'
+          cache: true
+
+      - name: Build macOS CLI bundle
+        run: bash scripts/build_macos_cli.sh
+
+      - name: Build & package macOS Desktop app
+        run: bash scripts/build_macos.sh --package
+
+      - name: Smoke-test macOS CLI bundle
+        run: |
+          set -euo pipefail
+          WORK="$(mktemp -d)"
+          tar -xzf apps/kuropass_web/downloads/KuroPass-cli-macos-arm64.tar.gz -C "$WORK"
+          PREFIX="$WORK/prefix" "$WORK"/KuroPass-cli-macos-arm64/install.sh
+          "$WORK/prefix/bin/kuropass" --version
+          "$WORK/prefix/bin/kuropass" --db "$WORK/cli.db" --password "MacCiPass#2026!" init --email "ci@kuropass-test.com" --json >/dev/null
+          "$WORK/prefix/bin/kuropass" --db "$WORK/cli.db" --password "MacCiPass#2026!" audit-verify
+          rm -rf "$WORK"
+
+      - name: Upload macOS release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuropass-macos-arm64
+          path: |
+            apps/kuropass_web/downloads/KuroPass-macos-arm64.zip
+            apps/kuropass_web/downloads/KuroPass-cli-macos-arm64.tar.gz
+
+  windows-x64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Flutter 3.38.7
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.7'
+          channel: 'stable'
+          cache: true
+
+      - name: Build Windows Desktop & CLI bundle
+        shell: pwsh
+        run: .\scripts\build_windows.ps1
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuropass-windows-x64
+          path: apps/kuropass_web/downloads/KuroPass-windows-x64.zip
+
+  android-arm64:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android NDK 27
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          echo "Using sdkmanager: $SDKMANAGER (ANDROID_HOME=$SDK_ROOT)"
+          (yes || true) | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.0.12077973" >> "$GITHUB_ENV"
+
+      - name: Install Rust stable + Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Setup Flutter 3.38.7
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.7'
+          channel: 'stable'
+          cache: true
+
+      - name: Build Android arm64 APK
+        run: |
+          flutter config --android-sdk "$ANDROID_HOME"
+          bash scripts/build_android.sh
+          mkdir -p apps/kuropass_web/downloads
+          cp -f apps/veyl_app/build/app/outputs/flutter-apk/app-release.apk apps/kuropass_web/downloads/KuroPass-android-arm64.apk
+
+      - name: Upload Android release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuropass-android-arm64
+          path: apps/kuropass_web/downloads/KuroPass-android-arm64.apk
+
+  chrome-mv3:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Package Chrome MV3 extension
+        run: bash scripts/build_chrome_mv3.sh
+
+      - name: Upload Chrome MV3 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuropass-chrome-mv3
+          path: apps/kuropass_web/downloads/KuroPass-chrome-mv3.zip
+
+  publish-release:
+    needs: [linux-x86_64, macos-arm64, windows-x64, android-arm64, chrome-mv3]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate latest.json & checksums.txt
+        env:
+          INPUT_NOTES: ${{ inputs.release_notes }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            TAG="${GITHUB_REF_NAME}"
+          else
+            VERSION="$(python3 -c 'import pathlib, re; t = pathlib.Path("Cargo.toml").read_text(); m = re.search(r"\[workspace\.package\][^\[]*version\s*=\s*\"([^\"]+)\"", t, re.S); print(m.group(1))')"
+            TAG="v${VERSION}"
+          fi
+          NOTES="${INPUT_NOTES:-KuroPass ${TAG} multi-platform release with SHA-256 verified installers and CLI self-update manifest.}"
+          python3 scripts/generate_release_manifest.py \
+            --downloads-dir release-assets \
+            --version "$VERSION" \
+            --tag "$TAG" \
+            --notes "$NOTES" \
+            --out release-assets/latest.json
+          (cd release-assets && sha256sum -c checksums.txt)
+
+      - name: Upload consolidated release bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuropass-release-bundle
+          path: release-assets/*
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true

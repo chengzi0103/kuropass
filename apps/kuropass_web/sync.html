@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zero-Knowledge Password Sync Relay &amp; Self-Hosting · KuroPass</title>
+  <meta name="description" content="Inspect live sync.kuropass.com zero-knowledge status, RFC 3986 QR #fragment pairing isolation, multi-device sync endpoints, and self-hosted veyl-relay." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://kuropass.com/sync.html" />
+  <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms.txt" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="KuroPass" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Zero-Knowledge Password Sync Relay &amp; Self-Hosting · KuroPass" />
+  <meta property="og:description" content="sync.kuropass.com persists opaque AEAD ciphertexts only. Inspect wire endpoints and self-host veyl-relay." />
+  <meta property="og:url" content="https://kuropass.com/sync.html" />
+  <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="KuroPass Zero-Knowledge Sync Relay and Self-Hosting" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Zero-Knowledge Password Sync Relay · KuroPass" />
+  <meta name="twitter:description" content="RFC 3986 QR #fragment pairing isolation, optimistic revision conflict preservation, and self-hosted veyl-relay." />
+  <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="styles.css?v=8" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": "Zero-knowledge password sync relay & self-hosting",
+        "description": "Wire protocol specification, RFC 3986 #fragment pairing contract, and veyl-relay self-hosting instructions for KuroPass.",
+        "url": "https://kuropass.com/sync.html",
+        "author": { "@type": "Organization", "name": "KuroPass" },
+        "publisher": { "@type": "Organization", "name": "KuroPass", "url": "https://kuropass.com/" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://kuropass.com/" },
+          { "@type": "ListItem", "position": 2, "name": "Sync Relay", "item": "https://kuropass.com/sync.html" }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body data-page="sync">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="index.html" class="brand">
+        <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+        <span>KuroPass</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="index.html" data-i18n="nav.home">Home</a>
+        <a href="compare.html" data-i18n="nav.compare">Compare</a>
+        <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+        <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+        <a href="security.html" data-i18n="nav.security">Security</a>
+        <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+        <a href="sync.html" aria-current="page" data-i18n="nav.sync">Sync</a>
+        <a href="account.html" data-i18n="nav.account">Account</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="sync.html" class="relay-pill" title="Zero-knowledge sync relay">
+          <span class="status-dot" id="relayDot"></span>
+          <span id="relayPillText" data-i18n="relay.checking">Checking sync.kuropass.com…</span>
+        </a>
+        <button type="button" class="lang-btn" id="langToggleBtn" data-i18n="nav.langToggle">中文</button>
+        <a href="downloads.html" class="btn btn-light btn-sm" data-i18n="nav.cta">Get KuroPass</a>
+        <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="Open menu" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-drawer hidden" id="mobileDrawer" aria-label="Mobile navigation">
+    <a href="index.html" data-i18n="nav.home">Home</a>
+    <a href="compare.html" data-i18n="nav.compare">Compare</a>
+    <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+    <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+    <a href="security.html" data-i18n="nav.security">Security</a>
+    <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+    <a href="sync.html" data-i18n="nav.sync">Sync</a>
+    <a href="account.html" data-i18n="nav.account">Account</a>
+    <div class="mobile-drawer-row">
+      <button type="button" class="btn btn-dark btn-block" id="mobileLangBtn" data-i18n="nav.langToggle">中文</button>
+      <a href="downloads.html" class="btn btn-light btn-block" data-i18n="nav.cta">Get KuroPass</a>
+    </div>
+  </nav>
+
+  <main>
+    <section class="subhero">
+      <div class="wrap subhero-inner">
+        <div>
+          <nav class="breadcrumb" aria-label="Breadcrumb">
+            <a href="index.html" data-i18n="nav.home">Home</a>
+            <span class="breadcrumb-sep">/</span>
+            <span aria-current="page" data-i18n="nav.sync">Sync</span>
+          </nav>
+          <h1 class="subhero-title" data-i18n="sync.hero.title">Zero-knowledge sync relay for every device</h1>
+          <p class="subhero-lead" data-i18n="sync.hero.sub">
+            sync.kuropass.com persists encrypted AEAD envelopes and blind revision cursors only. Self-host an identical veyl-relay node anywhere.
+          </p>
+          <div class="hero-actions hero-actions-start">
+            <button type="button" class="btn btn-light" id="reprobeBtn" data-i18n="sync.reprobe">Re-probe live relay</button>
+            <button type="button" class="btn btn-dark" data-copy="https://sync.kuropass.com" data-i18n="sync.copyUrl">Copy relay URL</button>
+          </div>
+        </div>
+
+        <div data-ui class="reveal" aria-live="polite">
+          <div class="ui-head">
+            <span class="ui-title">Public Relay Diagnostic</span>
+            <span class="ui-tag ui-tag-ok" id="probeState">Checking…</span>
+          </div>
+          <div class="probe-grid">
+            <div class="probe-row reveal">
+              <span class="probe-row-label">Endpoint</span>
+              <code class="probe-row-val">https://sync.kuropass.com</code>
+            </div>
+            <div class="probe-row reveal">
+              <span class="probe-row-label">Service</span>
+              <code class="probe-row-val" id="probeService">kuropass-relay</code>
+            </div>
+            <div class="probe-row reveal">
+              <span class="probe-row-label">Zero-Knowledge</span>
+              <span class="probe-row-val" id="probeZk">Pending probe</span>
+            </div>
+            <div class="probe-row reveal">
+              <span class="probe-row-label">Round-Trip RTT</span>
+              <code class="probe-row-val" id="probeLatency">-- ms</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sheet">
+      <div class="wrap sheet-stack">
+        <section aria-labelledby="pairingTitle">
+          <div class="grid-2">
+            <article class="surface-card reveal">
+              <h2 id="pairingTitle" class="section-heading section-heading-sm">QR Pairing &amp; #Fragment Isolation</h2>
+              <p>
+                Cross-device QR pairing encodes the relay URL, account email, and <code>#VL1-...</code> SecretKey fragment. Per RFC 3986, URI fragments stay strictly on-device and are never sent over HTTP.
+              </p>
+              <div data-ui class="ui-bento-inner">
+                <div class="ui-head">
+                  <span class="ui-title">Pairing URI Contract</span>
+                  <span class="ui-tag ui-tag-ok">Client-Side Only</span>
+                </div>
+                <pre class="ui-code">kuropasssync://pair?
+  relay=https%3A%2F%2Fsync.kuropass.com
+  &amp;email=you%40kuropass.com
+  #VL1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX
+# URI #fragments remain local to client devices
+# Signed Device Registry verifies Ed25519 keys</pre>
+                <div class="ui-head">
+                  <span class="ui-sub">RFC 3986 Fragment Isolation</span>
+                  <span class="ui-sub">Never Sent to Server</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="surface-card reveal">
+              <h3>Optimistic Conflict Preservation</h3>
+              <p>
+                Every vault item carries a monotonic revision bound inside its XChaCha20-Poly1305 AAD. Concurrent offline edits on desktop and mobile preserve non-destructive conflict copies automatically.
+              </p>
+              <div data-ui class="ui-bento-inner">
+                <div class="ui-head">
+                  <span class="ui-title">Server Storage Visibility</span>
+                  <span class="ui-tag ui-tag-cobalt">0 Plaintext Fields</span>
+                </div>
+                <pre class="ui-code">Stored:  account_salt, Argon2id(ServerAuthKey)
+Vaults:  encrypted_meta + wrapped_vault_key
+Items:   24B nonce + XChaCha20-Poly1305 AEAD blob
+Grants:  hashed placeholder + Ed25519 approval sig
+Hidden:  MasterPassword, VL1 Key, AUK &amp; titles
+Offline: Non-destructive conflict copy retained</pre>
+                <div class="ui-head">
+                  <span class="ui-sub">Ed25519 Device Registry</span>
+                  <span class="ui-sub">Opaque Cursors</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section aria-labelledby="apiTitle">
+          <div class="highlights-head reveal">
+            <h2 id="apiTitle" class="section-heading" data-i18n="sync.sec.api">Relay HTTP endpoints (veyl-relay)</h2>
+          </div>
+
+          <div class="data-table-wrap reveal">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Endpoint</th>
+                  <th>Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="reveal">
+                  <td><code>GET /_veyl/sync/health</code></td>
+                  <td>Returns service name and <code>zero_knowledge: true</code> verification payload.</td>
+                </tr>
+                <tr class="reveal">
+                  <td><code>POST /_veyl/sync/bootstrap</code></td>
+                  <td>Registers account salt, KDF parameters, <code>encrypted_keyset</code>, and hashed <code>ServerAuthKey</code>.</td>
+                </tr>
+                <tr class="reveal">
+                  <td><code>POST /_veyl/sync/prelogin</code></td>
+                  <td>Returns pinned Argon2id parameters and salt prior to client key derivation.</td>
+                </tr>
+                <tr class="reveal">
+                  <td><code>POST /_veyl/sync/login</code></td>
+                  <td>Authenticates <code>ServerAuthKey</code> and triggers async device sign-in email alert when configured.</td>
+                </tr>
+                <tr class="reveal">
+                  <td><code>POST /_veyl/sync/push</code></td>
+                  <td>Commits opaque vault and item AEAD blobs with optimistic revision verification.</td>
+                </tr>
+                <tr class="reveal">
+                  <td><code>GET /_veyl/sync/pull</code></td>
+                  <td>Fetches encrypted item deltas and Ed25519-signed device keys since cursor.</td>
+                </tr>
+                <tr class="reveal">
+                  <td><code>POST /_veyl/sync/notify-test</code></td>
+                  <td>Tests async Cloudflare / Resend security alert delivery for authenticated devices.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="selfTitle">
+          <div class="highlights-head reveal">
+            <h2 id="selfTitle" class="section-heading" data-i18n="sync.sec.self">Self-hosting &amp; security alerts</h2>
+          </div>
+
+          <div data-ui class="ui-bento-inner reveal">
+            <div class="ui-head">
+              <span class="ui-title">Build &amp; Run Self-Hosted kuropass-relay</span>
+              <button type="button" class="copy-mini" data-copy="cargo build --release -p veyl-relay && ./target/release/kuropass-relay --bind 0.0.0.0:8787">Copy</button>
+            </div>
+            <pre class="ui-code">cargo build --release -p veyl-relay
+KUROPASS_RELAY_DB=~/.kuropass/relay.db \
+  ./target/release/kuropass-relay --bind 0.0.0.0:8787
+# Optional transactional &amp; security emails via Resend or Cloudflare
+KUROPASS_MAIL_PROVIDER=resend
+RESEND_API_KEY=re_...
+KUROPASS_MAIL_FROM="KuroPass &lt;noreply@kuropass.com&gt;"
+# Health probe returns {"ok":true,"service":"kuropass-relay","zero_knowledge":true}
+curl -s http://127.0.0.1:8787/_veyl/sync/health</pre>
+            <div class="ui-head">
+              <span class="ui-sub">Axum + SQLite</span>
+              <span class="ui-sub">Identical Wire Protocol</span>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="cloudCompareTitle">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="cloudCompareTitle" class="section-heading">Managed Cloud (<code>sync.kuropass.com</code>) vs Self-Hosted <code>veyl-relay</code></h2>
+              <p class="section-sub">Both speak the exact same zero-knowledge AEAD wire protocol. Choose full self-custody or managed real-time convenience.</p>
+            </div>
+            <a href="pricing.html" class="text-link">Compare all plans &amp; quotas →</a>
+          </div>
+          <div class="grid-2">
+            <article class="surface-card reveal">
+              <h3>Managed Cloud (<code>sync.kuropass.com</code>)</h3>
+              <ul class="check-list">
+                <li><strong>Free ($0):</strong> 30s delta sync, ≤ 3 devices, 100 MB storage, 7-day history, 5 MiB <code>.kuroshare</code>.</li>
+                <li><strong>Pro ($24/yr · Founder $15/yr):</strong> WSS instant sync, unlimited devices, 1 GB, official Blind APNs/FCM Face ID push &amp; auto R2 snapshots.</li>
+                <li><strong>Team ($6.5/seat/mo annual):</strong> E2EE shared team vaults, cross-member approvals &amp; 1-second revocable <code>Delegated Proxy</code>.</li>
+              </ul>
+              <div class="surface-actions">
+                <a href="pricing.html" class="btn btn-light">View Pricing</a>
+              </div>
+            </article>
+            <article class="surface-card reveal">
+              <h3>Self-Hosted <code>veyl-relay</code> (MIT / Apache-2.0)</h3>
+              <ul class="check-list">
+                <li><strong>Zero Artificial Limits:</strong> Unlimited devices, unlimited vaults, and 64 MiB native share drops capped only by your own disk.</li>
+                <li><strong>Zero License Checks:</strong> Pure open-source Rust binary with identical Wire protocol compatibility across all KuroPass clients.</li>
+                <li><strong>Own Your Ops:</strong> Bring your own domain, SQLite/PostgreSQL storage, backup scripts, and optional Apple <code>.p8</code> push certs.</li>
+              </ul>
+              <div class="surface-actions">
+                <a href="docs.html" class="btn btn-dark">Read Sync Setup</a>
+              </div>
+            </article>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand-col">
+          <a href="index.html" class="brand">
+            <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+            <span>KUROPASS</span>
+          </a>
+          <p class="footer-brand-note" data-i18n="footer.tagline">Open-Core Rust (MIT / Apache-2.0) · Zero-plaintext password manager &amp; AI Agent gateway</p>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupProduct">Password Manager</h2>
+          <div class="footer-group-links">
+            <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+            <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+            <a href="security.html" data-i18n="nav.security">Security</a>
+            <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+            <a href="sync.html" data-i18n="nav.sync">Sync</a>
+            <a href="account.html" data-i18n="nav.account">Account</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupResources">Guides &amp; Specs</h2>
+          <div class="footer-group-links">
+            <a href="secrets-management.html" data-i18n="footer.secrets">Secrets Management</a>
+            <a href="compare.html" data-i18n="footer.compare">Compare Vaults</a>
+            <a href="ai-agent-secrets.html" data-i18n="footer.aiSecrets">AI Agent Secrets</a>
+            <a href="migrate.html" data-i18n="footer.migrate">Zero-Trace Migration</a>
+            <a href="faq.html" data-i18n="footer.faq">FAQ</a>
+            <a href="llms.txt" data-i18n="footer.llms">llms.txt</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupTools">Verify &amp; Locale</h2>
+          <div class="footer-group-links">
+            <a href="privacy.html" data-i18n="footer.privacy">Privacy Policy</a>
+            <a href="downloads/checksums.txt" data-i18n="footer.checksums">SHA-256 Checksums</a>
+            <a href="https://sync.kuropass.com/_veyl/sync/health" data-i18n="footer.health">Relay Health</a>
+            <a href="zh/" hreflang="zh-CN" data-i18n="footer.zhSite">简体中文版</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
+        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <script src="i18n.js?v=8"></script>
+  <script src="app.js?v=7"></script>
+</body>
+</html>

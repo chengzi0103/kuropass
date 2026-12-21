@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KuroPass</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img src="icons/icon32.png" class="logo" alt="KuroPass" />
+        <span class="brand-name">KuroPass</span>
+        <span id="statusPill" class="pill pill-soft">连接中</span>
+      </div>
+      <div class="header-actions">
+        <button id="lockBtn" class="icon-btn hidden" title="锁定保险库" aria-label="锁定保险库">锁定</button>
+      </div>
+    </header>
+
+    <main id="hostErrorView" class="panel hidden">
+      <div class="alert alert-danger" id="hostErrorText">无法连接本地 KuroPass Native Host</div>
+      <p class="muted">请确认本地已安装并注册 Native Host（共享 `~/.kuropass/kuropass.db`）：</p>
+      <pre class="code-box">kuropass install-chrome-host</pre>
+      <button id="retryConnectBtn" class="btn btn-primary">重新连接</button>
+    </main>
+
+    <main id="unlockView" class="panel hidden">
+      <div class="card">
+        <h1 class="h1" id="unlockTitle">解锁 KuroPass 保险库</h1>
+        <p class="muted" id="unlockSub">零知识端到端加密 · 与桌面端共享本地保险库</p>
+
+        <label class="field-label" for="masterPwInput">主密码</label>
+        <input id="masterPwInput" type="password" class="input" placeholder="输入主密码解锁" autocomplete="current-password" />
+
+        <div id="unlockErr" class="alert alert-danger hidden"></div>
+        <button id="unlockBtn" class="btn btn-primary">解锁保险库</button>
+        <p class="db-caption" id="dbCaption"></p>
+      </div>
+    </main>
+
+    <main id="mainView" class="hidden">
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="site">当前网站</button>
+        <button class="tab" data-tab="totp">2FA</button>
+        <button class="tab" data-tab="gen">生成器</button>
+      </nav>
+
+      <section id="tab-site" class="tab-body">
+        <div id="pendingSaveCard" class="card warn-card hidden">
+          <div class="row-between">
+            <strong id="pendingTitle">保存捕获的账号？</strong>
+          </div>
+          <div class="muted" id="pendingSub"></div>
+          <div class="row-gap">
+            <button id="savePendingBtn" class="btn btn-primary btn-sm">加密保存到 KuroPass</button>
+            <button id="dismissPendingBtn" class="btn btn-outline btn-sm">忽略</button>
+          </div>
+        </div>
+
+        <div class="search-row">
+          <input id="siteSearchInput" class="input" type="search" placeholder="搜索当前站点或全部账号..." />
+          <button id="quickAddLoginBtn" class="btn btn-outline btn-sm">+ 新增</button>
+        </div>
+
+        <div id="quickAddForm" class="card hidden">
+          <input id="newTitle" class="input" placeholder="网站名称（如 GitHub）" />
+          <input id="newUser" class="input mt8" placeholder="用户名 / 邮箱" />
+          <input id="newPass" class="input mt8" type="password" placeholder="登录密码" />
+          <input id="newTotp" class="input mt8" placeholder="2FA otpauth:// 或 Base32（可选）" />
+          <div class="row-gap mt8">
+            <button id="saveNewLoginBtn" class="btn btn-primary btn-sm">保存</button>
+            <button id="cancelNewLoginBtn" class="btn btn-outline btn-sm">取消</button>
+          </div>
+        </div>
+
+        <div class="section-label" id="matchLabel">当前网站匹配</div>
+        <div id="matchesList" class="list"></div>
+
+        <div class="section-label mt12 hidden" id="otherLabel">所有登录条目</div>
+        <div id="allLoginsList" class="list"></div>
+      </section>
+
+      <section id="tab-totp" class="tab-body hidden">
+        <div class="search-row">
+          <input id="totpSearchInput" class="input" type="search" placeholder="筛选 2FA 验证器..." />
+          <button id="toggleAddTotpBtn" class="btn btn-outline btn-sm">+ 添加</button>
+        </div>
+
+        <div id="addTotpForm" class="card hidden">
+          <input id="addTotpUri" class="input" placeholder="粘贴 otpauth:// 或 otpauth-migration:// 或 Base32" />
+          <input id="addTotpTitle" class="input mt8" placeholder="名称（可选，链接自带时自动识别）" />
+          <div class="row-gap mt8">
+            <button id="saveTotpBtn" class="btn btn-primary btn-sm">保存 2FA</button>
+            <button id="cancelTotpBtn" class="btn btn-outline btn-sm">取消</button>
+          </div>
+        </div>
+
+        <div id="totpList" class="list"></div>
+      </section>
+
+      <section id="tab-gen" class="tab-body hidden">
+        <div class="card">
+          <div class="row-between">
+            <span class="field-label" style="margin:0">随机强密码</span>
+            <span id="genLenLabel" class="muted">20 位</span>
+          </div>
+          <input id="genLenSlider" type="range" min="12" max="40" value="20" class="slider" />
+          <label class="check-row">
+            <input id="genSymbols" type="checkbox" checked />
+            <span>包含特殊符号 (!@#$%...)</span>
+          </label>
+          <div id="genOutput" class="pw-box mt8">点击下方生成</div>
+          <div class="row-gap mt12">
+            <button id="genRunBtn" class="btn btn-primary btn-sm">生成密码</button>
+            <button id="genCopyBtn" class="btn btn-outline btn-sm">复制</button>
+            <button id="genFillBtn" class="btn btn-outline btn-sm">填入页面</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

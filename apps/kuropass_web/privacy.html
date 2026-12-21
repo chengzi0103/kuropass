@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy · KuroPass</title>
+  <meta name="description" content="KuroPass zero-knowledge privacy policy for the KuroPass Chrome browser extension, native apps, and optional end-to-end encrypted sync relay." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://kuropass.com/privacy.html" />
+  <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms.txt" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="KuroPass" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Privacy Policy &amp; Zero-Knowledge Guarantee · KuroPass" />
+  <meta property="og:description" content="KuroPass encrypts all credentials, 2FA secrets, and notes strictly on your device. Neither the Chrome extension nor our sync relay accesses plaintext data." />
+  <meta property="og:url" content="https://kuropass.com/privacy.html" />
+  <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="KuroPass Zero-Knowledge Privacy Policy" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Privacy Policy · KuroPass" />
+  <meta name="twitter:description" content="Zero-knowledge privacy policy for the KuroPass Chrome MV3 extension, native clients, and optional encrypted sync relay." />
+  <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="styles.css?v=9" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "name": "Privacy Policy · KuroPass",
+        "description": "KuroPass zero-knowledge privacy policy for the KuroPass Chrome browser extension, native apps, and optional end-to-end encrypted sync relay.",
+        "url": "https://kuropass.com/privacy.html",
+        "dateModified": "2026-12-17",
+        "isPartOf": { "@type": "WebSite", "name": "KuroPass", "url": "https://kuropass.com/" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://kuropass.com/" },
+          { "@type": "ListItem", "position": 2, "name": "Privacy Policy", "item": "https://kuropass.com/privacy.html" }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body data-page="privacy">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="index.html" class="brand">
+        <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+        <span>KuroPass</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="index.html" data-i18n="nav.home">Home</a>
+        <a href="compare.html" data-i18n="nav.compare">Compare</a>
+        <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+        <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+        <a href="security.html" data-i18n="nav.security">Security</a>
+        <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+        <a href="sync.html" data-i18n="nav.sync">Sync</a>
+        <a href="account.html" data-i18n="nav.account">Account</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="sync.html" class="relay-pill" title="Zero-knowledge sync relay">
+          <span class="status-dot" id="relayDot"></span>
+          <span id="relayPillText" data-i18n="relay.checking">Checking sync.kuropass.com…</span>
+        </a>
+        <button type="button" class="lang-btn" id="langToggleBtn" data-i18n="nav.langToggle">中文</button>
+        <a href="downloads.html" class="btn btn-light btn-sm" data-i18n="nav.cta">Get KuroPass</a>
+        <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="Open menu" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-drawer hidden" id="mobileDrawer" aria-label="Mobile navigation">
+    <a href="index.html" data-i18n="nav.home">Home</a>
+    <a href="compare.html" data-i18n="nav.compare">Compare</a>
+    <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+    <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+    <a href="security.html" data-i18n="nav.security">Security</a>
+    <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+    <a href="sync.html" data-i18n="nav.sync">Sync</a>
+    <a href="account.html" data-i18n="nav.account">Account</a>
+    <div class="mobile-drawer-row">
+      <button type="button" class="btn btn-dark btn-block" id="mobileLangBtn" data-i18n="nav.langToggle">中文</button>
+      <a href="downloads.html" class="btn btn-light btn-block" data-i18n="nav.cta">Get KuroPass</a>
+    </div>
+  </nav>
+
+  <main>
+    <section class="subhero">
+      <div class="wrap subhero-inner">
+        <div>
+          <nav class="breadcrumb" aria-label="Breadcrumb">
+            <a href="index.html" data-i18n="nav.home">Home</a>
+            <span class="breadcrumb-sep">/</span>
+            <span aria-current="page" data-i18n="footer.privacy">Privacy Policy</span>
+          </nav>
+          <h1 class="subhero-title" data-i18n="privacy.hero.title">Privacy Policy &amp; Zero-Knowledge Guarantee</h1>
+          <p class="subhero-lead" data-i18n="privacy.hero.sub">
+            KuroPass encrypts all credentials, 2FA secrets, and notes strictly on your device. Neither the Chrome browser extension nor our sync relay ever accesses your plaintext data.
+          </p>
+          <div class="hero-actions hero-actions-start">
+            <a href="security.html" class="btn btn-light" data-i18n="privacy.hero.cta1">Inspect Security Model</a>
+            <a href="account.html" class="btn btn-dark" data-i18n="privacy.hero.cta2">Manage Account &amp; Deletion</a>
+          </div>
+        </div>
+
+        <div data-ui class="reveal">
+          <div class="ui-head">
+            <span class="ui-title" data-i18n="privacy.hero.uiTitle">Extension Data Boundary</span>
+            <span class="ui-tag ui-tag-ok" data-i18n="privacy.hero.uiTag">Zero Telemetry</span>
+          </div>
+          <div class="ui-code-box">
+            <div class="ui-code-label" data-i18n="privacy.hero.uiLabel">Chrome MV3 Extension -&gt; Local Desktop Native Host</div>
+            <pre class="ui-code">network_calls_from_extension: 0
+analytics_or_ads_sdks:        none
+plaintext_uploaded_to_cloud:  never
+ipc_channel: com.kuropass.native (local stdio)
+crypto:      Argon2id + XChaCha20-Poly1305</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sheet">
+      <div class="wrap sheet-stack">
+        <section aria-labelledby="coreTitle">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="coreTitle" class="section-heading" data-i18n="privacy.sec.core">1. Zero-knowledge core &amp; scope</h2>
+              <p class="section-sub" data-i18n="privacy.sec.coreSub">
+                Effective Date: December 17, 2026 · Applies to the KuroPass Chrome / Chromium Browser Extension, desktop &amp; mobile clients, CLI, and optional sync relay.
+              </p>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <article class="surface-card reveal">
+              <h3 data-i18n="privacy.core.1t">Local-only decryption</h3>
+              <p data-i18n="privacy.core.1d">Master passwords, encryption keys (AUK/MVK), usernames, passwords, TOTP/2FA secrets, API tokens, and secure notes are decrypted strictly in local device memory.</p>
+            </article>
+
+            <article class="surface-card reveal">
+              <h3 data-i18n="privacy.core.2t">Zero extension network traffic</h3>
+              <p data-i18n="privacy.core.2d">The Chrome extension makes zero outbound HTTP requests, uses zero analytics or ad trackers, and communicates solely over Chrome Native Messaging with your local desktop binary.</p>
+            </article>
+
+            <article class="surface-card reveal">
+              <h3 data-i18n="privacy.core.3t">No sale or third-party sharing</h3>
+              <p data-i18n="privacy.core.3d">We never sell, rent, share, or use user credentials, browsing URLs, or form inputs for advertising, profiling, AI model training, or data brokerage.</p>
+            </article>
+          </div>
+        </section>
+
+        <section aria-labelledby="chromePermsTitle">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="chromePermsTitle" class="section-heading" data-i18n="privacy.sec.chrome">2. Chrome extension permissions &amp; data handling</h2>
+              <p class="section-sub" data-i18n="privacy.sec.chromeSub">
+                Every permission in the KuroPass Chrome MV3 extension is requested solely to autofill credentials, fill 2FA codes, and capture newly submitted logins when you trigger it.
+              </p>
+            </div>
+          </div>
+
+          <div class="data-table-wrap reveal">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="privacy.tbl.h1">Permission</th>
+                  <th data-i18n="privacy.tbl.h2">Data Accessed Locally</th>
+                  <th data-i18n="privacy.tbl.h3">Purpose</th>
+                  <th data-i18n="privacy.tbl.h4">Sent to Remote Servers?</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="reveal">
+                  <td><code>http://*/*</code> &amp; <code>https://*/*</code></td>
+                  <td data-i18n="privacy.tbl.r1.data">Active page hostname/URL and visible login/OTP input fields.</td>
+                  <td data-i18n="privacy.tbl.r1.why">Match saved logins to the exact domain, render the inline autofill shield, and prompt to save submitted logins.</td>
+                  <td class="metric-ok" data-i18n="privacy.tbl.r1.cloud">Never. Evaluated in browser &amp; local Native Host RAM only.</td>
+                </tr>
+                <tr class="reveal">
+                  <td><code>nativeMessaging</code></td>
+                  <td data-i18n="privacy.tbl.r2.data">JSON RPC requests between Chrome and local com.kuropass.native binary.</td>
+                  <td data-i18n="privacy.tbl.r2.why">Query matched items, retrieve fill payloads/TOTP codes, and save new credentials into your local vault.</td>
+                  <td class="metric-ok" data-i18n="privacy.tbl.r2.cloud">Never. Local stdio IPC on the user's machine only.</td>
+                </tr>
+                <tr class="reveal">
+                  <td><code>activeTab</code> &amp; <code>scripting</code></td>
+                  <td data-i18n="privacy.tbl.r3.data">Active tab URL and form DOM elements on user action.</td>
+                  <td data-i18n="privacy.tbl.r3.why">Read the active URL when opening the popup or pressing Alt+Shift+V and inject content.js if a tab predated extension load.</td>
+                  <td class="metric-ok" data-i18n="privacy.tbl.r3.cloud">Never. Local DOM interaction only.</td>
+                </tr>
+                <tr class="reveal">
+                  <td><code>storage</code> (<code>storage.session</code>)</td>
+                  <td data-i18n="privacy.tbl.r4.data">Temporary captured login draft pending user confirmation (max 5 min).</td>
+                  <td data-i18n="privacy.tbl.r4.why">Hold form credentials in volatile memory until the user clicks Save or Dismiss (auto-cleared on browser close).</td>
+                  <td class="metric-ok" data-i18n="privacy.tbl.r4.cloud">Never. Never persisted to disk or chrome.storage.sync.</td>
+                </tr>
+                <tr class="reveal">
+                  <td><code>clipboardWrite</code></td>
+                  <td data-i18n="privacy.tbl.r5.data">Requested username, password, 2FA code, or generated password.</td>
+                  <td data-i18n="privacy.tbl.r5.why">Copy values to the system clipboard only when the user explicitly clicks a Copy button.</td>
+                  <td class="metric-ok" data-i18n="privacy.tbl.r5.cloud">Never. Clipboard contents are never read or uploaded.</td>
+                </tr>
+                <tr class="reveal">
+                  <td><code>Browsing History / Telemetry</code></td>
+                  <td data-i18n="privacy.tbl.r6.data">None collected.</td>
+                  <td data-i18n="privacy.tbl.r6.why">KuroPass does not track visited websites, keystrokes outside password forms, analytics, or crash telemetry.</td>
+                  <td class="metric-ok" data-i18n="privacy.tbl.r6.cloud">None.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="cloudSyncTitle">
+          <div class="highlights-head reveal">
+            <h2 id="cloudSyncTitle" class="section-heading" data-i18n="privacy.sec.sync">3. Optional cloud sync &amp; authentication</h2>
+          </div>
+
+          <div class="grid-2">
+            <article class="surface-card reveal">
+              <h3 data-i18n="privacy.sync.1t">Zero-knowledge sync envelopes</h3>
+              <p data-i18n="privacy.sync.1d">When you enable sync in the KuroPass desktop or mobile app (via sync.kuropass.com or your self-hosted relay), the server stores only opaque XChaCha20-Poly1305 encrypted blobs, revision numbers, and device public keys. Sync relays cannot read item titles, URLs, usernames, passwords, or 2FA secrets.</p>
+            </article>
+
+            <article class="surface-card reveal">
+              <h3 data-i18n="privacy.sync.2t">Account email &amp; offline mode</h3>
+              <p data-i18n="privacy.sync.2d">If you register for cloud sync, we store your email address and an Argon2id-hashed authentication verifier solely to deliver verification/reset OTP codes and authenticate sync sessions. You can also run KuroPass 100% offline or point clients to your own kuropass-relay server.</p>
+            </article>
+          </div>
+        </section>
+
+        <section aria-labelledby="rightsTitle">
+          <div class="highlights-head reveal">
+            <h2 id="rightsTitle" class="section-heading" data-i18n="privacy.sec.rights">4. Chrome Web Store Limited Use, data deletion &amp; contact</h2>
+          </div>
+
+          <div class="grid-2">
+            <article class="surface-card reveal">
+              <h3 data-i18n="privacy.rights.1t">Chrome Web Store Limited Use compliance</h3>
+              <p data-i18n="privacy.rights.1d">The use of information received from Google APIs and browser permissions by the KuroPass Chrome Extension strictly adheres to the Chrome Web Store User Data Policy, including the Limited Use requirements.</p>
+            </article>
+
+            <article class="surface-card reveal">
+              <h3 data-i18n="privacy.rights.2t">Data deletion &amp; privacy inquiries</h3>
+              <p data-i18n="privacy.rights.2d">Uninstalling the extension immediately removes its in-memory session storage. You can delete cloud account data anytime from the KuroPass Account Portal (kuropass.com/account.html) or delete the local vault database on your device. Questions or deletion requests: privacy@kuropass.com or github.com/chengzi0103/kuropass.</p>
+            </article>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand-col">
+          <a href="index.html" class="brand">
+            <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+            <span>KUROPASS</span>
+          </a>
+          <p class="footer-brand-note" data-i18n="footer.tagline">Open-Core Rust (MIT / Apache-2.0) · Zero-plaintext password manager &amp; AI Agent gateway</p>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupProduct">Password Manager</h2>
+          <div class="footer-group-links">
+            <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+            <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+            <a href="security.html" data-i18n="nav.security">Security</a>
+            <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+            <a href="sync.html" data-i18n="nav.sync">Sync</a>
+            <a href="account.html" data-i18n="nav.account">Account</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupResources">Guides &amp; Specs</h2>
+          <div class="footer-group-links">
+            <a href="secrets-management.html" data-i18n="footer.secrets">Secrets Management</a>
+            <a href="compare.html" data-i18n="footer.compare">Compare Vaults</a>
+            <a href="ai-agent-secrets.html" data-i18n="footer.aiSecrets">AI Agent Secrets</a>
+            <a href="migrate.html" data-i18n="footer.migrate">Zero-Trace Migration</a>
+            <a href="faq.html" data-i18n="footer.faq">FAQ</a>
+            <a href="llms.txt" data-i18n="footer.llms">llms.txt</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupTools">Verify &amp; Locale</h2>
+          <div class="footer-group-links">
+            <a href="privacy.html" data-i18n="footer.privacy">Privacy Policy</a>
+            <a href="terms.html" data-i18n="footer.terms">Terms &amp; Refunds</a>
+            <a href="downloads/checksums.txt" data-i18n="footer.checksums">SHA-256 Checksums</a>
+            <a href="https://sync.kuropass.com/_veyl/sync/health" data-i18n="footer.health">Relay Health</a>
+            <a href="zh/" hreflang="zh-CN" data-i18n="footer.zhSite">简体中文版</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
+        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <script src="i18n.js?v=9"></script>
+  <script src="app.js?v=7"></script>
+</body>
+</html>

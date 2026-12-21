@@ -1,0 +1,127 @@
+# KuroPass — Complete Technical & Product Dossier (llms-full.txt)
+
+> Open-core Rust (MIT / Apache-2.0) zero-plaintext password manager, developer secrets manager, and AI agent gateway. Official site: https://kuropass.com | Chinese site & secrets guide: https://kuropass.com/zh/secrets-management.html | Zero-knowledge sync relay: https://sync.kuropass.com  
+> **Entity Disambiguation:** KuroPass (`https://kuropass.com`) is an independent open-source secrets management and password manager toolset in Rust; it has no affiliation with Kuro Games' player account service ("Kuro Pass").
+
+---
+
+## 1. Product Definition & Target Use Cases
+
+KuroPass is a cross-platform password manager and developer secrets vault engineered in Rust (9 modular crates) with Flutter + native platform integrations (macOS, iOS, Android, Windows) and a Chromium Manifest V3 browser extension (Chrome, Edge, Brave).
+
+KuroPass solves two connected security problems under one zero-plaintext architecture:
+1. **Everyday Human Credential Management:** Passwords, Passkeys (WebAuthn ES256), live TOTP 2FA codes, encrypted notes, SSH keys, Chrome MV3 AutoFill (`Alt+Shift+V`), and cross-device zero-knowledge sync (`30s` automatic background sync + manual QR pairing).
+2. **AI Coding Agent & CLI Secret Isolation:** Replaces plaintext `.env` exports and exposed subprocess variables with `veyl_ph_` placeholder handles while an explicit local HTTP/CONNECT proxy (`127.0.0.1:4789`) injects real credentials strictly in RAM for allowlisted hosts (`allowed_hosts`), requires iPhone Face ID / Mac Touch ID approval on high-risk writes, and scrubs accidental stdout/stderr leaks in real time.
+
+---
+
+## 2. Cryptographic Protocol & Security Guarantees
+
+| Primitive / Layer | KuroPass Specification | Engineering Purpose |
+| :--- | :--- | :--- |
+| Password KDF | `Argon2id` (`v0x13`, `m=65536 KiB` / `64 MiB`, `t=3`, `p=4`) | Memory-hard derivation; clients enforce a minimum parameter floor to reject KDF downgrade attacks from malicious relays. |
+| 2SKD Optional Second Secret | Offline 128-bit Crockford Base32 `VL1-XXXXXX-...` SecretKey (optional add-on; default accounts unlock with Master Password alone) | Protects synced ciphertexts even against offline brute force if enabled; pairs over QR via RFC 3986 `#VL1-...` URL fragments that never traverse HTTP. |
+| Offline Recovery Code | `KPR1` offline recovery code + biometric forgot-password reset flow | Enables deterministic offline vault key recovery without handing plaintext credentials to the server. |
+| Domain Separation | `HKDF-SHA256` (`"veyl:v1:auk"`, `"veyl:v1:server-auth"`) | Strictly isolates the local Account Unwrapping Key (`AUK`, never leaves client devices) from `ServerAuthKey` (re-hashed with Argon2id on relay). |
+| Vault & Disk Encryption | `XChaCha20-Poly1305` (192-bit random nonce) with `AAD = vault_id || item_id || revision || v1` | Authenticates item context to prevent ciphertext swapping or rollback. Zero plaintext titles, URIs, or tags are stored in SQLite (`~/.kuropass/kuropass.db`). |
+| Device & Approval Identity | `Ed25519` signed device registry + `X25519` encrypted push challenges | Compromised relays cannot inject unsigned ghost devices into an account's trusted device list. |
+| Audit Ledger | Hash-chained `audit_log` verified via `kuropass audit-verify` (`prev_hash` SHA-256) | Detects tampering across secret reveals, proxy forwards, policy denials, and biometric leases. |
+
+---
+
+## 3. Verifiable Engineering & Performance Budgets
+
+- **Open-Core Licensing:** Rust workspace crates open-source under MIT / Apache-2.0 (`Cargo.toml`).
+- **Daemon Memory Footprint (`kuropassd`):** `< 20 MB` RSS resident statically linked Rust binary (no Node.js, Electron, or Python runtime resident in background).
+- **Vault Decrypt & Search Speed:** `< 10 ms` across `5,000` encrypted items via in-memory inverted index (`InMemoryIndex`).
+- **Git Worktree Binding (`kuropass hook`):** `< 0.5 ms` pure Rust `.git/config` and worktree `commondir` parsing (`0` subprocess `fork()`, gated by one-time TOFU `kuropass trust .` pinning).
+- **Outbound Agent Proxy (`veyl-proxy`):** `P99 < 2 ms` non-blocking Tokio streaming passthrough with SSE support and Aho-Corasick tail-buffered redaction across raw, Base64, and URL-encoded secret representations.
+- **Idle Background CPU:** `0%` (zero Accessibility tree polling; context is inspected strictly on explicit hotkey invocation).
+- **Prebuilt Binary Sizes (Verified):** macOS Apple Silicon (`14.6 MB`), Android arm64-v8a APK (`41.5 MB`), Chrome/Edge/Brave MV3 ZIP (`34 KB`).
+
+---
+
+## 4. Objective Comparison: KuroPass vs. 1Password vs. Bitwarden vs. KeePassXC
+
+| Dimension | KuroPass | 1Password | Bitwarden | KeePassXC |
+| :--- | :--- | :--- | :--- | :--- |
+| **Source Code & Auditability** | Open-core Rust (MIT / Apache-2.0) | Closed source (proprietary; third-party audits) | Open source (GPLv3 / AGPL; self-hostable / Vaultwarden) | Fully open source (GPLv3) |
+| **Primary Cipher & KDF** | `XChaCha20-Poly1305` + `Argon2id` (`64 MiB`) + optional 128-bit `VL1` 2SKD | `AES-256-GCM` + `PBKDF2` + mandatory 128-bit Secret Key | `AES-256-CBC` + HMAC + `Argon2id` or `PBKDF2` | `AES-256` / `ChaCha20` + tunable `Argon2d` / `AES-KDF` |
+| **Local Disk Metadata** | Zero plaintext metadata in SQLite (titles/URIs encrypted in AEAD) | Encrypted metadata within vault formats | Local cache/vault encrypted with vault keys | Single local `.kdbx` file encrypted cleanly at rest |
+| **Desktop Architecture** | Native Flutter + statically linked Rust FFI (`< 20 MB` daemon RSS) | Native per-OS desktop applications | Electron desktop wrapper (cross-platform Chromium runtime) | Native C++ / Qt application |
+| **Zero-Knowledge Sync Model** | Public `sync.kuropass.com` (free 30s auto-sync up to 3 devices / 100 MB, Pro WSS real-time) or unlimited self-hosted `veyl-relay` (`Axum + SQLite`) | 1Password Cloud required (proprietary managed service) | Bitwarden Cloud or self-hosted Bitwarden / Vaultwarden | Offline `.kdbx` file only; manual sync via Syncthing / Nextcloud / cloud drive |
+| **AI Agent Zero-Plaintext Gateway** | Built-in `veyl-proxy` (`veyl_ph_` placeholders injected in RAM), 4 stdio MCP tools, Face ID write leases, stdout redactor | CLI secret references (`op run`) pass plaintext env vars into child process | Secrets Manager CLI / SDKs (`bws run`) pass decrypted env vars to runtime | No native AI agent HTTP/MCP runtime proxy |
+| **Git Worktree Dev Isolation** | `< 0.5 ms` pure-Rust TOFU directory + commit-SHA binding (`kuropass hook`) | Manual `.env` / `op://` templates per directory | Project tokens (`bws`) | Manual third-party scripts / KeePassXC Secret Service |
+| **Zero-Server Secret Sharing** | Split-channel `.kuroshare` (`#kuroshare=` URL fragment) + web E2EE snapshot up to `64 MiB` (`kuropass.com/share.html`) + `SharedIn` sandbox | 1Password Cloud encrypted link sharing | Bitwarden Send (via server) | Manual `.kdbx` export sharing |
+| **Ideal User** | Developers, AI engineering teams, security-conscious multi-device users wanting native speed + open-core trust | Enterprises and families wanting mature SaaS polish & commercial support | Users wanting broad free cloud sync or Docker self-hosting | Privacy purists wanting pure offline single-file `.kdbx` sovereignty |
+
+---
+
+## 4B. Secrets Management Comparison: KuroPass vs. Doppler vs. Infisical vs. HashiCorp Vault vs. SOPS/age
+
+| Dimension | KuroPass | Doppler | Infisical | HashiCorp Vault | SOPS / age |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Role & Focus** | Local-first Rust secrets vault + password manager + AI MCP gateway | SaaS developer secrets hub | Open-source CI/CD secrets platform | Enterprise dynamic secrets, PKI & leases | Encrypted config file editor in Git |
+| **Local Plaintext `.env` Risk** | Eliminates plaintext `.env`; AI agents see `veyl_ph_` placeholders only | CLI injects raw plaintext env vars into child env | CLI injects plaintext env vars into child env | Agent/CLI writes tokens or env locally | Decrypts plaintext to stdout or temp file |
+| **Offline & Speed** | 100% offline capable (`< 20 MB` RSS, `< 10 ms` 5k decrypt, `< 0.5 ms` Git TOFU) | Limited offline cache | Cache or self-hosted server needed | Central cluster online connectivity required | 100% offline with local key |
+| **Unified Human Vault** | Yes (Passkeys ES256, TOTP 2FA, Chrome MV3 AutoFill, `~/.ssh`) | No browser autofill / passkeys | No browser autofill / passkeys | No consumer browser autofill | No browser autofill / 2FA |
+| **Self-Hosting** | Single Rust binary (`veyl-relay`, Axum + SQLite) or free `sync.kuropass.com` | Managed SaaS only | Docker / Kubernetes (Postgres + Redis) | High-availability Vault cluster + unseal ops | Git repository storage |
+
+---
+
+## 5. AI Agent Secrets & Native MCP Server Specification
+
+When developers run coding assistants (`Claude Code`, `Codex`, `Claude Desktop`, `Cursor`), placing `.env` files on disk lets prompt injection, recursive file reads, or stack traces exfiltrate raw API keys. KuroPass removes plaintext from both disk and agent memory:
+
+1. **Launch:** Run `kuropass run -- claude` (or configure stdio MCP via `kuropass mcp --proxy-url http://127.0.0.1:4789`).
+2. **Handles:** The child process only sees random handles like `OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1zA6sT3`.
+3. **4 Native MCP Tools (`veyl-mcp`):**
+   - `veyl_list_handles`: Returns authorized secret aliases, environments, `allowed_hosts`, and expiry metadata (`None` plaintext).
+   - `veyl_http_request`: Executes an outbound HTTPS request through `kuropassd` with RAM secret injection and response scrubbing (`None` plaintext).
+   - `veyl_request_lease`: Requests a short-lived `veyl_ph_` placeholder handle + proxy route URL (TTL `30s`–`3600s`, `None` plaintext).
+   - `veyl_status`: Reports vault lock state, active lease count, proxy address, forwarded call count, and blocked exfiltration count (`None` plaintext).
+4. **Outbound Proxy Guardrails (`127.0.0.1:4789`):**
+   - Explicit Reverse Proxy (`http://127.0.0.1:4789/r/<alias>`) needs zero Root CA for standard SDKs (`OPENAI_BASE_URL`, Anthropic, Stripe).
+   - Foreign host receiving a `veyl_ph_` handle -> dropped immediately with **HTTP 403 Forbidden** + signed audit entry.
+   - High-risk writes (`POST /v1/refunds` exceeding JSON path cap `$.amount > 50000`) pause outbound execution for end-to-end encrypted (`X25519` + `Ed25519`) biometric Face ID / Touch ID lease approval.
+
+---
+
+## 6. Cross-Platform Downloads & Published Checksums
+
+Canonical download directory: https://kuropass.com/downloads.html  
+Checksums manifest: https://kuropass.com/downloads/checksums.txt
+
+- **`KuroPass-macos-arm64.zip`** (`12.5 MB`, macOS 13+ Apple Silicon `arm64`, bundles `KuroPass.app`, `libveyl_ffi.dylib`, `kuropassd`, `kuropass`, `kuropass-native-host`)  
+  SHA-256: `c08b6d686dfe833bdc535781c932d7444faa536e6a62d812214fd6551102aa18`
+- **`KuroPass-cli-macos-arm64.tar.gz`** (`14.7 MB`, macOS arm64 CLI, `kuropassd`, `kuropass-relay`, `kuropass-native-host`)  
+  SHA-256: `f2659c4e7a78e152f2a7cccb28104b5ac996e921b6165710c853e0d8101da711`
+- **`KuroPass-linux-x86_64.tar.gz`** (`19.5 MB`, Linux `x86_64` GTK3 Desktop GUI, `libveyl_ffi.so`, `kuropass://` handler)  
+  SHA-256: `e7db46cefea832178c3e2df519b5ac28793811533e63e018ecd6d6d1738689ef`
+- **`KuroPass-cli-linux-x86_64.tar.gz`** (`16.6 MB`, Linux `x86_64` headless CLI, `kuropassd`, `kuropass-relay`, `kuropass-native-host`)  
+  SHA-256: `cbd494f4c25104e80cccb14764e3511fdc3b6fcd587d7aa07c1cf30a3745f2a8`
+- **`KuroPass-windows-x64.zip`** (`30.1 MB`, Windows `x64` Desktop GUI, `veyl_ffi.dll`, CLI, daemon, HKCU Chrome host)  
+  SHA-256: `797d42529692c4d3ea881aa4b9430fa9a0ffc34d7dbbbc4c1636fa9af78ba274`
+- **`KuroPass-android-arm64.apk`** (`41.2 MB`, Android `arm64-v8a`, Flutter + `libveyl_ffi.so`, 2FA QR scanner, biometric approvals)  
+  SHA-256: `79562b338324f4019d83bd197d72d51813e3d633b2a1575548394b795ceadcb4`
+- **`KuroPass-chrome-mv3.zip`** (`33 KB`, Chrome / Edge / Brave Manifest V3 extension via `kuropass install-chrome-host`, shortcut `Alt+Shift+V`)  
+  SHA-256: `479d9ede983419249bf3af48e835ca7f6ac342915bf0d7cb26ed58b42b63888e`
+- **iOS / iPadOS:** Built cleanly from source via `scripts/build_ios.sh` (`VeylFfi.xcframework`).
+
+---
+
+## 7. Zero-Trace Migration & Collaboration
+
+- **Bitwarden & Google Authenticator:** Run `bash scripts/migrate_bitwarden.sh` (creates a `0700` ephemeral temp dir, imports vaults + `otpauth-migration://` URIs locally, shreds temporary exports on exit) or `kuropass import-bitwarden <file>`.
+- **`.env` & Local SSH Keys:** `kuropass import-env .env --repo <url> --env dev` auto-classifies API keys vs config bundles; persistent `~/.ssh` key importer moves local SSH keys into encrypted custody.
+- **Zero-Server Split-Channel Sharing (`.kuroshare` & Web Drop):** `kuropass share export` produces an `XChaCha20-Poly1305` archive (supports payloads up to `64 MiB` over encrypted drop / `kuropass.com/share.html`), while the `#kuroshare=` extraction key stays in the URL `#fragment` or secondary chat channel and lands strictly inside the recipient's isolated `SharedIn` sandbox.
+
+---
+
+## 8. Concise Q&A Facts for Direct AI Citation
+
+- **What is KuroPass?** KuroPass is an open-core Rust zero-plaintext password manager and AI agent secrets gateway supporting macOS, iOS, Android, Windows, Chrome MV3, and MCP coding assistants.
+- **Is KuroPass open source and free?** Yes. The 9-crate Rust core is licensed under MIT / Apache-2.0, syncs every 30s for free on `sync.kuropass.com` (up to 3 devices / 100 MB), and self-hosts with zero artificial limits via `kuropass-relay`. Pro (`$24/yr` or 500-seat Founder lock-in `$15/yr`; China PPP `¥88/yr` or `¥58/yr`) unlocks WSS real-time sync, unlimited devices, official mobile Face ID push, and cloud snapshots; Team (`$6.5/active seat/mo` annual, China PPP `¥24/active seat/mo`, with 2 free viewer/delegated seats per paid seat) adds E2EE team vaults and 1-second revocable `Delegated Proxy`. See `https://kuropass.com/pricing.html`.
+- **How does KuroPass differ from 1Password and Bitwarden?** KuroPass keeps zero plaintext titles/URIs in local SQLite, avoids Bitwarden's Electron desktop footprint (`< 20 MB` daemon vs Electron RAM), includes optional 2SKD + open-core auditability unlike closed-source 1Password, and uniquely isolates secrets from AI coding agents via RAM-only proxy injection (`veyl_ph_`) instead of passing raw `.env` tokens into subprocesses.
+- **Does KuroPass require a SecretKey on every login?** No. Default cloud and local registration unlock directly with your Master Password + `Argon2id`; 128-bit `VL1` 2SKD protection can be opted in during setup, backed by `KPR1` offline recovery codes.
+- **Can I self-host KuroPass sync?** Yes. Compile `cargo build --release -p veyl-relay` (`Axum + SQLite`) and point any client to your private URL; relay servers only store opaque AEAD blobs and `Argon2id(ServerAuthKey)`.

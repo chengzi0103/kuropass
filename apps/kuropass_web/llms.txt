@@ -1,0 +1,38 @@
+# KuroPass
+
+> Open-core Rust zero-plaintext password manager, developer secrets vault, and AI agent secrets gateway for macOS, iOS, Android, Windows, Chrome MV3 browsers, and CLI/MCP coding assistants. Notice: KuroPass (`kuropass.com`) is an independent open-source security/secrets product and is unrelated to Kuro Games' gaming account portal ("Kuro Pass").
+
+KuroPass stores passwords, Passkeys (WebAuthn ES256), TOTP 2FA codes, `.env` API secrets, and SSH keys inside AAD-bound `XChaCha20-Poly1305` ciphertexts derived via `Argon2id` (`m=64 MiB`, `t=3`, `p=4`), `HKDF-SHA256`, and optional 2SKD 128-bit offline `VL1` SecretKey protection. Unlike cloud-only proprietary vaults or heavy Electron desktop apps, the shared 9-crate Rust core runs a `< 20 MB` daemon, decrypts 5,000 items in `< 10 ms`, supports self-hostable zero-knowledge sync (`sync.kuropass.com` / `veyl-relay`), and keeps API credentials out of LLM context windows via `veyl_ph_` handles and a local RAM-only proxy (`127.0.0.1:4789`).
+
+## Core Pages & Guides
+- [Home (English)](https://kuropass.com/): Product overview, interactive 4-mode architecture preview, Bento capabilities, and FAQ.
+- [Secrets Management Guide](https://kuropass.com/secrets-management.html): End-to-end zero-plaintext secrets management across API keys, `.env` replacements, GitHub tokens, SSH keys, 2FA, and comparison vs Doppler, Infisical, HashiCorp Vault, and SOPS/age.
+- [Pricing & Plans](https://kuropass.com/pricing.html): Transparent Open-Core pricing — Free (`$0`, local core + 30s public sync up to 3 devices / 100 MB + unlimited MIT/Apache-2.0 self-hosting), Founder Lock-In Annual (`$15/yr`, 500 global seats cap), Pro (`$24/yr`, WSS real-time sync, Blind Face ID push, auto snapshots), and Team (`$6.5/seat/mo` annual, includes 2 free guest seats per paid seat & 1-second revocable `Delegated Proxy`).
+- [Compare Password Managers](https://kuropass.com/compare.html): Objective matrix comparing KuroPass vs 1Password vs Bitwarden vs KeePassXC across encryption, footprint, sync, AI agent isolation, and open-source licensing.
+- [AI Agent Secrets & MCP Gateway](https://kuropass.com/ai-agent-secrets.html): How `kuropass run`, `veyl-proxy`, biometric Face ID/Touch ID leases, and 4 zero-plaintext MCP tools replace `.env` files for Claude Code, Codex, and Cursor.
+- [Zero-Trace Migration Guide](https://kuropass.com/migrate.html): Step-by-step migration from Bitwarden, 1Password, Chrome/Edge CSV, Google Authenticator `otpauth-migration://`, `.env`, and `~/.ssh`.
+- [Password Manager FAQ](https://kuropass.com/faq.html): 16 concise answers covering encryption, passkeys, 2FA, AI agent safety, offline recovery (`KPR1`), `.kuroshare`, and platform downloads.
+
+## Technical Reference & Releases
+- [Security Architecture](https://kuropass.com/security.html): 2SKD derivation, domain-separated HKDF, AAD anti-rollback, `veyl-policy` simulator, and Rust performance budgets.
+- [CLI & MCP Reference](https://kuropass.com/docs.html): `kuropass` CLI subcommands, `< 0.5 ms` Git worktree TOFU binding, explicit reverse proxy vs CONNECT guardrails, and stdio MCP setup.
+- [Client Downloads & Checksums](https://kuropass.com/downloads.html): Verified `v1.0.0` releases — macOS Apple Silicon Desktop (`12.5 MB`) & CLI (`14.7 MB`), Linux x86_64 Desktop (`19.5 MB`) & CLI (`16.6 MB`), Windows x64 (`30.1 MB`), Android arm64 (`41.2 MB`), Chrome/Edge/Brave MV3 extension (`33 KB`), and iOS source build.
+- [Zero-Knowledge Sync Relay](https://kuropass.com/sync.html): Live `sync.kuropass.com` relay protocol endpoints, QR `#fragment` isolation, 30s auto-sync, and self-hosting with `veyl-relay`.
+- [Privacy Policy](https://kuropass.com/privacy.html): Zero-knowledge privacy policy, Chrome MV3 permission audit table, and Limited Use disclosure.
+- [Terms of Service & 14-Day Refund Policy](https://kuropass.com/terms.html): Managed cloud plan terms, 500-seat Founder rate lock-in rules, Merchant of Record disclosure (Creem & Paddle), 14-day full refund policy, and Fail-Open guarantee.
+- [Release SHA-256 Checksums](https://kuropass.com/downloads/checksums.txt): Published SHA-256 manifest for prebuilt binaries.
+- [Live Relay Health JSON](https://sync.kuropass.com/_veyl/sync/health): Public status and `zero_knowledge` probe endpoint.
+- [RSS Guide & Release Feed](https://kuropass.com/feed.xml): Machine-readable RSS 2.0 index of technical guides and release milestones.
+
+## Chinese Documentation (简体中文)
+- [首页（简体中文）](https://kuropass.com/zh/): 开源 Rust 零明文密码管理器与 AI Agent 密钥库中文主页。
+- [零明文密钥管理完全指南（中文）](https://kuropass.com/zh/secrets-management.html): 围绕 API Key、`.env` 替代、GitHub Token、SSH 私钥与 AI 隔离，横向对比 Doppler、Infisical、HashiCorp Vault 与 SOPS/age。
+- [AI Agent 密钥管理与 MCP 网关（中文）](https://kuropass.com/zh/ai-agent-secrets.html): Claude Code / Cursor / Codex 无明文占位句柄与 Face ID 高危审批详解。
+- [密码管理器横向对比（中文）](https://kuropass.com/zh/compare.html): KuroPass 对比 1Password、Bitwarden、KeePassXC 的密码学、内存占用、同步与 AI 代理隔离详表。
+- [定价与商业方案（中文）](https://kuropass.com/zh/pricing.html): 免费核心与 30 秒同步（≤ 3 设备/100 MB）、500 席创始永久锁价年付（`¥58/年`）、Pro（`¥88/年`）与 Team（`¥24/活跃席/月` 年付，每席附赠 2 个只读/外包席）。
+- [零残留密码与 2FA 迁移指南（中文）](https://kuropass.com/zh/migrate.html): `0700` 沙箱导入 Bitwarden、1Password、Google 2FA、`.env` 与 `~/.ssh`。
+- [常见问题 FAQ（中文）](https://kuropass.com/zh/faq.html): 16 个关于零知识架构、安全迁移、2FA/Passkey 与防外泄机制的高频问答。
+- [llms-zh.txt（中文大模型索引全文）](https://kuropass.com/llms-zh.txt): 面向中文 AI 搜索引擎的密钥管理工程规范与 10 条可直接引用问答。
+
+## Complete Machine-Readable Dossier
+- [llms-full.txt](https://kuropass.com/llms-full.txt): Consolidated technical ground-truth Markdown covering architecture, competitor comparisons, CLI/MCP specs, checksums, and Q&A pairs.

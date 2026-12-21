@@ -1,0 +1,54 @@
+services:
+  kuropass-relay:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.relay
+    image: kuropass-relay:latest
+    container_name: kuropass-relay
+    restart: unless-stopped
+    ports:
+      - "${KUROPASS_PORT:-8787}:8787"
+    environment:
+      KUROPASS_RELAY_DB: /data/relay.db
+      # Optional transactional security alerts & email OTP verification:
+      # KUROPASS_MAIL_PROVIDER: resend
+      # RESEND_API_KEY: re_replace_me
+      # KUROPASS_MAIL_FROM: "KuroPass <noreply@example.com>"
+      # KUROPASS_REQUIRE_EMAIL_VERIFICATION: "false"
+    volumes:
+      - kuropass_relay_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8787/_veyl/sync/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: kuropass-caddy
+    profiles: ["tls"]
+    restart: unless-stopped
+    depends_on:
+      kuropass-relay:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      KUROPASS_DOMAIN: "${KUROPASS_DOMAIN:-sync.example.com}"
+    command:
+      - caddy
+      - reverse-proxy
+      - --from
+      - "${KUROPASS_DOMAIN:-sync.example.com}"
+      - --to
+      - "kuropass-relay:8787"
+    volumes:
+      - kuropass_caddy_data:/data
+      - kuropass_caddy_config:/config
+
+volumes:
+  kuropass_relay_data:
+  kuropass_caddy_data:
+  kuropass_caddy_config:

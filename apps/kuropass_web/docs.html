@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CLI, Git Auto-Bind &amp; Zero-Plaintext MCP Secrets Reference · KuroPass</title>
+  <meta name="description" content="Complete CLI and MCP reference for KuroPass: kuropass init, sub-0.5 ms Git worktree TOFU binding, veyl-proxy, stdio MCP server tools, and zero-trace Bitwarden migration." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://kuropass.com/docs.html" />
+  <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms.txt" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="KuroPass" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="CLI, Git Auto-Bind &amp; Zero-Plaintext MCP Secrets Reference · KuroPass" />
+  <meta property="og:description" content="Replace .env files with sub-0.5 ms Git worktree secret binding, explicit local proxy injection, and 4 zero-plaintext MCP tools." />
+  <meta property="og:url" content="https://kuropass.com/docs.html" />
+  <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="KuroPass CLI, Git Worktree Binding, and MCP Server Reference" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="CLI, Git Auto-Bind &amp; MCP Reference · KuroPass" />
+  <meta name="twitter:description" content="Developer secrets management for Claude Code, Codex, Cursor, Chrome Native Messaging, and shell hooks." />
+  <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="styles.css?v=8" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": "KuroPass CLI & native zero-plaintext MCP reference",
+        "description": "Reference documentation for kuropass CLI subcommands, Git worktree TOFU binding, explicit reverse proxy routing, and 4 MCP tools.",
+        "url": "https://kuropass.com/docs.html",
+        "author": { "@type": "Organization", "name": "KuroPass" },
+        "publisher": { "@type": "Organization", "name": "KuroPass", "url": "https://kuropass.com/" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://kuropass.com/" },
+          { "@type": "ListItem", "position": 2, "name": "CLI & MCP Docs", "item": "https://kuropass.com/docs.html" }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body data-page="docs">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="index.html" class="brand">
+        <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+        <span>KuroPass</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="index.html" data-i18n="nav.home">Home</a>
+        <a href="compare.html" data-i18n="nav.compare">Compare</a>
+        <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+        <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+        <a href="security.html" data-i18n="nav.security">Security</a>
+        <a href="docs.html" aria-current="page" data-i18n="nav.docs">CLI &amp; MCP</a>
+        <a href="sync.html" data-i18n="nav.sync">Sync</a>
+        <a href="account.html" data-i18n="nav.account">Account</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="sync.html" class="relay-pill" title="Zero-knowledge sync relay">
+          <span class="status-dot" id="relayDot"></span>
+          <span id="relayPillText" data-i18n="relay.checking">Checking sync.kuropass.com…</span>
+        </a>
+        <button type="button" class="lang-btn" id="langToggleBtn" data-i18n="nav.langToggle">中文</button>
+        <a href="downloads.html" class="btn btn-light btn-sm" data-i18n="nav.cta">Get KuroPass</a>
+        <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="Open menu" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-drawer hidden" id="mobileDrawer" aria-label="Mobile navigation">
+    <a href="index.html" data-i18n="nav.home">Home</a>
+    <a href="compare.html" data-i18n="nav.compare">Compare</a>
+    <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+    <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+    <a href="security.html" data-i18n="nav.security">Security</a>
+    <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+    <a href="sync.html" data-i18n="nav.sync">Sync</a>
+    <a href="account.html" data-i18n="nav.account">Account</a>
+    <div class="mobile-drawer-row">
+      <button type="button" class="btn btn-dark btn-block" id="mobileLangBtn" data-i18n="nav.langToggle">中文</button>
+      <a href="downloads.html" class="btn btn-light btn-block" data-i18n="nav.cta">Get KuroPass</a>
+    </div>
+  </nav>
+
+  <main class="docs-shell">
+    <div class="wrap docs-layout">
+      <aside class="docs-sidebar" aria-label="Documentation sections">
+        <div>
+          <h2 class="docs-group-title" data-i18n="docs.nav.start">Getting Started</h2>
+          <ul class="docs-nav-list">
+            <li><a href="#quickstart" class="is-active" data-i18n="docs.nav.l1">Quickstart &amp; Init</a></li>
+            <li><a href="#git-binding" data-i18n="docs.nav.l2">Git Worktree &amp; veyl.toml</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="docs-group-title" data-i18n="docs.nav.agent">Agent &amp; MCP</h2>
+          <ul class="docs-nav-list">
+            <li><a href="#mcp-tools" data-i18n="docs.nav.l3">Native MCP Tools</a></li>
+            <li><a href="#outbound-proxy" data-i18n="docs.nav.l4">Outbound Proxy</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="docs-group-title" data-i18n="docs.nav.cli">Operations</h2>
+          <ul class="docs-nav-list">
+            <li><a href="#cli-matrix" data-i18n="docs.nav.l5">CLI Subcommands</a></li>
+            <li><a href="#migration" data-i18n="docs.nav.l6">Bitwarden &amp; Audit</a></li>
+          </ul>
+        </div>
+      </aside>
+
+      <div class="docs-main">
+        <section id="quickstart" class="docs-section">
+          <nav class="breadcrumb" aria-label="Breadcrumb">
+            <a href="index.html" data-i18n="nav.home">Home</a>
+            <span class="breadcrumb-sep">/</span>
+            <span aria-current="page" data-i18n="nav.docs">CLI &amp; MCP</span>
+          </nav>
+          <h1 data-i18n="docs.hero.title">CLI &amp; native MCP reference</h1>
+          <p data-i18n="docs.hero.sub">
+            Configure local projects, shell auto-hooks, Chrome Native Messaging, and zero-plaintext MCP servers across Claude Code, Claude Desktop, and Cursor.
+          </p>
+          <div class="docs-quick-links" aria-label="Section shortcuts">
+            <a href="#git-binding" data-i18n="docs.nav.l2">Git Worktree &amp; veyl.toml</a>
+            <a href="#mcp-tools" data-i18n="docs.nav.l3">Native MCP Tools</a>
+            <a href="#cli-matrix" data-i18n="docs.nav.l5">CLI Subcommands</a>
+            <a href="#migration" data-i18n="docs.nav.l6">Bitwarden &amp; Audit</a>
+          </div>
+
+          <div data-ui class="reveal">
+            <div class="ui-head">
+              <span class="ui-title">Quickstart: Init Vault, Import .env &amp; Run Agent</span>
+              <button type="button" class="copy-mini" data-copy="kuropass init --email you@kuropass.com && kuropass trust . && kuropass run -- claude">Copy</button>
+            </div>
+            <pre class="ui-code">$ kuropass init --email you@kuropass.com
+$ kuropass import-env .env --repo github.com/team/app --env dev
+$ kuropass trust .
+$ kuropass run --env prod -- claude
+# Subprocesses receive veyl_ph_ handles only
+# Outbound proxy injects real headers in RAM only</pre>
+            <div class="ui-head">
+              <span class="ui-sub">XChaCha20-Poly1305 Vault</span>
+              <span class="ui-sub">Zero Plaintext on Disk</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="git-binding" class="docs-section">
+          <h2>Git Worktree TOFU &amp; veyl.toml</h2>
+          <p>
+            KuroPass resolves Git worktree remotes in pure Rust in under 0.5 ms and requires one-time TOFU directory confirmation (<code>kuropass trust .</code>) so untrusted zip archives cannot spoof <code>.git/config</code>. Add an optional <code>veyl.toml</code> only when explicit handle remapping is required.
+          </p>
+
+          <div data-ui class="reveal">
+            <div class="ui-head">
+              <span class="ui-title">Shell Hook &amp; Optional veyl.toml</span>
+              <button type="button" class="copy-mini" data-copy='eval "$(kuropass hook zsh)"'>Copy hook</button>
+            </div>
+            <pre class="ui-code"># ~/.zshrc
+eval "$(kuropass hook zsh)"
+
+# Optional veyl.toml
+project = "outuo-global"
+default_env = "dev"
+required_handles = ["openai_dev", "stripe_test", "postgres_local"]</pre>
+            <div class="ui-head">
+              <span class="ui-sub">Sub-0.5 ms Worktree Resolution</span>
+              <span class="ui-sub">TOFU Pinned</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="mcp-tools" class="docs-section">
+          <h2>Native Zero-Plaintext MCP Server</h2>
+          <p>
+            Run <code>kuropass mcp --proxy-url http://127.0.0.1:4789</code> over stdio. No MCP tool ever returns plaintext secrets; models interact strictly through metadata handles and proxy leases.
+          </p>
+
+          <div data-ui class="reveal" data-tabs>
+            <div class="ui-head">
+              <div class="tabs-row" role="tablist" aria-label="MCP client configurations">
+                <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="claude-code">Claude Code</button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="claude-desktop">Claude Desktop</button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="cursor">Cursor</button>
+              </div>
+              <button type="button" class="copy-mini" data-copy="kuropass mcp --proxy-url http://127.0.0.1:4789">Copy command</button>
+            </div>
+
+            <div class="tab-panel" data-panel="claude-code">
+              <pre class="ui-code">claude mcp add kuropass -- \
+  kuropass mcp --proxy-url http://127.0.0.1:4789
+
+# Exposes 4 zero-plaintext tools over stdio:
+# - veyl_list_handles   (metadata &amp; allowed_hosts)
+# - veyl_http_request   (RAM-injected HTTPS call)
+# - veyl_request_lease  (short-lived veyl_ph_ handle)
+# - veyl_status         (daemon &amp; proxy metrics)</pre>
+            </div>
+            <div class="tab-panel hidden" data-panel="claude-desktop">
+              <pre class="ui-code">{
+  "mcpServers": {
+    "kuropass": {
+      "command": "kuropass",
+      "args": ["mcp", "--proxy-url", "http://127.0.0.1:4789"]
+    }
+  }
+}</pre>
+            </div>
+            <div class="tab-panel hidden" data-panel="cursor">
+              <pre class="ui-code">// .cursor/mcp.json
+{
+  "mcpServers": {
+    "kuropass": {
+      "command": "kuropass",
+      "args": ["mcp", "--proxy-url", "http://127.0.0.1:4789"]
+    }
+  }
+}</pre>
+            </div>
+          </div>
+
+          <div class="data-table-wrap reveal">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>MCP Tool</th>
+                  <th>Behavior</th>
+                  <th>Plaintext Exposed</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>veyl_list_handles</code></td>
+                  <td>Lists authorized aliases, environments, allowed hosts, and expiration metadata.</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>veyl_http_request</code></td>
+                  <td>Executes an outbound HTTPS call inside kuropassd with RAM injection and response scrubbing.</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>veyl_request_lease</code></td>
+                  <td>Mints a short-lived <code>veyl_ph_</code> placeholder and proxy route URL (TTL 30–3600s).</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>veyl_status</code></td>
+                  <td>Returns lock state, active lease count, proxy address, forwarded total, and blocked exfil count.</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="outbound-proxy" class="docs-section">
+          <h2>Explicit Reverse Proxy vs Selective CONNECT</h2>
+          <p>
+            By default, <code>kuropass run</code> injects <code>http://127.0.0.1:4789/r/&lt;alias&gt;</code> SDK base URLs with zero root certificate installation. Any request carrying a <code>veyl_ph_</code> placeholder targeting a host outside <code>allowed_hosts</code> is dropped with HTTP 403.
+          </p>
+          <div data-ui class="reveal">
+            <div class="ui-head">
+              <span class="ui-title">veyl-proxy Outbound Modes (127.0.0.1:4789)</span>
+              <span class="ui-tag ui-tag-ok">P99 &lt; 2 ms</span>
+            </div>
+            <pre class="ui-code">Reverse Proxy:  OPENAI_BASE_URL=http://127.0.0.1:4789/r/openai
+Auth Header:    Authorization: Bearer veyl_ph_8rN2kP...
+CONNECT Guard:  Allowlisted hosts inspected; non-vault traffic passthrough
+Exfil Guard:    Foreign Host + veyl_ph_ -> 403 Forbidden + Audit Log</pre>
+            <div class="ui-head">
+              <span class="ui-sub">Zero Root CA Needed for SDKs</span>
+              <span class="ui-sub">Non-Blocking SSE</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="cli-matrix" class="docs-section">
+          <h2>CLI Subcommands (kuropass)</h2>
+          <div class="data-table-wrap reveal">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Command</th>
+                  <th>Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass init --email &lt;addr&gt;</code></td>
+                  <td>Initialize encrypted SQLite vault and generate offline 128-bit <code>VL1-...</code> SecretKey.</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass add-secret</code></td>
+                  <td>Store an <code>api_secret</code> bound to <code>--hosts</code>, <code>--env-var</code>, and an optional Git repo.</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass import-env &lt;path&gt;</code></td>
+                  <td>Auto-classify <code>.env</code> entries into <code>api_secret</code> and <code>env_bundle</code> records.</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass import-bitwarden &lt;file&gt;</code></td>
+                  <td>Import Bitwarden JSON, encrypted JSON, or CSV exports including 2FA TOTP seeds.</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass trust [dir]</code></td>
+                  <td>Pin local repository realpath and root commit SHA in <code>trusted_workspaces</code>.</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass run -- &lt;cmd&gt;</code></td>
+                  <td>Run subprocess with placeholder handles (or <code>--raw-inject</code>) plus streaming Aho-Corasick redaction.</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass share export / accept</code></td>
+                  <td>Create or import split-channel E2EE <code>.kuroshare</code> archives with <code>#kuroshare=</code> keys.</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass install-chrome-host</code></td>
+                  <td>Register <code>com.kuropass.native</code> Native Messaging manifest for Chrome, Brave, and Edge.</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass audit-verify</code></td>
+                  <td>Verify tamper-evident SHA-256 <code>prev_hash</code> chain over <code>audit_log</code>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="migration" class="docs-section">
+          <h2>Zero-Trace Bitwarden Migration &amp; Audit</h2>
+          <p>
+            Migrate directly from Bitwarden CLI without leaving unencrypted exports on disk. The wrapper script creates a <code>0700</code> temporary directory, imports into your vault, and wipes temporary files on exit.
+          </p>
+          <div data-ui class="reveal">
+            <div class="ui-head">
+              <span class="ui-title">Zero-Trace Migration &amp; Ledger Check</span>
+              <button type="button" class="copy-mini" data-copy="bash scripts/migrate_bitwarden.sh">Copy</button>
+            </div>
+            <pre class="ui-code">$ bash scripts/migrate_bitwarden.sh
+# Decrypts Bitwarden -> imports items &amp; TOTP -> shreds tmp JSON
+# Compatible with otpauth-migration:// Google Authenticator QR
+$ kuropass audit-verify
+Audit log SHA-256 chain verified (entries intact).</pre>
+            <div class="ui-head">
+              <span class="ui-sub">0700 Ephemeral Temp Shred</span>
+              <span class="ui-sub">SHA-256 Chain</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="docs-toc" aria-label="On this page">
+        <h2 class="docs-group-title" data-i18n="docs.toc.title">On this page</h2>
+        <ul class="docs-nav-list">
+          <li><a href="#quickstart" class="is-active" data-i18n="docs.nav.l1">Quickstart &amp; Init</a></li>
+          <li><a href="#git-binding" data-i18n="docs.nav.l2">Git Worktree &amp; veyl.toml</a></li>
+          <li><a href="#mcp-tools" data-i18n="docs.nav.l3">Native MCP Tools</a></li>
+          <li><a href="#outbound-proxy" data-i18n="docs.nav.l4">Outbound Proxy</a></li>
+          <li><a href="#cli-matrix" data-i18n="docs.nav.l5">CLI Subcommands</a></li>
+          <li><a href="#migration" data-i18n="docs.nav.l6">Bitwarden &amp; Audit</a></li>
+        </ul>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand-col">
+          <a href="index.html" class="brand">
+            <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+            <span>KUROPASS</span>
+          </a>
+          <p class="footer-brand-note" data-i18n="footer.tagline">Open-Core Rust (MIT / Apache-2.0) · Zero-plaintext password manager &amp; AI Agent gateway</p>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupProduct">Password Manager</h2>
+          <div class="footer-group-links">
+            <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+            <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+            <a href="security.html" data-i18n="nav.security">Security</a>
+            <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+            <a href="sync.html" data-i18n="nav.sync">Sync</a>
+            <a href="account.html" data-i18n="nav.account">Account</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupResources">Guides &amp; Specs</h2>
+          <div class="footer-group-links">
+            <a href="secrets-management.html" data-i18n="footer.secrets">Secrets Management</a>
+            <a href="compare.html" data-i18n="footer.compare">Compare Vaults</a>
+            <a href="ai-agent-secrets.html" data-i18n="footer.aiSecrets">AI Agent Secrets</a>
+            <a href="migrate.html" data-i18n="footer.migrate">Zero-Trace Migration</a>
+            <a href="faq.html" data-i18n="footer.faq">FAQ</a>
+            <a href="llms.txt" data-i18n="footer.llms">llms.txt</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupTools">Verify &amp; Locale</h2>
+          <div class="footer-group-links">
+            <a href="privacy.html" data-i18n="footer.privacy">Privacy Policy</a>
+            <a href="downloads/checksums.txt" data-i18n="footer.checksums">SHA-256 Checksums</a>
+            <a href="https://sync.kuropass.com/_veyl/sync/health" data-i18n="footer.health">Relay Health</a>
+            <a href="zh/" hreflang="zh-CN" data-i18n="footer.zhSite">简体中文版</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
+        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <script src="i18n.js?v=8"></script>
+  <script src="app.js?v=7"></script>
+</body>
+</html>

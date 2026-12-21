@@ -1,0 +1,10 @@
+.git/
+target/
+apps/veyl_app/
+apps/veyl_chrome/
+apps/kuropass_web/node_modules/
+docs/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal

@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KuroPass — 开源 Rust 零明文密码管理器与 AI Agent 密钥库</title>
+  <meta name="description" content="基于开源 Rust 内核的零明文跨平台密码管理器，支持 Passkey、2FA TOTP、Chrome MV3 自动填充、可自建零知识同步（sync.kuropass.com）以及面向 AI Agent 的内存安全代理注入。" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://kuropass.com/zh/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://kuropass.com/zh/" />
+  <link rel="alternate" hreflang="en" href="https://kuropass.com/" />
+  <link rel="alternate" hreflang="x-default" href="https://kuropass.com/" />
+  <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms-zh.txt" />
+  <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms.txt" />
+  <link rel="alternate" type="application/rss+xml" title="KuroPass 密钥管理与开源密码库指南" href="https://kuropass.com/feed.xml" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="KuroPass" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:title" content="KuroPass — 开源 Rust 零明文密码管理器与 AI Agent 密钥库" />
+  <meta property="og:description" content="Argon2id + XChaCha20-Poly1305 零明文加密密码管理器，覆盖 Mac / iOS / Android / Windows / Chrome，支持 Claude / Codex / MCP 零明文代理调用。" />
+  <meta property="og:url" content="https://kuropass.com/zh/" />
+  <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="KuroPass 开源 Rust 零明文密码管理器" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="KuroPass — 开源 Rust 零明文密码管理器与 AI Agent 密钥库" />
+  <meta name="twitter:description" content="以 2SKD 与内存级出站代理取代明文暴露的 .env，兼顾人类全端自动填充与 AI Agent 防外泄保护。" />
+  <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="stylesheet" href="/styles.css?v=9" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "name": "KuroPass",
+        "alternateName": ["KuroPass 密钥管理器", "KuroPass 开源密码管理器", "KuroPass Secrets Manager"],
+        "disambiguatingDescription": "KuroPass (kuropass.com) 是独立的开源 Rust 零明文密钥管理、密码管理器与 AI Agent MCP 网关，与库洛游戏的玩家账号服务（Kuro Pass）无任何关联。",
+        "url": "https://kuropass.com/",
+        "logo": "https://kuropass.com/assets/kuropass-icon.png",
+        "sameAs": [
+          "https://github.com/chengzi0103/kuropass"
+        ]
+      },
+      {
+        "@type": "WebSite",
+        "name": "KuroPass",
+        "url": "https://kuropass.com/zh/",
+        "inLanguage": "zh-CN"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "name": "KuroPass 开源零明文密钥与密码管理器",
+        "alternateName": ["KuroPass 密钥管理器", "KuroPass Secrets Manager"],
+        "disambiguatingDescription": "Open-Core Rust 零明文开发者密钥管理（API Key / .env / SSH）与人类密码库软件，官网 kuropass.com。",
+        "applicationCategory": "SecurityApplication",
+        "applicationSubCategory": "PasswordManager",
+        "operatingSystem": "macOS, iOS, Android, Windows, Linux",
+        "keywords": "密钥管理, API Key 管理, 零明文密码管理器, AI Agent 密钥代理, MCP 密钥隔离, .env 替代, Rust, Argon2id, XChaCha20-Poly1305",
+        "license": "https://spdx.org/licenses/MIT.html",
+        "url": "https://kuropass.com/zh/",
+        "downloadUrl": "https://kuropass.com/downloads.html",
+        "featureList": [
+          "Argon2id (64 MiB) + HKDF-SHA256 + XChaCha20-Poly1305 本地密文库",
+          "Passkey 通行密钥、实时 TOTP 双因素验证码与 Chrome MV3 自动填充",
+          "AI Agent 零明文出站网关 (127.0.0.1:4789) 与 4 个受控 MCP 工具",
+          "可选 2SKD 128-bit VL1 SecretKey 双因子保护与 KPR1 离线恢复码",
+          "公开 sync.kuropass.com 30 秒零知识同步，亦支持单二进制自建 veyl-relay"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "KuroPass 是开源的密码管理器吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "是的。KuroPass 采用 Open-Core Rust 架构，覆盖加密核、SQLite 密文存储、策略引擎、出站代理、MCP 网关、CLI 与零知识同步中继的 9 个核心 Crate 均以 MIT / Apache-2.0 协议开源。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "KuroPass 如何实现本地磁盘与云端同步的零明文？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "所有凭证条目在客户端通过 XChaCha20-Poly1305（192 位随机 Nonce 与严格 AAD 上下文绑定）加密，密钥由 Argon2id（64 MiB）与 HKDF-SHA256 派生。本地 SQLite 与 sync.kuropass.com 中继不落盘任何可读标题、网址或规则明文。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "相比 1Password 和 Bitwarden，KuroPass 有哪些核心差异？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "相比闭源且依赖官方云的 1Password，KuroPass 开源加密核并允许免费自建同步节点；相比基于 Electron 的 Bitwarden 桌面端，KuroPass 常驻守护进程内存低于 20 MB，并原生提供 AI Agent 零明文代理与 Git 工作区毫秒级绑定。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "如何用 KuroPass 保护 Claude Code、Codex 与 Cursor 的 API 密钥？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "通过 kuropass run 或 kuropass mcp 启动时，大模型与子进程只能拿到随机 veyl_ph_ 占位符。本地代理仅在命中白名单域名时于内存中注入真值，高危写操作需 iPhone Face ID 或 Mac Touch ID 审批，并发同步拦截日志回显。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "是否支持从 Bitwarden 或 Google Authenticator 无残留迁移？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "支持。运行 bash scripts/migrate_bitwarden.sh 可在隔离的 0700 临时目录中导入 Bitwarden 库与 TOTP 种子并在退出后彻底销毁临时文件，移动端与桌面端亦可扫码导入 Google Authenticator 迁移码。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "如何安全地与同事共享 GitHub 或团队项目密钥？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "使用 kuropass share export 生成 XChaCha20-Poly1305 加密包或通过 kuropass.com/share.html 分发，提取密钥仅留在 URL #fragment 或独立聊天渠道中，接收后自动进入 SharedIn 低信任隔离层。"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body data-page="home" data-static-lang="zh">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="/zh/" class="brand">
+        <img src="/assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+        <span>KuroPass</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="/zh/" aria-current="page">首页</a>
+        <a href="/zh/compare.html">横向对比</a>
+        <a href="/zh/pricing.html">定价</a>
+        <a href="/downloads.html">客户端下载</a>
+        <a href="/security.html">安全架构</a>
+        <a href="/docs.html">CLI 与 MCP</a>
+        <a href="/sync.html">云端同步</a>
+        <a href="/account.html">账号管理</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/sync.html" class="relay-pill" title="零知识同步中继状态">
+          <span class="status-dot" id="relayDot"></span>
+          <span id="relayPillText">探测 sync.kuropass.com…</span>
+        </a>
+        <a href="/" class="lang-btn" hreflang="en" aria-label="Switch to English site">EN</a>
+        <a href="/downloads.html" class="btn btn-light btn-sm">获取 KuroPass</a>
+        <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="打开菜单" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-drawer hidden" id="mobileDrawer" aria-label="移动端导航">
+    <a href="/zh/">首页</a>
+    <a href="/zh/compare.html">横向对比</a>
+    <a href="/zh/pricing.html">定价</a>
+    <a href="/downloads.html">客户端下载</a>
+    <a href="/security.html">安全架构</a>
+    <a href="/docs.html">CLI 与 MCP</a>
+    <a href="/sync.html">云端同步</a>
+    <a href="/account.html">账号管理</a>
+    <div class="mobile-drawer-row">
+      <a href="/" class="btn btn-dark btn-block" hreflang="en">EN</a>
+      <a href="/downloads.html" class="btn btn-light btn-block">获取 KuroPass</a>
+    </div>
+  </nav>
+
+  <main>
+    <section class="hero-stage">
+      <div class="wrap">
+        <div class="hero-head">
+          <svg class="wordmark-svg hero-reveal" viewBox="0 0 446 64" fill="none" aria-hidden="true">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M4 4H16V30L38 4H51L28 31L52 60H38L16 34V60H4V4ZM58 4H70V42C70 48 74 50 80 50C86 50 90 48 90 42V4H102V44C102 55 93 60 80 60C67 60 58 55 58 44V4ZM112 4H140C151 4 157 11 157 21C157 29 152 35 144 37L158 60H144L131 38H124V60H112V4ZM124 14V28H138C143 28 145 25 145 21C145 17 143 14 138 14H124ZM168 20C168 9 177 4 193 4C209 4 218 9 218 20V44C218 55 209 60 193 60C177 60 168 55 168 44V20ZM180 21C180 16 184 14 193 14C202 14 206 16 206 21V43C206 48 202 50 193 50C184 50 180 48 180 43V21ZM228 4H256C267 4 274 11 274 22C274 33 267 40 256 40H240V60H228V4ZM240 14V30H254C259 30 262 27 262 22C262 17 259 14 254 14H240ZM299 4H315L334 60H321L317 47H297L293 60H280L299 4ZM307 18L300 37H314L307 18ZM344 19C344 9 352 4 365 4C377 4 385 9 386 19H374C373 15 370 13 365 13C359 13 356 15 356 19C356 23 360 25 368 27C379 30 387 34 387 45C387 55 378 60 365 60C351 60 343 54 342 44H354C355 48 359 51 365 51C371 51 375 49 375 45C375 41 371 39 363 37C352 34 344 30 344 19ZM398 19C398 9 406 4 419 4C431 4 439 9 440 19H428C427 15 424 13 419 13C413 13 410 15 410 19C410 23 414 25 422 27C433 30 441 34 441 45C441 55 432 60 419 60C405 60 397 54 396 44H408C409 48 413 51 419 51C425 51 429 49 429 45C429 41 425 39 417 37C406 34 398 30 398 19Z" fill="currentColor" />
+          </svg>
+          <h1 class="hero-title">零明文开源密码管理器，为人类与 AI Agent 而生</h1>
+          <p class="hero-sub">
+            用 Argon2id 与 XChaCha20-Poly1305 替代明文暴露的 .env 文件。人类跨端享受原生自动填充、Passkey 与 2FA，AI Agent 仅接触随机占位符，出站时由本地代理在内存中安全注入。
+          </p>
+          <div class="hero-actions hero-reveal">
+            <a href="/downloads.html" class="btn btn-light">下载 KuroPass</a>
+            <a href="/zh/compare.html" class="btn btn-dark">对比 1Password 与 Bitwarden</a>
+          </div>
+          <p class="hero-proof">
+            Open-Core Rust · 2SKD + XChaCha20-Poly1305 · macOS、iOS、Android、Windows 与 Chrome
+          </p>
+        </div>
+
+        <div class="hero-showcase" id="heroShowcase" tabindex="0" aria-label="交互式运行架构预览">
+          <div data-ui class="reveal">
+            <div class="ui-head">
+              <span class="ui-title" id="heroLeftHead">kuropass run -- claude</span>
+              <span class="ui-tag ui-tag-ok" id="heroLeftTag">零明文暴露</span>
+            </div>
+            <div class="ui-code-box">
+              <div class="ui-code-label" id="heroLeftCode1Label">子进程内存环境（Git 仓库自动绑定）</div>
+              <pre class="ui-code" id="heroLeftCode1">$ kuropass run -- claude</pre>
+            </div>
+            <div class="ui-code-box">
+              <div class="ui-code-label" id="heroLeftCode2Label">~/.kuropass/kuropass.db（磁盘密文信封）</div>
+              <pre class="ui-code" id="heroLeftCode2">nonce: 7f91a2c4801de53b... (192-bit)</pre>
+            </div>
+          </div>
+
+          <div class="mode-controller reveal">
+            <div>
+              <h2 id="heroModeTitle">Agent 零明文代理</h2>
+              <p id="heroModeDesc">子进程与大模型仅接触随机 veyl_ph_ 句柄，真实密钥仅在命中白名单域名的出站内存中瞬时注入。</p>
+            </div>
+            <div class="mode-list" role="group" aria-label="架构模式切换">
+              <button type="button" class="mode-item is-active" data-mode-idx="0" aria-pressed="true">Agent 零明文代理</button>
+              <button type="button" class="mode-item" data-mode-idx="1" aria-pressed="false">生物识别限时租约</button>
+              <button type="button" class="mode-item" data-mode-idx="2" aria-pressed="false">零知识多端同步</button>
+              <button type="button" class="mode-item" data-mode-idx="3" aria-pressed="false">Git 自动绑定与脱敏</button>
+            </div>
+          </div>
+
+          <div data-ui class="reveal">
+            <div class="ui-head">
+              <span class="ui-title" id="heroRightHead">127.0.0.1:4789 出站网关</span>
+              <span class="ui-tag ui-tag-cobalt" id="heroRightTag">P99 &lt; 2 ms</span>
+            </div>
+            <div id="heroRightRows" class="probe-grid"></div>
+          </div>
+        </div>
+
+        <div class="carousel-dots" role="tablist" aria-label="架构演示分页">
+          <button type="button" class="carousel-dot is-active" role="tab" aria-selected="true" aria-label="Agent 零明文代理" data-mode-idx="0"></button>
+          <button type="button" class="carousel-dot" role="tab" aria-selected="false" aria-label="生物识别限时租约" data-mode-idx="1"></button>
+          <button type="button" class="carousel-dot" role="tab" aria-selected="false" aria-label="零知识多端同步" data-mode-idx="2"></button>
+          <button type="button" class="carousel-dot" role="tab" aria-selected="false" aria-label="Git 自动绑定与脱敏" data-mode-idx="3"></button>
+        </div>
+      </div>
+    </section>
+
+    <div class="sheet">
+      <div class="wrap sheet-stack">
+        <section aria-labelledby="bentoTitleZh">
+          <div class="bento-grid">
+            <div class="bento-lead reveal">
+              <h2 id="bentoTitleZh">随处起步，无明文交付。</h2>
+              <p>同一套经过审计的 Rust 加密内核驱动 Mac、iPhone、Android、Windows、Chrome 扩展与所有 AI Agent 运行时。</p>
+            </div>
+
+            <article class="bento-card reveal">
+              <h3>全端 Vault 与 2FA 共享</h3>
+              <p>实时 TOTP 验证码、Passkey 与硬件生物识别跨五端 30 秒无损同步。</p>
+              <div data-ui class="ui-bento-inner">
+                <div class="ui-head">
+                  <span class="ui-title">Vault Index (&lt; 10 ms)</span>
+                  <span class="ui-tag ui-tag-ok">5,000 items</span>
+                </div>
+                <pre class="ui-code">GitHub Personal    <span class="c-ok">492 817</span>  (18s)
+Stripe Prod        [api_secret] · high
+Linear Passkey     ES256 WebAuthn
+Outuo Staging      [env_bundle] · 14 vars</pre>
+              </div>
+            </article>
+
+            <article class="bento-card reveal">
+              <h3>Git Worktree 自动绑定</h3>
+              <p>基于 TOFU 钉扎的 .git/config 毫秒级加载研发句柄，彻底告别敏感 .env 文件。</p>
+              <div data-ui class="ui-bento-inner">
+                <div class="ui-head">
+                  <span class="ui-title">~/.zshrc · Pure Rust</span>
+                  <span class="ui-tag ui-tag-cobalt">&lt; 0.5 ms</span>
+                </div>
+                <pre class="ui-code">$ eval "$(kuropass hook zsh)"
+$ cd ~/work/kuropass
+[kuropass] bound 4 dev handles (no .env)
+$ git switch main -> prod locked</pre>
+              </div>
+            </article>
+
+            <article class="bento-card reveal">
+              <h3>原生 Chrome MV3 扩展</h3>
+              <p>通过 Native Messaging 直连本地加密库，提供内联盾牌自动填充与 Alt+Shift+V 快捷键。</p>
+              <div data-ui class="ui-bento-inner">
+                <div class="ui-head">
+                  <span class="ui-title">com.kuropass.native</span>
+                  <span class="ui-tag ui-tag-cobalt">Alt+Shift+V</span>
+                </div>
+                <pre class="ui-code">Target: github.com/login
+Fill:   username + password + 2FA
+Bridge: Unix / Named Pipe (RAM only)</pre>
+              </div>
+            </article>
+
+            <article class="bento-card reveal">
+              <h3>让 AI Agent 安全调用的密钥库</h3>
+              <p>实时交互策略引擎：只读放行、金额上限人脸审批与越权外传阻断。</p>
+              <div data-ui class="ui-bento-inner" data-sim-root>
+                <div class="ui-head">
+                  <div class="sim-controls" role="group" aria-label="策略模拟器场景">
+                    <button type="button" class="sim-btn" data-sim="allow">GET 只读</button>
+                    <button type="button" class="sim-btn is-active" data-sim="approval">POST 退款</button>
+                    <button type="button" class="sim-btn" data-sim="block">越权域名</button>
+                  </div>
+                  <span class="ui-tag ui-tag-warn" data-sim-badge>REQUIRE_APPROVAL</span>
+                </div>
+                <pre class="ui-code" data-sim-req></pre>
+                <pre class="ui-code c-muted" data-sim-res></pre>
+              </div>
+            </article>
+
+            <article class="bento-card reveal">
+              <h3>零服务端 .kuroshare 分享</h3>
+              <p>支持离线密文包与 Web 端最高 64 MiB 加密投递（#fragment 绝不出端），接收条目自动隔离。</p>
+              <div data-ui class="ui-bento-inner">
+                <div class="ui-head">
+                  <span class="ui-title">Split-Channel Share</span>
+                  <span class="ui-tag ui-tag-ok">SharedIn 隔离层</span>
+                </div>
+                <pre class="ui-code">$ kuropass share export --repo team/app
+URL:  https://kuropass.com/share.html?id=...#kuroshare=...
+Role: delegated_proxy · expires 7d</pre>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section aria-labelledby="guidesTitleZh">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="guidesTitleZh" class="section-heading">密码管理器选型对比与迁移指南</h2>
+              <p class="section-sub">深入对比主流密码管理方案、了解 AI Agent 密钥隔离与零残留迁移流程。</p>
+            </div>
+            <a href="/zh/faq.html" class="text-link">查看全部 16 条 FAQ</a>
+          </div>
+
+          <div class="hub-links-grid-4">
+            <a href="/zh/secrets-management.html" class="hub-card reveal">
+              <h3>零明文密钥管理完全指南</h3>
+              <p>统一托管 API Key、.env 替代、GitHub Token 与 SSH 私钥，并对比 Doppler 与 Vault。</p>
+              <span class="text-link">阅读密钥指南</span>
+            </a>
+            <a href="/zh/compare.html" class="hub-card reveal">
+              <h3>KuroPass 对比 1Password 与 Bitwarden</h3>
+              <p>12 项核心指标客观对比：密码学原语、常驻内存占用、自建同步与 AI 代理防护。</p>
+              <span class="text-link">查看横向评测</span>
+            </a>
+            <a href="/zh/ai-agent-secrets.html" class="hub-card reveal">
+              <h3>AI Agent 密钥与 MCP 零明文网关</h3>
+              <p>面向 Claude Code、Codex 与 Cursor 的无明文句柄代理与生物识别授权。</p>
+              <span class="text-link">查看代理架构</span>
+            </a>
+            <a href="/zh/migrate.html" class="hub-card reveal">
+              <h3>零残留 Bitwarden 与 2FA 迁移指南</h3>
+              <p>在隔离 0700 临时空间一键导入 Bitwarden 库、Google 验证器与 .env。</p>
+              <span class="text-link">按步骤迁入</span>
+            </a>
+          </div>
+
+          <div class="highlights-head reveal">
+            <h3 class="section-heading section-heading-sm">常见问题精选</h3>
+          </div>
+          <div class="faq-list reveal">
+            <details class="faq-item">
+              <summary>KuroPass 是开源的密码管理器吗？</summary>
+              <div class="faq-answer"><p>是的。KuroPass 采用 Open-Core Rust 架构，覆盖加密核、SQLite 密文存储、策略引擎、出站代理、MCP 网关、CLI 与零知识同步中继的 9 个核心 Crate 均以 MIT / Apache-2.0 协议开源。</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>KuroPass 如何实现本地磁盘与云端同步的零明文？</summary>
+              <div class="faq-answer"><p>所有凭证条目在客户端通过 XChaCha20-Poly1305（192 位随机 Nonce 与严格 AAD 上下文绑定）加密，密钥由 Argon2id（64 MiB）与 HKDF-SHA256 派生。本地 SQLite 与 <code>sync.kuropass.com</code> 中继不落盘任何可读标题、网址或规则明文。</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>相比 1Password 和 Bitwarden，KuroPass 有哪些核心差异？</summary>
+              <div class="faq-answer"><p>相比闭源且依赖官方云的 1Password，KuroPass 开源加密核并允许免费自建同步节点；相比基于 Electron 的 Bitwarden 桌面端，KuroPass 常驻守护进程内存低于 20 MB，并原生提供 AI Agent 零明文代理与 Git 工作区毫秒级绑定。</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>如何用 KuroPass 保护 Claude Code、Codex 与 Cursor 的 API 密钥？</summary>
+              <div class="faq-answer"><p>通过 <code>kuropass run</code> 或 <code>kuropass mcp</code> 启动时，大模型与子进程只能拿到随机 <code>veyl_ph_</code> 占位符。本地代理仅在命中白名单域名时于内存中注入真值，高危写操作需 iPhone Face ID 或 Mac Touch ID 审批，并实时脱敏日志回显。</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>是否支持从 Bitwarden 或 Google Authenticator 无残留迁移？</summary>
+              <div class="faq-answer"><p>支持。运行 <code>bash scripts/migrate_bitwarden.sh</code> 可在隔离的 0700 临时目录中导入 Bitwarden 库与 TOTP 种子并在退出后彻底销毁临时文件，移动端与桌面端亦可扫码导入 Google Authenticator 迁移码。</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>如何安全地与同事共享 GitHub 或团队项目密钥？</summary>
+              <div class="faq-answer"><p>使用 <code>kuropass share export</code> 生成 XChaCha20-Poly1305 加密包或通过 <code>kuropass.com/share.html</code> 分发，提取密钥仅留在 URL <code>#fragment</code> 或独立聊天渠道中，接收后自动进入 <code>SharedIn</code> 低信任隔离层。</p></div>
+            </details>
+          </div>
+        </section>
+
+        <section class="cta-banner reveal" aria-labelledby="ctaTitleZh">
+          <div class="cta-banner-inner">
+            <h2 id="ctaTitleZh">用 KUROPASS 锁住每一把密钥</h2>
+            <p>几分钟内完成 macOS 桌面端、Android APK、Chrome MV3 扩展与 Rust CLI 部署。</p>
+            <div class="hero-actions">
+              <a href="/downloads.html" class="btn btn-light">立即下载客户端</a>
+              <a href="/docs.html" class="btn btn-dark">阅读 CLI 与 MCP 文档</a>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand-col">
+          <a href="/zh/" class="brand">
+            <img src="/assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+            <span>KUROPASS</span>
+          </a>
+          <p class="footer-brand-note">Open-Core Rust (MIT / Apache-2.0) · 零明文密钥库与 AI Agent 网关</p>
+        </div>
+        <div>
+          <h2 class="footer-group-title">核心功能</h2>
+          <div class="footer-group-links">
+            <a href="/zh/pricing.html">定价与方案</a>
+            <a href="/downloads.html">客户端下载</a>
+            <a href="/security.html">安全架构</a>
+            <a href="/docs.html">CLI 与 MCP</a>
+            <a href="/sync.html">云端同步</a>
+            <a href="/account.html">账号管理</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title">选型与指南</h2>
+          <div class="footer-group-links">
+            <a href="/zh/secrets-management.html">密钥管理指南</a>
+            <a href="/zh/compare.html">密码管理器对比</a>
+            <a href="/zh/ai-agent-secrets.html">AI Agent 密钥隔离</a>
+            <a href="/zh/migrate.html">零残留迁移指南</a>
+            <a href="/zh/faq.html">常见问题 FAQ</a>
+            <a href="/llms-zh.txt">llms-zh.txt</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title">校验与语言</h2>
+          <div class="footer-group-links">
+            <a href="/privacy.html">隐私政策</a>
+            <a href="/terms.html">服务条款与退款</a>
+            <a href="/downloads/checksums.txt">SHA-256 校验清单</a>
+            <a href="https://sync.kuropass.com/_veyl/sync/health">中继健康状态</a>
+            <a href="/" hreflang="en">English Site</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
+        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <script src="/i18n.js?v=9"></script>
+  <script src="/app.js?v=7"></script>
+</body>
+</html>

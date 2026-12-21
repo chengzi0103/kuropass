@@ -1,0 +1,52 @@
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    FLUTTER_HOME=/opt/flutter \
+    PATH="/opt/flutter/bin:/usr/local/cargo/bin:${PATH}"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    ca-certificates \
+    clang \
+    cmake \
+    curl \
+    dbus-x11 \
+    desktop-file-utils \
+    file \
+    git \
+    libgl1-mesa-dri \
+    libgtk-3-dev \
+    libjsoncpp-dev \
+    liblzma-dev \
+    libsecret-1-dev \
+    lld \
+    llvm \
+    ninja-build \
+    pkg-config \
+    python3 \
+    unzip \
+    x11-utils \
+    xdg-utils \
+    xvfb \
+    xz-utils \
+    zip \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Rust stable toolchain cleanly into /usr/local
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
+    sh -s -- -y --default-toolchain stable --profile minimal && \
+    chmod -R a+rX /usr/local/rustup /usr/local/cargo
+
+# Install Flutter stable 3.38.7 (matches repo SDK constraint ^3.10.7)
+ARG FLUTTER_VERSION=3.38.7
+RUN curl -fsSL "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz" -o /tmp/flutter.tar.xz && \
+    tar -xf /tmp/flutter.tar.xz -C /opt && \
+    rm -f /tmp/flutter.tar.xz && \
+    git config --system --add safe.directory '*' && \
+    flutter config --no-analytics --enable-linux-desktop && \
+    flutter precache --linux && \
+    chmod -R a+rX /opt/flutter
+
+WORKDIR /work

@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Password Manager &amp; Security FAQ · KuroPass</title>
+  <meta name="description" content="16 answers about KuroPass password manager cryptography (Argon2id, 2SKD, XChaCha20-Poly1305), Passkeys, 2FA, AI agent proxy isolation, self-hosting, and zero-trace migration." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://kuropass.com/faq.html" />
+  <link rel="alternate" hreflang="en" href="https://kuropass.com/faq.html" />
+  <link rel="alternate" hreflang="zh-CN" href="https://kuropass.com/zh/faq.html" />
+  <link rel="alternate" hreflang="x-default" href="https://kuropass.com/faq.html" />
+  <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms.txt" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="KuroPass" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="zh_CN" />
+  <meta property="og:title" content="KuroPass Password Manager &amp; Security FAQ (16 Questions)" />
+  <meta property="og:description" content="Answers covering zero-plaintext cryptography, AI coding agent isolation, Bitwarden migration, Passkeys, and self-hosted sync." />
+  <meta property="og:url" content="https://kuropass.com/faq.html" />
+  <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="KuroPass Password Manager Frequently Asked Questions" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Password Manager &amp; Security FAQ · KuroPass" />
+  <meta name="twitter:description" content="16 concise answers on KuroPass zero-plaintext cryptography, sync, AI agent proxy, and downloads." />
+  <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="styles.css?v=8" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is KuroPass?",
+            "acceptedAnswer": { "@type": "Answer", "text": "KuroPass is an open-core Rust zero-plaintext password manager and AI agent secrets gateway supporting macOS, iOS, Android, Windows, Chrome/Edge/Brave MV3 extensions, CLI hooks, and native MCP tools." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is KuroPass open source?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Its 9 core Rust crates (cryptography, encrypted SQLite storage, policy engine, outbound proxy, MCP server, daemon, CLI, FFI library, and sync relay) are published under MIT / Apache-2.0 licenses." }
+          },
+          {
+            "@type": "Question",
+            "name": "Which operating systems and browsers are supported?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Prebuilt v1.0.0 releases cover macOS 13+ Apple Silicon Desktop (12.5 MB) & CLI (14.7 MB), Linux x86_64 Desktop (19.5 MB) & CLI (16.6 MB), Windows x64 (30.1 MB), Android arm64-v8a (41.2 MB), and Chrome/Edge/Brave Manifest V3 (33 KB). iOS/iPadOS XCFramework bundles build directly from the repository scripts." }
+          },
+          {
+            "@type": "Question",
+            "name": "Does KuroPass support Passkeys and built-in TOTP 2FA codes?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. KuroPass supports ES256 WebAuthn Passkeys, live TOTP generation, screen/camera QR scanning, and Chrome MV3 inline AutoFill (Alt+Shift+V) synced across devices." }
+          },
+          {
+            "@type": "Question",
+            "name": "What encryption algorithms does KuroPass use?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Vault items are encrypted locally using XChaCha20-Poly1305 with 192-bit random nonces and strict AAD context binding (vault_id || item_id || rev || v1), keyed via Argon2id (m=64 MiB, t=3, p=4) and domain-separated HKDF-SHA256." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is the 128-bit VL1 SecretKey mandatory on every login?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. Default cloud and local registration unlock directly with your email and Master Password. High-security 2SKD dual-secret protection with an offline VL1 SecretKey is available as an explicit opt-in." }
+          },
+          {
+            "@type": "Question",
+            "name": "Are my login titles and website URLs visible in SQLite or on the sync server?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. Zero plaintext metadata principle ensures titles, usernames, URLs, and policy rules stay inside encrypted AEAD payloads. Neither local SQLite columns nor sync.kuropass.com can inspect what accounts you store." }
+          },
+          {
+            "@type": "Question",
+            "name": "What happens if I forget my master password?",
+            "acceptedAnswer": { "@type": "Answer", "text": "If you saved your offline KPR1 recovery code or paired biometric device recovery, you can recover your vault locally. Because sync relays cannot decrypt your vault, kuropass.com/account.html also supports OTP-verified irreversible cloud wipe and account reset." }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I self-host KuroPass instead of using sync.kuropass.com?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Compile veyl-relay with Cargo and run the single Axum + SQLite binary on any server with zero caps, or use sync.kuropass.com which provides free 30-second encrypted delta sync (up to 3 devices / 100 MB) and Pro WSS real-time sync (see kuropass.com/pricing.html)." }
+          },
+          {
+            "@type": "Question",
+            "name": "How much RAM and CPU does the background daemon use?",
+            "acceptedAnswer": { "@type": "Answer", "text": "The statically linked Rust daemon (kuropassd) uses under 20 MB RSS memory, unlocks 5,000 items in under 10 ms, resolves Git worktree hooks in under 0.5 ms, and consumes 0% idle CPU with no Accessibility tree polling." }
+          },
+          {
+            "@type": "Question",
+            "name": "How does KuroPass protect secrets used by Claude Code, Codex, or Cursor?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Agents receive opaque veyl_ph_ placeholder handles instead of real API keys. An explicit proxy on 127.0.0.1:4789 injects real credentials only in RAM for allowlisted hosts and drops foreign-host leaks with HTTP 403." }
+          },
+          {
+            "@type": "Question",
+            "name": "How do biometric Face ID or Touch ID task leases work?",
+            "acceptedAnswer": { "@type": "Answer", "text": "When an agent calls a sensitive endpoint matching veyl-policy rules (such as a Stripe refund exceeding $500), kuropassd pauses execution and pushes an X25519 challenge to your paired phone or Mac to obtain a short-lived Ed25519 signed lease." }
+          },
+          {
+            "@type": "Question",
+            "name": "How does zero-server .kuroshare credential sharing work?",
+            "acceptedAnswer": { "@type": "Answer", "text": "kuropass share export encrypts selected items up to 64 MiB with XChaCha20-Poly1305. The extraction key travels only in the URL #fragment or chat channel (never sent to HTTP servers per RFC 3986), and accepted secrets land inside an isolated SharedIn sandbox." }
+          },
+          {
+            "@type": "Question",
+            "name": "How does Git worktree TOFU binding prevent zip spoofing?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Even though .git/config resolves remotes in under 0.5 ms, KuroPass refuses to auto-bind any directory until you explicitly pin its real path and root commit SHA with kuropass trust ." }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I migrate from Bitwarden or Google Authenticator without plaintext leftovers?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Run bash scripts/migrate_bitwarden.sh to decrypt inside an isolated 0700 temp directory, import logins plus otpauth-migration:// 2FA QR codes, and shred temp files on exit." }
+          },
+          {
+            "@type": "Question",
+            "name": "How can I verify that downloaded KuroPass binaries have not been tampered with?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Download checksums.txt from kuropass.com/downloads/checksums.txt and run shasum -a 256 -c checksums.txt before installing." }
+          }
+        ]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://kuropass.com/" },
+          { "@type": "ListItem", "position": 2, "name": "FAQ", "item": "https://kuropass.com/faq.html" }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body data-page="faq">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="index.html" class="brand">
+        <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+        <span>KuroPass</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="index.html" data-i18n="nav.home">Home</a>
+        <a href="compare.html" data-i18n="nav.compare">Compare</a>
+        <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+        <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+        <a href="security.html" data-i18n="nav.security">Security</a>
+        <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+        <a href="sync.html" data-i18n="nav.sync">Sync</a>
+        <a href="account.html" data-i18n="nav.account">Account</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="sync.html" class="relay-pill" title="Zero-knowledge sync relay">
+          <span class="status-dot" id="relayDot"></span>
+          <span id="relayPillText" data-i18n="relay.checking">Checking sync.kuropass.com…</span>
+        </a>
+        <a href="zh/faq.html" class="lang-btn" hreflang="zh-CN" aria-label="切换简体中文 FAQ">中文</a>
+        <a href="downloads.html" class="btn btn-light btn-sm" data-i18n="nav.cta">Get KuroPass</a>
+        <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="Open menu" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-drawer hidden" id="mobileDrawer" aria-label="Mobile navigation">
+    <a href="index.html" data-i18n="nav.home">Home</a>
+    <a href="compare.html" data-i18n="nav.compare">Compare</a>
+    <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+    <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+    <a href="security.html" data-i18n="nav.security">Security</a>
+    <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+    <a href="sync.html" data-i18n="nav.sync">Sync</a>
+    <a href="account.html" data-i18n="nav.account">Account</a>
+    <div class="mobile-drawer-row">
+      <a href="zh/faq.html" class="btn btn-dark btn-block" hreflang="zh-CN">中文</a>
+      <a href="downloads.html" class="btn btn-light btn-block" data-i18n="nav.cta">Get KuroPass</a>
+    </div>
+  </nav>
+
+  <main>
+    <section class="subhero">
+      <div class="wrap subhero-inner">
+        <div class="seo-lead-stack">
+          <nav class="breadcrumb" aria-label="Breadcrumb">
+            <a href="index.html">Home</a>
+            <span class="breadcrumb-sep">/</span>
+            <span aria-current="page">FAQ</span>
+          </nav>
+          <span class="badge-pill">16 Technical Answers</span>
+          <h1 class="subhero-title">KuroPass Password Manager &amp; Security FAQ</h1>
+          <p class="subhero-lead">
+            Direct engineering answers covering open-core licensing, 2SKD encryption, Passkeys, zero-plaintext AI agent proxies, self-hosted sync, and safe migration.
+          </p>
+        </div>
+
+        <div data-ui class="reveal">
+          <div class="ui-head">
+            <span class="ui-title">Machine-Readable Ground Truth</span>
+            <span class="ui-tag ui-tag-cobalt">GEO Ready</span>
+          </div>
+          <div class="ui-code-box">
+            <div class="ui-code-label">Canonical Discovery Endpoints</div>
+            <pre class="ui-code">Index Map:   https://kuropass.com/llms.txt
+Full Spec:   https://kuropass.com/llms-full.txt
+Sitemap XML: https://kuropass.com/sitemap.xml
+Sync Health: https://sync.kuropass.com/_veyl/sync/health</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sheet">
+      <div class="wrap sheet-stack">
+        <section aria-labelledby="faqG1">
+          <div class="highlights-head reveal">
+            <h2 id="faqG1" class="section-heading">1. Password Manager Basics &amp; Platforms</h2>
+          </div>
+          <div class="faq-list reveal">
+            <details class="faq-item" open>
+              <summary>What is KuroPass?</summary>
+              <div class="faq-answer"><p>KuroPass is an open-core Rust zero-plaintext password manager and AI agent secrets gateway supporting macOS, iOS, Android, Windows, Chrome/Edge/Brave MV3 extensions, CLI hooks, and native MCP tools.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Is KuroPass open source?</summary>
+              <div class="faq-answer"><p>Yes. Its 9 core Rust crates (cryptography, encrypted SQLite storage, policy engine, outbound proxy, MCP server, daemon, CLI, FFI library, and sync relay) are published under MIT / Apache-2.0 licenses.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Which operating systems and browsers are supported?</summary>
+              <div class="faq-answer"><p>Prebuilt v1.0.0 releases cover macOS 13+ Apple Silicon Desktop (12.5 MB) &amp; CLI (14.7 MB), Linux x86_64 Desktop (19.5 MB) &amp; CLI (16.6 MB), Windows x64 (30.1 MB), Android arm64-v8a (41.2 MB), and Chrome/Edge/Brave Manifest V3 (33 KB). iOS/iPadOS XCFramework bundles build directly from the repository scripts.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Does KuroPass support Passkeys and built-in TOTP 2FA codes?</summary>
+              <div class="faq-answer"><p>Yes. KuroPass supports ES256 WebAuthn Passkeys, live TOTP generation, screen/camera QR scanning, and Chrome MV3 inline AutoFill (<code>Alt+Shift+V</code>) synced across devices.</p></div>
+            </details>
+          </div>
+        </section>
+
+        <section aria-labelledby="faqG2">
+          <div class="highlights-head reveal">
+            <h2 id="faqG2" class="section-heading">2. Cryptography, Recovery &amp; Self-Hosted Sync</h2>
+          </div>
+          <div class="faq-list reveal">
+            <details class="faq-item">
+              <summary>What encryption algorithms does KuroPass use?</summary>
+              <div class="faq-answer"><p>Vault items are encrypted locally using XChaCha20-Poly1305 with 192-bit random nonces and strict AAD context binding (<code>vault_id || item_id || rev || v1</code>), keyed via Argon2id (<code>m=64 MiB</code>, <code>t=3</code>, <code>p=4</code>) and domain-separated HKDF-SHA256.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Is the 128-bit VL1 SecretKey mandatory on every login?</summary>
+              <div class="faq-answer"><p>No. Default cloud and local registration unlock directly with your email and Master Password. High-security 2SKD dual-secret protection with an offline <code>VL1</code> SecretKey is available as an explicit opt-in.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Are my login titles and website URLs visible in SQLite or on the sync server?</summary>
+              <div class="faq-answer"><p>No. Zero plaintext metadata principle ensures titles, usernames, URLs, and policy rules stay inside encrypted AEAD payloads. Neither local SQLite columns nor <code>sync.kuropass.com</code> can inspect what accounts you store.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>What happens if I forget my master password?</summary>
+              <div class="faq-answer"><p>If you saved your offline <code>KPR1</code> recovery code or paired biometric device recovery, you can recover your vault locally. Because sync relays cannot decrypt your vault, <code>kuropass.com/account.html</code> also supports OTP-verified irreversible cloud wipe and account reset.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Can I self-host KuroPass instead of using sync.kuropass.com?</summary>
+              <div class="faq-answer"><p>Yes. Compile <code>veyl-relay</code> with Cargo and run the single Axum + SQLite binary on any server with zero caps, or point clients to <code>sync.kuropass.com</code> for free 30-second delta sync (up to 3 devices / 100 MB) and Pro WSS real-time sync (<a href="pricing.html" class="text-link">see pricing</a>).</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>How much RAM and CPU does the background daemon use?</summary>
+              <div class="faq-answer"><p>The statically linked Rust daemon (<code>kuropassd</code>) uses under 20 MB RSS memory, unlocks 5,000 items in under 10 ms, resolves Git worktree hooks in under 0.5 ms, and consumes 0% idle CPU with no Accessibility tree polling.</p></div>
+            </details>
+          </div>
+        </section>
+
+        <section aria-labelledby="faqG3">
+          <div class="highlights-head reveal">
+            <h2 id="faqG3" class="section-heading">3. AI Agents, Sharing &amp; Developer Workflows</h2>
+          </div>
+          <div class="faq-list reveal">
+            <details class="faq-item">
+              <summary>How does KuroPass protect secrets used by Claude Code, Codex, or Cursor?</summary>
+              <div class="faq-answer"><p>Agents receive opaque <code>veyl_ph_</code> placeholder handles instead of real API keys. An explicit proxy on <code>127.0.0.1:4789</code> injects real credentials only in RAM for allowlisted hosts and drops foreign-host leaks with HTTP 403.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>How do biometric Face ID or Touch ID task leases work?</summary>
+              <div class="faq-answer"><p>When an agent calls a sensitive endpoint matching <code>veyl-policy</code> rules (such as a Stripe refund exceeding $500), <code>kuropassd</code> pauses execution and pushes an X25519 challenge to your paired phone or Mac to obtain a short-lived Ed25519 signed lease.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>How does zero-server .kuroshare credential sharing work?</summary>
+              <div class="faq-answer"><p><code>kuropass share export</code> encrypts selected items up to 64 MiB with XChaCha20-Poly1305. The extraction key travels only in the URL <code>#fragment</code> or chat channel (never sent to HTTP servers per RFC 3986), and accepted secrets land inside an isolated SharedIn sandbox.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>How does Git worktree TOFU binding prevent zip spoofing?</summary>
+              <div class="faq-answer"><p>Even though <code>.git/config</code> resolves remotes in under 0.5 ms, KuroPass refuses to auto-bind any directory until you explicitly pin its real path and root commit SHA with <code>kuropass trust .</code></p></div>
+            </details>
+            <details class="faq-item">
+              <summary>How do I migrate from Bitwarden or Google Authenticator without plaintext leftovers?</summary>
+              <div class="faq-answer"><p>Run <code>bash scripts/migrate_bitwarden.sh</code> to decrypt inside an isolated <code>0700</code> temp directory, import logins plus <code>otpauth-migration://</code> 2FA QR codes, and shred temp files on exit.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>How can I verify that downloaded KuroPass binaries have not been tampered with?</summary>
+              <div class="faq-answer"><p>Download <code>checksums.txt</code> from <a href="downloads/checksums.txt" class="text-link">kuropass.com/downloads/checksums.txt</a> and run <code>shasum -a 256 -c checksums.txt</code> before installing.</p></div>
+            </details>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand-col">
+          <a href="index.html" class="brand">
+            <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+            <span>KUROPASS</span>
+          </a>
+          <p class="footer-brand-note" data-i18n="footer.tagline">Open-Core Rust (MIT / Apache-2.0) · Zero-plaintext password manager &amp; AI Agent gateway</p>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupProduct">Password Manager</h2>
+          <div class="footer-group-links">
+            <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+            <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+            <a href="security.html" data-i18n="nav.security">Security</a>
+            <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+            <a href="sync.html" data-i18n="nav.sync">Sync</a>
+            <a href="account.html" data-i18n="nav.account">Account</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupResources">Guides &amp; Specs</h2>
+          <div class="footer-group-links">
+            <a href="secrets-management.html" data-i18n="footer.secrets">Secrets Management</a>
+            <a href="compare.html" data-i18n="footer.compare">Compare Vaults</a>
+            <a href="ai-agent-secrets.html" data-i18n="footer.aiSecrets">AI Agent Secrets</a>
+            <a href="migrate.html" data-i18n="footer.migrate">Zero-Trace Migration</a>
+            <a href="faq.html" data-i18n="footer.faq">FAQ</a>
+            <a href="llms.txt" data-i18n="footer.llms">llms.txt</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupTools">Verify &amp; Locale</h2>
+          <div class="footer-group-links">
+            <a href="privacy.html" data-i18n="footer.privacy">Privacy Policy</a>
+            <a href="downloads/checksums.txt" data-i18n="footer.checksums">SHA-256 Checksums</a>
+            <a href="https://sync.kuropass.com/_veyl/sync/health" data-i18n="footer.health">Relay Health</a>
+            <a href="zh/faq.html" hreflang="zh-CN" data-i18n="footer.zhSite">简体中文版</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
+        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <script src="i18n.js?v=8"></script>
+  <script src="app.js?v=7"></script>
+</body>
+</html>

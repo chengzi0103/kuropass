@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pricing &amp; Plans: Free, Pro, 500-Seat Founder Lock-In &amp; Team · KuroPass</title>
+  <meta name="description" content="KuroPass pricing: Free forever core + 30s public sync (up to 3 devices), Pro $24/yr (or 500-seat Founder lock-in at $15/yr), Team $6.5/seat/mo annual with 2 free guest seats per paid seat and hosted Delegated Proxy." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://kuropass.com/pricing.html" />
+  <link rel="alternate" hreflang="en" href="https://kuropass.com/pricing.html" />
+  <link rel="alternate" hreflang="zh-CN" href="https://kuropass.com/zh/pricing.html" />
+  <link rel="alternate" hreflang="x-default" href="https://kuropass.com/pricing.html" />
+  <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms.txt" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="KuroPass" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="zh_CN" />
+  <meta property="og:title" content="KuroPass Pricing — Free Core, $15/yr Founder Lock-In &amp; Team Delegated Proxy" />
+  <meta property="og:description" content="Zero-plaintext cryptography and local AI agent proxy stay free forever. Upgrade for WSS instant sync, official mobile Face ID push, or Team Delegated Proxy." />
+  <meta property="og:url" content="https://kuropass.com/pricing.html" />
+  <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="KuroPass Pricing Matrix and 500-Seat Founder Plan" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="KuroPass Pricing — Free, Pro, Founder ($15/yr) &amp; Team" />
+  <meta name="twitter:description" content="Never paywall cryptography. Free local AI proxy &amp; 30s sync, $15/yr Founder lock-in (500 seats), or Team with 1-second revocable Delegated Proxy." />
+  <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="styles.css?v=10" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "KuroPass Password & Secrets Manager",
+        "applicationCategory": "SecurityApplication",
+        "applicationSubCategory": "PasswordManager",
+        "operatingSystem": "macOS, iOS, Android, Windows, Linux",
+        "url": "https://kuropass.com/pricing.html",
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Free (Personal & Self-Hosted Core)",
+            "price": "0",
+            "priceCurrency": "USD",
+            "description": "Full local XChaCha20-Poly1305 vault, Passkeys, TOTP, Chrome MV3, local AI agent proxy/MCP, 30s sync.kuropass.com sync (up to 3 devices, 100 MB), and unlimited MIT/Apache-2.0 self-hosted veyl-relay."
+          },
+          {
+            "@type": "Offer",
+            "name": "Founder Lock-In Annual (Limited to 500 Global Seats)",
+            "price": "15",
+            "priceCurrency": "USD",
+            "description": "Permanent annual renewal rate lock for the first 500 supporters (annual-only, no lifetime buyout). Includes all Pro cloud features."
+          },
+          {
+            "@type": "Offer",
+            "name": "Pro Standard Annual",
+            "price": "24",
+            "priceCurrency": "USD",
+            "description": "Unlimited devices, WSS real-time sync, official Blind APNs/FCM mobile Face ID approval, automated R2/S3/WebDAV snapshots, 365-day version history, 64 MiB shares, and 7-day Break-Glass emergency access."
+          },
+          {
+            "@type": "Offer",
+            "name": "Team Annual (Per Active Member)",
+            "price": "78",
+            "priceCurrency": "USD",
+            "description": "$6.5/active seat/mo billed annually ($8/mo monthly). Includes 2 free read-only or delegated guest seats per paid seat, E2EE shared team vaults, cross-member approvals, and hosted Delegated Proxy (veyl_del_...)."
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Why offer a 500-seat Founder Annual Lock-In ($15/yr) instead of a lifetime buyout?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Password vaults and sync infrastructure require ongoing engineering and relay maintenance for decades. A permanent annual rate lock gives early supporters 37.5% off Pro forever upon renewal while keeping recurring sustainability healthy."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What happens to my passwords and keys if my Pro or Team subscription expires?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "KuroPass enforces a strict Fail-Open data sovereignty rule: expired accounts never lock local data. You retain 100% access to unlock, read, edit, AutoFill, run local AI proxy, and export FIDO CXF or backups, while cloud sync gracefully reverts to Free quotas."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does KuroPass still keep 30-second public sync and self-hosting free?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Personal 30-second delta sync on sync.kuropass.com remains permanently free for up to 3 devices and 100 MB, and self-hosting the MIT/Apache-2.0 veyl-relay binary has zero artificial limits or license checks."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do the 2 free guest seats per paid Team seat work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Every active paid Team seat (Owner, Admin, or Editor) automatically includes 2 free Viewer or Delegated-Only contractor seats, so a 5-engineer studio working with up to 10 external collaborators only pays for 5 active seats."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What is the security boundary between E2EE Team Vaults and hosted Delegated Proxy?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Standard E2EE Team Vaults wrap VaultKeys with member X25519 keys so the server never sees secrets. Hosted Delegated Proxy (veyl_del_...) injects upstream keys strictly in isolated RAM at request time so contractors never receive raw keys and revocation takes effect in under 1 second; Enterprise customers can run veyl-proxy-edge inside their own VPC."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why are purchases settled on kuropass.com instead of inside the iOS or macOS App?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Web-first billing avoids 15%–30% app store surcharges so those savings stay in lower annual prices ($15–$24/yr) and regional PPP pricing, while native clients automatically sync signed entitlement passports."
+            }
+          }
+        ]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://kuropass.com/" },
+          { "@type": "ListItem", "position": 2, "name": "Pricing", "item": "https://kuropass.com/pricing.html" }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body data-page="pricing">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="index.html" class="brand">
+        <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+        <span>KuroPass</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="index.html" data-i18n="nav.home">Home</a>
+        <a href="compare.html" data-i18n="nav.compare">Compare</a>
+        <a href="pricing.html" aria-current="page" data-i18n="nav.pricing">Pricing</a>
+        <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+        <a href="security.html" data-i18n="nav.security">Security</a>
+        <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+        <a href="sync.html" data-i18n="nav.sync">Sync</a>
+        <a href="account.html" data-i18n="nav.account">Account</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="sync.html" class="relay-pill" title="Zero-knowledge sync relay">
+          <span class="status-dot" id="relayDot"></span>
+          <span id="relayPillText" data-i18n="relay.checking">Checking sync.kuropass.com…</span>
+        </a>
+        <a href="zh/pricing.html" class="lang-btn" hreflang="zh-CN" aria-label="切换简体中文定价页">中文</a>
+        <a href="downloads.html" class="btn btn-light btn-sm" data-i18n="nav.cta">Get KuroPass</a>
+        <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="Open menu" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-drawer hidden" id="mobileDrawer" aria-label="Mobile navigation">
+    <a href="index.html" data-i18n="nav.home">Home</a>
+    <a href="compare.html" data-i18n="nav.compare">Compare</a>
+    <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+    <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+    <a href="security.html" data-i18n="nav.security">Security</a>
+    <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+    <a href="sync.html" data-i18n="nav.sync">Sync</a>
+    <a href="account.html" data-i18n="nav.account">Account</a>
+    <div class="mobile-drawer-row">
+      <a href="zh/pricing.html" class="btn btn-dark btn-block" hreflang="zh-CN">中文</a>
+      <a href="downloads.html" class="btn btn-light btn-block" data-i18n="nav.cta">Get KuroPass</a>
+    </div>
+  </nav>
+
+  <main data-pricing-root data-default-currency="USD" data-pricing-lang="en">
+    <section class="subhero">
+      <div class="wrap subhero-inner">
+        <div class="seo-lead-stack">
+          <nav class="breadcrumb" aria-label="Breadcrumb">
+            <a href="index.html">Home</a>
+            <span class="breadcrumb-sep">/</span>
+            <span aria-current="page">Pricing</span>
+          </nav>
+          <span class="badge-pill">Open-Core Rust · Never Paywall Cryptography</span>
+          <h1 class="subhero-title">Simple pricing for zero-plaintext security</h1>
+          <p class="subhero-lead">
+            Encryption, Passkeys, TOTP, local AI agent proxy, and self-hosted <code>veyl-relay</code> stay free forever. Pay only for managed real-time cloud convenience or team governance.
+          </p>
+          <div class="geo-tldr">
+            <span class="geo-tldr-label">Quick Pricing Summary</span>
+            <p>
+              <strong>Free ($0)</strong> covers full local vaults, AI <code>veyl_ph_</code> proxy, and 30s public sync up to 3 devices. <strong>Pro ($24/yr)</strong>—or the <strong>500-seat Founder Lock-In ($15/yr forever)</strong>—unlocks unlimited devices, WSS instant sync, mobile Face ID push, and cloud snapshots. <strong>Team ($6.5/seat/mo annual)</strong> includes 2 free contractor/viewer seats per paid seat and 1-second revocable <code>Delegated Proxy</code>.
+            </p>
+          </div>
+          <div class="hero-actions hero-actions-start">
+            <a href="#early-access" class="btn btn-light" data-select-plan="founder">Reserve Founder Seat ($15/yr)</a>
+            <a href="downloads.html" class="btn btn-dark">Start Free Download</a>
+          </div>
+        </div>
+
+        <div data-ui class="reveal">
+          <div class="ui-head">
+            <span class="ui-title">Founder Annual Lock-In (M0 Early Access)</span>
+            <span class="ui-tag ui-tag-ok" id="founderSeatsRemaining">500 Global Seats Cap</span>
+          </div>
+          <div class="ui-code-box">
+            <div class="ui-code-label">First 500 Supporters · Renewal Rate Locked Forever</div>
+            <pre class="ui-code">Founder Rate: <span id="heroFounderPrice">$15 / yr (Std $24)</span>
+Billing Mode: Annual-only (No lifetime debt)
+Includes:     All Pro Cloud + #001-#500 Badge
+Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
+          </div>
+          <div class="ui-head">
+            <span class="ui-sub">Fail-Open Guarantee: expired accounts never lock local vaults</span>
+            <a href="#early-access" class="text-link">Reserve seat →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sheet">
+      <div class="wrap sheet-stack">
+        <!-- 1. PRICING CONTROLS & 4-CARD MATRIX -->
+        <section aria-labelledby="plansTitle">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="plansTitle" class="section-heading">Choose the plan that fits your workflow</h2>
+              <p class="section-sub">Switch between annual/monthly billing or USD and China PPP regional pricing below.</p>
+            </div>
+          </div>
+
+          <div class="pricing-controls reveal">
+            <div class="pricing-controls-left" role="group" aria-label="Billing cycle">
+              <div class="segmented-toggle">
+                <button type="button" class="seg-btn is-active" data-pricing-cycle="annual" aria-pressed="true">
+                  <span>Annual</span>
+                  <span class="seg-badge">Save up to 31%</span>
+                </button>
+                <button type="button" class="seg-btn" data-pricing-cycle="monthly" aria-pressed="false">
+                  <span>Monthly</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="pricing-controls-right" role="group" aria-label="Pricing currency">
+              <div class="segmented-toggle">
+                <button type="button" class="seg-btn is-active" data-pricing-currency="USD" aria-pressed="true">
+                  <span>USD ($)</span>
+                </button>
+                <button type="button" class="seg-btn" data-pricing-currency="CNY" aria-pressed="false">
+                  <span>CNY PPP (¥)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="pricing-grid mt-22 reveal">
+            <!-- FREE -->
+            <article class="pricing-card">
+              <div class="pricing-card-head">
+                <h3 class="pricing-tier-name">Free</h3>
+                <span class="ui-tag ui-tag-ok">Forever</span>
+              </div>
+              <p class="pricing-tagline">Full local zero-plaintext vault, AI agent proxy, and 30s public sync—plus unlimited self-hosting.</p>
+              <div class="pricing-price-block">
+                <div class="pricing-price-row">
+                  <span class="pricing-amount">$0</span>
+                  <span class="pricing-period">forever</span>
+                </div>
+                <p class="pricing-subnote">No credit card required · MIT / Apache-2.0 core</p>
+              </div>
+              <hr class="pricing-divider" />
+              <ul class="pricing-list">
+                <li><strong>Full local vault</strong>: XChaCha20-Poly1305, Passkeys, TOTP, Chrome MV3 &amp; <code>~/.ssh</code></li>
+                <li><strong>AI zero-plaintext gateway</strong>: <code>kuropass run</code>, 4 MCP tools &amp; Git worktree auto-bind</li>
+                <li><strong>Local Touch ID approval</strong> &amp; tamper-evident audit log</li>
+                <li><strong><code>sync.kuropass.com</code></strong>: 30s auto-sync (≤ 3 devices, 1 vault, 100 MB, 7-day history)</li>
+                <li><strong><code>.kuroshare</code> drops</strong>: up to 5 MiB · 7 days · 5 claims</li>
+                <li><strong>Unlimited self-hosting</strong> via open-source <code>veyl-relay</code></li>
+              </ul>
+              <div class="pricing-card-foot">
+                <a href="downloads.html" class="btn btn-dark btn-block">Download Free</a>
+                <p class="pricing-foot-note">Or self-host <code>veyl-relay</code> with zero caps</p>
+              </div>
+            </article>
+
+            <!-- PRO + FOUNDER -->
+            <article class="pricing-card is-featured">
+              <div class="pricing-card-head">
+                <h3 class="pricing-tier-name">Pro</h3>
+                <span class="ui-tag ui-tag-cobalt">500 Founder Seats</span>
+              </div>
+              <p class="pricing-tagline">Instant multi-device WSS sync, phone Face ID push approvals, cloud disaster snapshots, and CI sync.</p>
+              <div class="pricing-price-block" data-price-slot="pro">
+                <div class="pricing-price-row">
+                  <span class="pricing-amount">$24</span>
+                  <span class="pricing-strike">$34.8</span>
+                  <span class="pricing-period">/ yr</span>
+                </div>
+                <p class="pricing-subnote">Billed $24/yr ($2.00/mo eq.) · Save 31%</p>
+              </div>
+
+              <div class="founder-strip" data-price-slot="pro-founder">
+                <div class="founder-strip-head">
+                  <span class="founder-strip-title">Founder Lock-In (First 500 Seats)</span>
+                  <span class="ui-tag ui-tag-ok">Annual Only</span>
+                </div>
+                <div class="founder-strip-price">
+                  <span class="founder-strip-num">$15</span>
+                  <span class="pricing-strike">$24</span>
+                  <span class="pricing-period">/ yr</span>
+                </div>
+                <p class="founder-strip-meta">500 global seats cap · Permanent renewal lock-in (37.5% off)</p>
+              </div>
+
+              <hr class="pricing-divider" />
+              <ul class="pricing-list">
+                <li><strong>Everything in Free</strong>, plus <strong>unlimited devices</strong> &amp; unlimited personal vaults</li>
+                <li><strong>WSS real-time push sync</strong> (replaces 30s polling) &amp; <strong>1 GB</strong> cloud storage</li>
+                <li><strong>Official Blind APNs / FCM</strong> mobile Face ID approval gateway</li>
+                <li><strong>Automated R2 / S3 / WebDAV snapshots</strong> + <strong>365-day</strong> history rollback</li>
+                <li><strong>64 MiB <code>.kuroshare</code></strong> (30 days / 100 claims) + <strong>7-day Break-Glass</strong> emergency access</li>
+                <li><strong>OAuth 2.1 auto-refresh broker</strong> &amp; one-way <strong>GitHub Actions</strong> sync</li>
+              </ul>
+              <div class="pricing-card-foot">
+                <a href="#early-access" class="btn btn-light btn-block" data-select-plan="founder">Reserve Founder ($15/yr)</a>
+                <p class="pricing-foot-note">Web checkout · Zero App Store markup · <a href="terms.html#refund" class="text-link">14-day refund</a></p>
+              </div>
+            </article>
+
+            <!-- TEAM -->
+            <article class="pricing-card">
+              <div class="pricing-card-head">
+                <h3 class="pricing-tier-name">Team</h3>
+                <span class="ui-tag ui-tag-cobalt">Cash-Flow Core</span>
+              </div>
+              <p class="pricing-tagline">E2EE team vaults, cross-member Face ID approvals, and 1-second revocable contractor proxies.</p>
+              <div class="pricing-price-block" data-price-slot="team">
+                <div class="pricing-price-row">
+                  <span class="pricing-amount">$6.5</span>
+                  <span class="pricing-strike">$8</span>
+                  <span class="pricing-period">/ seat / mo</span>
+                </div>
+                <p class="pricing-subnote">Billed $78/active seat/yr · +2 free guest seats per paid seat</p>
+              </div>
+              <hr class="pricing-divider" />
+              <ul class="pricing-list">
+                <li><strong>Everything in Pro</strong>, plus <strong>10 GB / paid seat</strong> &amp; unlimited version history</li>
+                <li><strong>+2 free guest seats per paid seat</strong> (<code>Viewer</code> or <code>Delegated-Only</code> contractors)</li>
+                <li><strong>E2EE shared team vaults</strong> (X25519 key distribution + role controls)</li>
+                <li><strong>Hosted <code>Delegated Proxy</code> (<code>veyl_del_...</code>)</strong>: contractors use keys without seeing plaintext; <strong>&lt;1s revocation</strong> without rotating upstream keys (100k req + 5 GB/seat/mo)</li>
+                <li><strong>Cross-member Face ID approvals</strong> (Tech Lead approves prod writes)</li>
+                <li><strong>Central audit log + Slack/Feishu/Webhook</strong> alerts &amp; multi-cloud CI sync</li>
+              </ul>
+              <div class="pricing-card-foot">
+                <a href="#early-access" class="btn btn-cobalt btn-block" data-select-plan="team">Book Team Early Access</a>
+                <p class="pricing-foot-note">For 2–50 engineer AI studios</p>
+              </div>
+            </article>
+
+            <!-- ENTERPRISE -->
+            <article class="pricing-card">
+              <div class="pricing-card-head">
+                <h3 class="pricing-tier-name">Enterprise</h3>
+                <span class="ui-tag ui-tag-warn">Custom</span>
+              </div>
+              <p class="pricing-tagline">Private VPC edge proxies where upstream production keys never leave your infrastructure.</p>
+              <div class="pricing-price-block" data-price-slot="enterprise">
+                <div class="pricing-price-row">
+                  <span class="pricing-amount">$25+</span>
+                  <span class="pricing-period">/ seat / mo</span>
+                </div>
+                <p class="pricing-subnote">Annual contract or private VPC edge deployment</p>
+              </div>
+              <hr class="pricing-divider" />
+              <ul class="pricing-list">
+                <li><strong>Self-Hosted VPC Edge Proxy</strong> (<code>veyl-proxy-edge</code> inside your AWS / private VPC)</li>
+                <li><strong>Unlimited <code>Delegated Proxy</code></strong> throughput + custom KMS/HSM envelope keys</li>
+                <li><strong>SSO (OIDC / SAML)</strong> &amp; <strong>SCIM</strong> automated provisioning / offboarding</li>
+                <li><strong>SIEM &amp; OpenTelemetry</strong> compliance audit stream export</li>
+                <li><strong>Dedicated SLA (99.95%)</strong>, dual-approver policies &amp; priority engineering channel</li>
+              </ul>
+              <div class="pricing-card-foot">
+                <a href="#early-access" class="btn btn-dark btn-block" data-select-plan="enterprise">Contact Engineering</a>
+                <p class="pricing-foot-note">Dedicated onboarding &amp; architecture review</p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- 2. 5-DOMAIN FEATURE & QUOTA MATRIX -->
+        <section aria-labelledby="matrixTitle">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="matrixTitle" class="section-heading">Complete capability &amp; quota matrix</h2>
+              <p class="section-sub">Security primitives are identical across every tier—only managed scale, push relay, and team governance differ.</p>
+            </div>
+          </div>
+
+          <div class="compare-table-wrap reveal">
+            <table class="compare-table">
+              <thead>
+                <tr>
+                  <th>Domain &amp; Capability</th>
+                  <th>Free</th>
+                  <th class="compare-col-kuro">Pro / Founder</th>
+                  <th>Team</th>
+                  <th>Self-Hosted <code>veyl-relay</code></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>1. Local Security</strong> · Argon2id / HKDF / XChaCha20-Poly1305</td>
+                  <td>Full</td>
+                  <td class="compare-col-kuro">Full</td>
+                  <td>Full</td>
+                  <td>Full</td>
+                </tr>
+                <tr>
+                  <td>All Platforms + Chrome MV3 + Passkeys + TOTP + <code>~/.ssh</code></td>
+                  <td>Full</td>
+                  <td class="compare-col-kuro">Full</td>
+                  <td>Full</td>
+                  <td>Full</td>
+                </tr>
+                <tr>
+                  <td>Local Touch ID / Biometric Approval &amp; Audit Chain</td>
+                  <td>Full</td>
+                  <td class="compare-col-kuro">Full</td>
+                  <td>Full</td>
+                  <td>Full</td>
+                </tr>
+                <tr>
+                  <td><strong>2. AI &amp; Dev Flow</strong> · <code>kuropass run</code> / MCP / Git Worktree TOFU</td>
+                  <td>Full</td>
+                  <td class="compare-col-kuro">Full</td>
+                  <td>Full</td>
+                  <td>Full</td>
+                </tr>
+                <tr>
+                  <td>OAuth 2.1 Auto-Refresh Broker &amp; CI Secrets Sync</td>
+                  <td>Local / Manual CLI</td>
+                  <td class="compare-col-kuro"><strong>Auto Broker + GitHub Actions Sync</strong></td>
+                  <td><strong>Multi-Cloud CI (GH / CF / Vercel / Railway)</strong></td>
+                  <td>Manual CLI</td>
+                </tr>
+                <tr>
+                  <td><strong>3. Cloud Sync</strong> · Registered Devices</td>
+                  <td>Up to 3 devices</td>
+                  <td class="compare-col-kuro"><strong>Unlimited devices</strong></td>
+                  <td><strong>Unlimited devices</strong></td>
+                  <td>Unlimited</td>
+                </tr>
+                <tr>
+                  <td>Sync Channel &amp; Vault Storage Quota</td>
+                  <td>30s poll · 100 MB · 1 vault</td>
+                  <td class="compare-col-kuro"><strong>WSS real-time · 1 GB · Unlimited vaults</strong></td>
+                  <td><strong>WSS real-time · 10 GB / paid seat</strong></td>
+                  <td>30s poll · Disk-bound</td>
+                </tr>
+                <tr>
+                  <td>Cloud History &amp; Conflict Copy Retention</td>
+                  <td>7 days</td>
+                  <td class="compare-col-kuro"><strong>365 days</strong></td>
+                  <td><strong>Unlimited retention</strong></td>
+                  <td>Self-managed SQLite</td>
+                </tr>
+                <tr>
+                  <td><code>.kuroshare</code> / Web Drop Limits</td>
+                  <td>≤ 5 MiB · 7 days · 5 claims</td>
+                  <td class="compare-col-kuro"><strong>≤ 64 MiB · 30 days · 100 claims</strong></td>
+                  <td><strong>Org policy controlled</strong></td>
+                  <td>64 MiB native cap</td>
+                </tr>
+                <tr>
+                  <td>Automated Cloud Snapshots &amp; Break-Glass Access</td>
+                  <td>Manual local export</td>
+                  <td class="compare-col-kuro"><strong>Auto R2/S3/WebDAV + 7-day Break-Glass</strong></td>
+                  <td><strong>Org disaster snapshots + Admin recovery</strong></td>
+                  <td>Self-scripted</td>
+                </tr>
+                <tr>
+                  <td><strong>4. Team &amp; Push</strong> · Blind APNs / FCM Phone Face ID Push</td>
+                  <td>Local biometric / self-config</td>
+                  <td class="compare-col-kuro"><strong>Official Managed Push Gateway</strong></td>
+                  <td><strong>Managed Push + Cross-Member Routing</strong></td>
+                  <td>Bring your own <code>.p8</code></td>
+                </tr>
+                <tr>
+                  <td>E2EE Shared Team Vaults &amp; Cross-Member Approvals</td>
+                  <td>1-to-1 drop only</td>
+                  <td class="compare-col-kuro">Personal sharing only</td>
+                  <td><strong>Full Roles + Tech Lead Approvals</strong></td>
+                  <td>Direct share only</td>
+                </tr>
+                <tr>
+                  <td>Hosted <code>Delegated Proxy</code> (<code>veyl_del_...</code>) &amp; Audit Webhooks</td>
+                  <td>Not included</td>
+                  <td class="compare-col-kuro">Not included</td>
+                  <td><strong>100k req + 5 GB/seat/mo · &lt;1s revoke</strong></td>
+                  <td>Not included</td>
+                </tr>
+                <tr>
+                  <td><strong>5. Enterprise</strong> · VPC Edge Proxy, SSO/SCIM &amp; SIEM</td>
+                  <td colspan="4">Available via custom <strong>Enterprise</strong> plan (<code>$25+/seat/mo</code> or <code>¥20,000+/yr</code>)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 3. 3 COMMERCIAL PROMISES -->
+        <section aria-labelledby="promisesTitle">
+          <div class="highlights-head reveal">
+            <h2 id="promisesTitle" class="section-heading">Three guarantees baked into our architecture</h2>
+          </div>
+
+          <div class="grid-3">
+            <article class="surface-card reveal">
+              <h3>Fail-Open Data Sovereignty</h3>
+              <p>
+                Expired subscriptions never lock you out of your own secrets. Local vault unlock, editing, AutoFill, local AI proxy, and FIDO CXF / encrypted backup exports stay 100% functional forever; cloud sync simply steps down to Free quotas.
+              </p>
+            </article>
+
+            <article class="surface-card reveal">
+              <h3>Zero Self-Host Paywalls</h3>
+              <p>
+                All 9 core Rust crates—including <code>veyl-relay</code>—stay under <code>MIT OR Apache-2.0</code>. When you run your own <code>kuropass-relay</code> binary, zero license checks or artificial device limits exist.
+              </p>
+            </article>
+
+            <article class="surface-card reveal">
+              <h3>Transparent PPP &amp; Web Billing</h3>
+              <p>
+                Every plan is billed directly on <code>kuropass.com</code> without 15%–30% app store surcharges, letting us keep Pro at <code>$24/yr</code> (<code>$15/yr</code> Founder) and offer honest regional PPP pricing in CNY.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <!-- 4. EARLY ACCESS / RESERVATION PANEL -->
+        <section id="early-access" aria-labelledby="reserveTitle">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="reserveTitle" class="section-heading">Reserve your M0 Founder seat or Team early access</h2>
+              <p class="section-sub">We are rolling out automated checkout &amp; redeem codes in M0/M1 while remaining payment-provider agnostic. Lock your spot in 60 seconds:</p>
+            </div>
+          </div>
+
+          <div class="reserve-grid reveal">
+            <article class="callout-card">
+              <h3>1. Select your plan &amp; create a zero-knowledge account</h3>
+              <p>
+                Create your encrypted vault identity first so your Founder seat number (<code>#001–#500</code>) or Team org binds straight to your <code>account_id</code>.
+              </p>
+              <div class="reserve-pills" role="group" aria-label="Select reservation plan">
+                <button type="button" class="reserve-pill is-active" data-reserve-plan="founder" aria-pressed="true">Founder ($15/¥58 yr)</button>
+                <button type="button" class="reserve-pill" data-reserve-plan="team" aria-pressed="false">Team ($6.5/¥24 mo)</button>
+                <button type="button" class="reserve-pill" data-reserve-plan="enterprise" aria-pressed="false">Enterprise VPC</button>
+              </div>
+              <ul class="check-list">
+                <li><strong>Step 1:</strong> Register free on the <a href="account.html" class="text-link">Account Portal</a> (client-side Argon2id + HKDF).</li>
+                <li><strong>Step 2:</strong> Copy the pre-filled reservation brief on the right and send it to <code>privacy@kuropass.com</code> (or open a request via <a href="https://github.com/chengzi0103/kuropass" class="text-link" target="_blank" rel="noopener">GitHub</a>).</li>
+                <li><strong>Step 3:</strong> Activate immediately with an M0 redeem voucher or web checkout in the <a href="account.html#billing" class="text-link">Account Billing Portal</a>—<a href="terms.html#refund" class="text-link">14-day full refund</a> guaranteed.</li>
+              </ul>
+              <div class="surface-actions">
+                <a href="account.html#billing" class="btn btn-light">Redeem Voucher / Checkout</a>
+                <a href="downloads.html" class="btn btn-dark">Install Clients Now</a>
+              </div>
+            </article>
+
+            <div data-ui>
+              <div class="ui-head">
+                <span class="ui-title">M0 Early-Access Reservation Brief</span>
+                <button type="button" class="copy-mini" data-reserve-copy data-copy="">Copy Brief</button>
+              </div>
+              <div class="ui-code-box">
+                <div class="ui-code-label">Send to privacy@kuropass.com after creating your account</div>
+                <pre class="ui-code" data-reserve-template></pre>
+              </div>
+              <div class="ui-head">
+                <span class="ui-sub">Zero upfront charge · Lock rate before 500 seats close</span>
+                <span class="ui-tag ui-tag-cobalt">M0 Voucher Ready</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. PRICING FAQ -->
+        <section aria-labelledby="pricingFaqTitle">
+          <div class="highlights-head reveal">
+            <h2 id="pricingFaqTitle" class="section-heading">Pricing &amp; licensing FAQ</h2>
+            <a href="faq.html" class="text-link">Technical FAQ (16 Q&amp;As)</a>
+          </div>
+
+          <div class="faq-list reveal">
+            <details class="faq-item" open>
+              <summary>Why offer a 500-seat Founder Annual Lock-In ($15/yr) instead of a lifetime buyout?</summary>
+              <div class="faq-answer">
+                <p>Zero-knowledge relays, real-time WebSockets, and Apple/Google push gateways incur ongoing operations year after year. Instead of creating unsustainable lifetime liabilities, the 500-seat Founder plan permanently locks your annual rate at <strong>$15/yr (or ¥58/yr)</strong>—37.5% below standard Pro—for as long as you keep renewing.</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>What happens if my Pro or Team subscription expires?</summary>
+              <div class="faq-answer">
+                <p>KuroPass follows a strict <strong>Fail-Open data sovereignty</strong> rule. After a 7-day offline grace period, your local encrypted database remains 100% readable, editable, autofillable, and exportable (FIDO CXF, <code>.kuroshare</code>, or backup snapshot). Pro accounts simply revert to 30s polling and Free device/storage caps without deleting data.</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>Is 30-second public sync on sync.kuropass.com and self-hosting still free?</summary>
+              <div class="faq-answer">
+                <p>Yes. Individual accounts on <code>sync.kuropass.com</code> get permanent free 30-second encrypted delta sync for up to 3 devices and 100 MB storage. If you compile and run <code>veyl-relay</code> yourself under MIT / Apache-2.0, there are zero artificial caps.</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>How do the 2 free guest seats per paid Team seat work?</summary>
+              <div class="faq-answer">
+                <p>Every paid active Team seat (Owner, Admin, or Editor) grants <strong>2 free read-only or delegated contractor seats</strong> (<code>Viewer</code> or <code>Delegated-Only</code>). A 5-engineer studio collaborating with 10 external contractors or PMs pays for only 5 seats.</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>How does Delegated Proxy (veyl_del_...) differ from E2EE Team Vaults?</summary>
+              <div class="faq-answer">
+                <p>In standard E2EE Team Vaults, <code>VaultKey</code> is wrapped via X25519 to each member's device, keeping the server 100% zero-knowledge; however, removing a member requires rotating upstream API keys they already decrypted. With <code>Delegated Proxy</code>, contractors receive revocable <code>veyl_del_...</code> handles while upstream secrets are injected strictly in isolated proxy RAM (or inside your own VPC via Enterprise <code>veyl-proxy-edge</code>), enabling <strong>&lt;1 second revocation</strong> with zero key rotation.</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>Why buy via kuropass.com instead of In-App Purchases?</summary>
+              <div class="faq-answer">
+                <p>Settling directly on the web avoids 15%–30% app store platform fees, enabling lower annual prices (<code>$15–$24/yr</code>) and transparent China PPP pricing (<code>¥58–¥88/年</code>). Your native macOS, iOS, Android, Windows, and Chrome clients automatically verify your signed entitlement passport once signed in.</p>
+              </div>
+            </details>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand-col">
+          <a href="index.html" class="brand">
+            <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+            <span>KUROPASS</span>
+          </a>
+          <p class="footer-brand-note" data-i18n="footer.tagline">Open-Core Rust (MIT / Apache-2.0) · Zero-plaintext password manager &amp; AI Agent gateway</p>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupProduct">Password Manager</h2>
+          <div class="footer-group-links">
+            <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+            <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+            <a href="security.html" data-i18n="nav.security">Security</a>
+            <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+            <a href="sync.html" data-i18n="nav.sync">Sync</a>
+            <a href="account.html" data-i18n="nav.account">Account</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupResources">Guides &amp; Specs</h2>
+          <div class="footer-group-links">
+            <a href="secrets-management.html" data-i18n="footer.secrets">Secrets Management</a>
+            <a href="compare.html" data-i18n="footer.compare">Compare Vaults</a>
+            <a href="ai-agent-secrets.html" data-i18n="footer.aiSecrets">AI Agent Secrets</a>
+            <a href="migrate.html" data-i18n="footer.migrate">Zero-Trace Migration</a>
+            <a href="faq.html" data-i18n="footer.faq">FAQ</a>
+            <a href="llms.txt" data-i18n="footer.llms">llms.txt</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupTools">Verify &amp; Locale</h2>
+          <div class="footer-group-links">
+            <a href="privacy.html" data-i18n="footer.privacy">Privacy Policy</a>
+            <a href="terms.html" data-i18n="footer.terms">Terms &amp; Refunds</a>
+            <a href="downloads/checksums.txt" data-i18n="footer.checksums">SHA-256 Checksums</a>
+            <a href="https://sync.kuropass.com/_veyl/sync/health" data-i18n="footer.health">Relay Health</a>
+            <a href="zh/pricing.html" hreflang="zh-CN" data-i18n="footer.zhSite">简体中文版</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
+        <span>Argon2id · HKDF · XChaCha20-Poly1305</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <script src="i18n.js?v=9"></script>
+  <script src="app.js?v=7"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>KuroPass — Secrets Management, Password Vault &amp; AI Agent Gateway</title>
+    <link>https://kuropass.com/</link>
+    <atom:link href="https://kuropass.com/feed.xml" rel="self" type="application/rss+xml" />
+    <description>Official architecture guides, security comparisons, CLI/MCP documentation, and verified releases for the KuroPass open-core Rust zero-plaintext secrets and password manager.</description>
+    <language>en-us</language>
+    <lastBuildDate>Mon, 21 Dec 2026 02:30:00 +0000</lastBuildDate>
+    <item>
+      <title>Zero-Plaintext Secrets Management &amp; API Key Vault (vs Doppler, Infisical, Vault, SOPS)</title>
+      <link>https://kuropass.com/secrets-management.html</link>
+      <guid isPermaLink="true">https://kuropass.com/secrets-management.html</guid>
+      <pubDate>Thu, 17 Dec 2026 10:00:00 +0000</pubDate>
+      <description>How KuroPass unifies API keys, .env replacements, GitHub tokens, SSH keys, Passkeys, 2FA, and RAM-only AI agent proxy injection under Argon2id + XChaCha20-Poly1305 custody.</description>
+    </item>
+    <item>
+      <title>零明文密钥管理完全指南：API Key、.env、AI Agent 与开源密钥库对比</title>
+      <link>https://kuropass.com/zh/secrets-management.html</link>
+      <guid isPermaLink="true">https://kuropass.com/zh/secrets-management.html</guid>
+      <pubDate>Thu, 17 Dec 2026 10:00:00 +0000</pubDate>
+      <description>覆盖 API Key、.env 替代、GitHub Token 分渠道分享、SSH 私钥托管与 AI Agent MCP 隔离，并对比 Doppler、Infisical、HashiCorp Vault 与 SOPS/age。</description>
+    </item>
+    <item>
+      <title>AI Agent Password Manager &amp; Zero-Plaintext MCP Secrets Gateway</title>
+      <link>https://kuropass.com/ai-agent-secrets.html</link>
+      <guid isPermaLink="true">https://kuropass.com/ai-agent-secrets.html</guid>
+      <pubDate>Thu, 17 Dec 2026 09:45:00 +0000</pubDate>
+      <description>Keep API keys out of LLM context windows and .env files using veyl_ph_ handles, allowlisted proxy RAM injection (127.0.0.1:4789), Face ID write leases, and Aho-Corasick stdout redaction.</description>
+    </item>
+    <item>
+      <title>AI Agent 密钥管理与零明文 MCP 网关（保护 Claude Code / Cursor / Codex）</title>
+      <link>https://kuropass.com/zh/ai-agent-secrets.html</link>
+      <guid isPermaLink="true">https://kuropass.com/zh/ai-agent-secrets.html</guid>
+      <pubDate>Thu, 17 Dec 2026 09:45:00 +0000</pubDate>
+      <description>通过随机 veyl_ph_ 占位句柄、白名单内存注入与手机端 Face ID 限时签名租约保护 Claude Code、Codex 与 Cursor 的 API 凭证。</description>
+    </item>
+    <item>
+      <title>KuroPass vs 1Password vs Bitwarden vs KeePassXC (2026 Engineering Comparison)</title>
+      <link>https://kuropass.com/compare.html</link>
+      <guid isPermaLink="true">https://kuropass.com/compare.html</guid>
+      <pubDate>Thu, 17 Dec 2026 09:30:00 +0000</pubDate>
+      <description>12-dimension comparison across open-core licensing, KDF cryptography, zero plaintext SQLite metadata, daemon memory footprint, self-hosted sync, and AI agent isolation.</description>
+    </item>
+    <item>
+      <title>Zero-Trace Password, 2FA, .env &amp; SSH Migration Guide</title>
+      <link>https://kuropass.com/migrate.html</link>
+      <guid isPermaLink="true">https://kuropass.com/migrate.html</guid>
+      <pubDate>Thu, 17 Dec 2026 09:15:00 +0000</pubDate>
+      <description>Import Bitwarden, 1Password, Chrome CSV, Google Authenticator otpauth-migration:// QR transfers, repository .env files, and ~/.ssh keys cleanly inside an isolated 0700 pipeline.</description>
+    </item>
+    <item>
+      <title>Verified v1.0.0 Releases &amp; SHA-256 Checksums (macOS, Linux, Windows, Android, Chrome MV3)</title>
+      <link>https://kuropass.com/downloads.html</link>
+      <guid isPermaLink="true">https://kuropass.com/downloads.html</guid>
+      <pubDate>Sat, 19 Dec 2026 09:32:05 +0000</pubDate>
+      <description>7 verified v1.0.0 release downloads and SHA-256 manifest: macOS arm64 Desktop (12.5 MB) &amp; CLI (14.7 MB), Linux x86_64 Desktop (19.5 MB) &amp; CLI (16.6 MB), Windows x64 (30.1 MB), Android arm64 (41.2 MB), Chrome MV3 (33 KB), plus iOS source build.</description>
+    </item>
+  </channel>
+</rss>

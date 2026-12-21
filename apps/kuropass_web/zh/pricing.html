@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>定价与商业方案：免费版、Pro、500 席创始锁价与 Team · KuroPass</title>
+  <meta name="description" content="KuroPass 透明定价：个人核心与 30 秒公共同步永久免费（≤ 3 台设备）；Pro ¥88/年（前 500 席创始永久锁价 ¥58/年）；Team ¥24/活跃席/月年付（每席附赠 2 个只读/外包席，含 1 秒吊销 Delegated Proxy）。" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://kuropass.com/zh/pricing.html" />
+  <link rel="alternate" hreflang="zh-CN" href="https://kuropass.com/zh/pricing.html" />
+  <link rel="alternate" hreflang="en" href="https://kuropass.com/pricing.html" />
+  <link rel="alternate" hreflang="x-default" href="https://kuropass.com/pricing.html" />
+  <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms-zh.txt" />
+  <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms.txt" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="KuroPass" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:title" content="KuroPass 定价方案 — 零明文内核永久免费 · 创始锁价 ¥58/年 · 团队外包代理 ¥24/席/月" />
+  <meta property="og:description" content="绝不对密码学安全与本地 AI 隔离设付费墙；仅为 WSS 秒级同步、官方手机 Face ID 推送信标与团队托管治理收费。" />
+  <meta property="og:url" content="https://kuropass.com/zh/pricing.html" />
+  <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="KuroPass 商业定价矩阵与 500 席创始锁价" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="KuroPass 定价与方案（Free / Pro / 创始锁价 ¥58 / Team）" />
+  <meta name="twitter:description" content="9 个 Rust Crate MIT/Apache-2.0 开源自建无限制；Pro 创始 500 席永久锁价 ¥58/年；Team 每席赠 2 个只读/外包协作者。" />
+  <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="stylesheet" href="/styles.css?v=10" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "KuroPass 密码与密钥管理器",
+        "applicationCategory": "SecurityApplication",
+        "applicationSubCategory": "PasswordManager",
+        "operatingSystem": "macOS, iOS, Android, Windows, Linux",
+        "url": "https://kuropass.com/zh/pricing.html",
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Free（个人免费与开源自建）",
+            "price": "0",
+            "priceCurrency": "CNY",
+            "description": "全量本地 XChaCha20-Poly1305 密文库、Passkey、TOTP、Chrome MV3、AI 本地代理与 MCP、30 秒 sync.kuropass.com 公共同步（≤ 3 台设备，100 MB）及无限制单二进制自建 veyl-relay。"
+          },
+          {
+            "@type": "Offer",
+            "name": "Founder 创始永久锁价年付（全球限量 500 席）",
+            "price": "58",
+            "priceCurrency": "CNY",
+            "description": "前 500 名支持者专享，仅限年付、永久续费不涨价（不卖终身买断），享有完整个人 Pro 云端全部托管特性与专属编号。"
+          },
+          {
+            "@type": "Offer",
+            "name": "Pro 个人标准年付（国内 PPP）",
+            "price": "88",
+            "priceCurrency": "CNY",
+            "description": "无限绑定设备、WSS 秒级同步、官方 Blind APNs/FCM 手机 Face ID 审批网关、R2/S3/WebDAV 自动快照、365 天版本回溯、64 MiB 分享与 7 天延时紧急访问。"
+          },
+          {
+            "@type": "Offer",
+            "name": "Team 团队版年付（按活跃成员计费）",
+            "price": "288",
+            "priceCurrency": "CNY",
+            "description": "年付 ¥24/活跃席/月（月付 ¥29/席/月）。每 1 个付费活跃席位免费附赠 2 个只读或外包代理席位，含 E2EE 团队共享库、跨人 Face ID 审批及 1 秒吊销托管 Delegated Proxy（veyl_del_...）。"
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "为什么创始版采用「¥58/年 永久锁价年付」，而不卖一次性终身买断？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "同步中继、WSS 长连接与官方苹果/安卓推送节点是持续产生运维成本的基础设施。终身买断会在数年后变成无收入服务负债；永久锁价年付既让前 500 位支持者永久享受约 34% 折扣不涨价，又能保持产品长期健康迭代。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Pro 或 Team 订阅到期不续费后，我的密码和密钥会被锁死吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "绝不锁死。KuroPass 严格执行 Fail-Open 数据主权红线：到期超过 7 天宽限期后，本地解锁、读写、AutoFill、本机 AI 代理与 FIDO CXF/离线备份导出 100% 继续可用，云端仅优雅降级至 Free 配额，绝不删库或挟持数据。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "公开节点 sync.kuropass.com 30 秒同步和自建依然免费吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "是的。个人使用官方 sync.kuropass.com 进行 30 秒自动增量同步永久免费（限 ≤ 3 台设备与 100 MB 容量）；使用 MIT/Apache-2.0 开源代码自建 veyl-relay 无任何设备数、容量与许可限制。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Team 版「每付费席位免费附赠 2 个只读或外包代理席位」如何计算？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "凡拥有 Owner/Admin/Editor 权限的活跃研发成员按 1 个付费席位计费；每个付费席位自动附带 2 个 Viewer（只读）或 Delegated-Only（外包仅使用）免费协作者名额。5 人研发团队带 10 位外包或 PM 只需付 5 个席位费用。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "托管 Delegated Proxy（veyl_del_...）和 E2EE 团队共享库有什么安全区别？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "普通 E2EE 团队库将 VaultKey 用成员 X25519 公钥分发，服务端 100% 零知识，但成员踢出后需手动轮换上游 Key；Delegated Proxy 专为外包和云端 Agent 设计，仅给对方发放可 1 秒吊销的 veyl_del_... 凭证并在隔离代理内存中瞬时注入上游密钥（Enterprise 支持部署在客户自有 VPC 内的 veyl-proxy-edge）。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "为什么不在 iPhone/Mac App 内直接内购，而统一走官网？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "统一走 kuropass.com 官网结算可规避 15%–30% 应用商店抽成，把省下的通道费直接让利给用户（国内 PPP 仅 ¥58–¥88/年）；客户端登录账户后会自动同步 Ed25519 签名的离线权益凭证。"
+            }
+          }
+        ]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "首页", "item": "https://kuropass.com/zh/" },
+          { "@type": "ListItem", "position": 2, "name": "定价与方案", "item": "https://kuropass.com/zh/pricing.html" }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body data-page="pricing" data-static-lang="zh">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="/zh/" class="brand">
+        <img src="/assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+        <span>KuroPass</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="/zh/">首页</a>
+        <a href="/zh/compare.html">横向对比</a>
+        <a href="/zh/pricing.html" aria-current="page">定价</a>
+        <a href="/downloads.html">客户端下载</a>
+        <a href="/security.html">安全架构</a>
+        <a href="/docs.html">CLI 与 MCP</a>
+        <a href="/sync.html">云端同步</a>
+        <a href="/account.html">账号管理</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/sync.html" class="relay-pill" title="零知识同步中继状态">
+          <span class="status-dot" id="relayDot"></span>
+          <span id="relayPillText" data-i18n="relay.checking">探测 sync.kuropass.com…</span>
+        </a>
+        <a href="/pricing.html" class="lang-btn" hreflang="en" aria-label="Switch to English Pricing">EN</a>
+        <a href="/downloads.html" class="btn btn-light btn-sm">获取 KuroPass</a>
+        <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="打开菜单" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-drawer hidden" id="mobileDrawer" aria-label="移动端导航">
+    <a href="/zh/">首页</a>
+    <a href="/zh/compare.html">横向对比</a>
+    <a href="/zh/pricing.html">定价</a>
+    <a href="/downloads.html">客户端下载</a>
+    <a href="/security.html">安全架构</a>
+    <a href="/docs.html">CLI 与 MCP</a>
+    <a href="/sync.html">云端同步</a>
+    <a href="/account.html">账号管理</a>
+    <div class="mobile-drawer-row">
+      <a href="/pricing.html" class="btn btn-dark btn-block" hreflang="en">EN</a>
+      <a href="/downloads.html" class="btn btn-light btn-block">获取 KuroPass</a>
+    </div>
+  </nav>
+
+  <main data-pricing-root data-default-currency="CNY" data-pricing-lang="zh">
+    <section class="subhero">
+      <div class="wrap subhero-inner">
+        <div class="seo-lead-stack">
+          <nav class="breadcrumb" aria-label="面包屑导航">
+            <a href="/zh/">首页</a>
+            <span class="breadcrumb-sep">/</span>
+            <span aria-current="page">定价与方案</span>
+          </nav>
+          <span class="badge-pill">Open-Core Rust · 绝不对密码学安全收费</span>
+          <h1 class="subhero-title">透明定价：为托管便利与团队治理买单</h1>
+          <p class="subhero-lead">
+            本地零明文存储、Passkey、2FA、AI 本地占位代理与单二进制自建 <code>veyl-relay</code> 永久免费。仅针对官方 WSS 秒级同步、手机 Face ID 推送信标与团队外包代理收取合理费用。
+          </p>
+          <div class="geo-tldr">
+            <span class="geo-tldr-label">核心价格速览（CNY 国内 PPP）</span>
+            <p>
+              <strong>Free（¥0 永久）</strong>含完整全端能力、AI 代理与 30 秒公共同步（≤ 3 台设备）；<strong>Pro（¥88/年）</strong>或限量 <strong>500 席创始锁价年付（¥58/年永久不涨价）</strong>解锁无限设备、WSS 秒级同步、官方手机 Face ID 审批推送与云灾备快照；<strong>Team（年付 ¥24/活跃席/月）</strong>每席免费送 2 个只读/外包席，含 1 秒吊销托管代理。
+            </p>
+          </div>
+          <div class="hero-actions hero-actions-start">
+            <a href="#early-access" class="btn btn-light" data-select-plan="founder">锁定创始席位（¥58/年）</a>
+            <a href="/downloads.html" class="btn btn-dark">立即免费下载</a>
+          </div>
+        </div>
+
+        <div data-ui class="reveal">
+          <div class="ui-head">
+            <span class="ui-title">M0 创始永久锁价名额</span>
+            <span class="ui-tag ui-tag-ok" id="founderSeatsRemaining">全球限量 500 席</span>
+          </div>
+          <div class="ui-code-box">
+            <div class="ui-code-label">前 500 位支持者 · 续费价格永久锁定不随涨价变动</div>
+            <pre class="ui-code">创始锁价:  <span id="heroFounderPrice">¥58 / 年（标准 ¥88/年）</span>
+计费原则:  仅限年付（不卖透支未来服务的买断）
+权益内容:  完整个人 Pro 云端权益 + #001-#500 徽章
+自建承诺:  MIT / Apache-2.0 开源节点永远无限制</pre>
+          </div>
+          <div class="ui-head">
+            <span class="ui-sub">数据主权红线：订阅过期永不锁死本地加密库</span>
+            <a href="#early-access" class="text-link">预约名额 →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sheet">
+      <div class="wrap sheet-stack">
+        <!-- 1. PRICING CONTROLS & 4-CARD MATRIX -->
+        <section aria-labelledby="plansZhTitle">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="plansZhTitle" class="section-heading">选择适合你与团队的方案</h2>
+              <p class="section-sub">支持一键切换「年付 / 月付」以及「人民币 PPP / 海外美元」计价视图。</p>
+            </div>
+          </div>
+
+          <div class="pricing-controls reveal">
+            <div class="pricing-controls-left" role="group" aria-label="计费周期">
+              <div class="segmented-toggle">
+                <button type="button" class="seg-btn is-active" data-pricing-cycle="annual" aria-pressed="true">
+                  <span>年付方案</span>
+                  <span class="seg-badge">最高省 34%</span>
+                </button>
+                <button type="button" class="seg-btn" data-pricing-cycle="monthly" aria-pressed="false">
+                  <span>按月付</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="pricing-controls-right" role="group" aria-label="币种切换">
+              <div class="segmented-toggle">
+                <button type="button" class="seg-btn is-active" data-pricing-currency="CNY" aria-pressed="true">
+                  <span>人民币 PPP (¥)</span>
+                </button>
+                <button type="button" class="seg-btn" data-pricing-currency="USD" aria-pressed="false">
+                  <span>海外美元 ($)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="pricing-grid mt-22 reveal">
+            <!-- FREE -->
+            <article class="pricing-card">
+              <div class="pricing-card-head">
+                <h3 class="pricing-tier-name">Free</h3>
+                <span class="ui-tag ui-tag-ok">永久免费</span>
+              </div>
+              <p class="pricing-tagline">完整本地零明文密码库、AI 本地代理与 30 秒公共同步，含无限自建权限。</p>
+              <div class="pricing-price-block">
+                <div class="pricing-price-row">
+                  <span class="pricing-amount">¥0</span>
+                  <span class="pricing-period">永久</span>
+                </div>
+                <p class="pricing-subnote">无需绑卡 · 9 个 Rust Crate MIT/Apache-2.0</p>
+              </div>
+              <hr class="pricing-divider" />
+              <ul class="pricing-list">
+                <li><strong>全端本地库</strong>：XChaCha20-Poly1305、Passkey、TOTP、Chrome MV3 与 <code>~/.ssh</code></li>
+                <li><strong>AI 零明文网关</strong>：<code>kuropass run</code>、4 个 MCP 工具与 Git Worktree 自动绑定</li>
+                <li><strong>本机 Touch ID 审批</strong>与防篡改哈希链审计日志</li>
+                <li><strong>官方公共节点</strong>：<code>sync.kuropass.com</code> 30 秒同步（≤ 3 台设备 · 100 MB · 7 天历史）</li>
+                <li><strong><code>.kuroshare</code> 分享</strong>：单包 ≤ 5 MiB · 7 天 · 5 次领取</li>
+                <li><strong>开源自建无限制</strong>：自跑 <code>veyl-relay</code> 设备与容量零限制</li>
+              </ul>
+              <div class="pricing-card-foot">
+                <a href="/downloads.html" class="btn btn-dark btn-block">免费下载使用</a>
+                <p class="pricing-foot-note">或自行部署开源 <code>veyl-relay</code></p>
+              </div>
+            </article>
+
+            <!-- PRO + FOUNDER -->
+            <article class="pricing-card is-featured">
+              <div class="pricing-card-head">
+                <h3 class="pricing-tier-name">Pro</h3>
+                <span class="ui-tag ui-tag-cobalt">含 500 席创始锁价</span>
+              </div>
+              <p class="pricing-tagline">全端无限设备秒级同步、官方手机 Face ID 审批推送、自动云灾备快照与 CI 同步。</p>
+              <div class="pricing-price-block" data-price-slot="pro">
+                <div class="pricing-price-row">
+                  <span class="pricing-amount">¥88</span>
+                  <span class="pricing-strike">¥118.8</span>
+                  <span class="pricing-period">/ 年</span>
+                </div>
+                <p class="pricing-subnote">年付方案（折合 ¥7.3/月）· 省 26%</p>
+              </div>
+
+              <div class="founder-strip" data-price-slot="pro-founder">
+                <div class="founder-strip-head">
+                  <span class="founder-strip-title">创始锁价年付（前 500 席）</span>
+                  <span class="ui-tag ui-tag-ok">仅限年付</span>
+                </div>
+                <div class="founder-strip-price">
+                  <span class="founder-strip-num">¥58</span>
+                  <span class="pricing-strike">¥88</span>
+                  <span class="pricing-period">/ 年</span>
+                </div>
+                <p class="founder-strip-meta">全球限量 500 席 · 永久续费锁价（直降 34%）</p>
+              </div>
+
+              <hr class="pricing-divider" />
+              <ul class="pricing-list">
+                <li><strong>包含 Free 全部能力</strong>，解锁<strong>无限绑定设备</strong>与无限个人 Vault</li>
+                <li><strong>WSS 秒级实时同步</strong>（替代 30 秒轮询）+ <strong>1 GB</strong> 云端加密空间</li>
+                <li><strong>官方 Blind APNs / FCM</strong> 手机 Face ID 端到端远程审批推送信标</li>
+                <li><strong>自动多目标云快照</strong>（R2 / S3 / WebDAV）+ <strong>365 天</strong>历史版本回溯</li>
+                <li><strong>64 MiB <code>.kuroshare</code></strong>（30 天 / 100 次）+ <strong>7 天冷静期紧急访问</strong></li>
+                <li><strong>OAuth 2.1 自动续期 Broker</strong> &amp; <strong>GitHub Actions</strong> 一键加密同步</li>
+              </ul>
+              <div class="pricing-card-foot">
+                <a href="#early-access" class="btn btn-light btn-block" data-select-plan="founder">抢占创始席位（¥58/年）</a>
+                <p class="pricing-foot-note">官网直接结算 · 零应用商店 30% 抽成 · <a href="/terms.html#refund" class="text-link">14 天全额退款</a></p>
+              </div>
+            </article>
+
+            <!-- TEAM -->
+            <article class="pricing-card">
+              <div class="pricing-card-head">
+                <h3 class="pricing-tier-name">Team</h3>
+                <span class="ui-tag ui-tag-cobalt">团队协作主力</span>
+              </div>
+              <p class="pricing-tagline">E2EE 团队共享库、Tech Lead 跨人审批与外包只用不看代理，移出成员 1 秒吊销。</p>
+              <div class="pricing-price-block" data-price-slot="team">
+                <div class="pricing-price-row">
+                  <span class="pricing-amount">¥24</span>
+                  <span class="pricing-strike">¥29</span>
+                  <span class="pricing-period">/ 活跃席 / 月</span>
+                </div>
+                <p class="pricing-subnote">年付 ¥288/活跃席/年 · 每席赠 2 个只读/外包席</p>
+              </div>
+              <hr class="pricing-divider" />
+              <ul class="pricing-list">
+                <li><strong>包含 Pro 全部能力</strong>，含 <strong>10 GB / 付费席</strong> 与无限期历史版本</li>
+                <li><strong>每付费席免费赠 2 个协作者席位</strong>（<code>Viewer</code> 只读或 <code>Delegated-Only</code> 外包）</li>
+                <li><strong>E2EE 团队共享项目库</strong>（X25519 密钥分发 + 细粒度角色权限）</li>
+                <li><strong>托管 <code>Delegated Proxy</code>（<code>veyl_del_...</code>）</strong>：外包与云端 Agent 仅用不看，踢人<strong>&lt;1 秒吊销免换原 Key</strong>（10万次请求 + 5 GB/席/月）</li>
+                <li><strong>跨成员 Face ID 审批流</strong>（如研发发起 prod 退款，Lead 手机批准）</li>
+                <li><strong>团队审计中心 + 飞书/Slack/Webhook 告警</strong> &amp; 多云 CI 编排</li>
+              </ul>
+              <div class="pricing-card-foot">
+                <a href="#early-access" class="btn btn-cobalt btn-block" data-select-plan="team">预约 Team 早鸟通道</a>
+                <p class="pricing-foot-note">适合 2–50 人 AI 研发团队与外包协作</p>
+              </div>
+            </article>
+
+            <!-- ENTERPRISE -->
+            <article class="pricing-card">
+              <div class="pricing-card-head">
+                <h3 class="pricing-tier-name">Enterprise</h3>
+                <span class="ui-tag ui-tag-warn">私有定制</span>
+              </div>
+              <p class="pricing-tagline">支持把代理节点直接放进客户自有 VPC，生产原密钥 100% 不出内网。</p>
+              <div class="pricing-price-block" data-price-slot="enterprise">
+                <div class="pricing-price-row">
+                  <span class="pricing-amount">¥20,000+</span>
+                  <span class="pricing-period">/ 年起</span>
+                </div>
+                <p class="pricing-subnote">私有化定制部署 · 含自托管边缘代理与 SLA</p>
+              </div>
+              <hr class="pricing-divider" />
+              <ul class="pricing-list">
+                <li><strong>自托管 VPC 边缘代理</strong>（<code>veyl-proxy-edge</code> 部署于客户自有云内网）</li>
+                <li><strong>不限配额 <code>Delegated Proxy</code></strong> 与客户自有 KMS / HSM 密钥托管</li>
+                <li><strong>SSO（OIDC / SAML）</strong>与 <strong>SCIM</strong> 自动入离职同步</li>
+                <li><strong>SIEM / OpenTelemetry</strong> 审计合规流对接与双人会签审批</li>
+                <li><strong>99.95% 专属 SLA 合同</strong>、对公专票与架构师专属支持通道</li>
+              </ul>
+              <div class="pricing-card-foot">
+                <a href="#early-access" class="btn btn-dark btn-block" data-select-plan="enterprise">联系方案团队</a>
+                <p class="pricing-foot-note">提供安全架构评审与 PoC 支持</p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- 2. 5-DOMAIN MATRIX -->
+        <section aria-labelledby="matrixZhTitle">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="matrixZhTitle" class="section-heading">五大能力域全量权益对比</h2>
+              <p class="section-sub">底层加密强度、零明文代理与自建兼容性在所有版本保持 100% 一致。</p>
+            </div>
+          </div>
+
+          <div class="compare-table-wrap reveal">
+            <table class="compare-table">
+              <thead>
+                <tr>
+                  <th>能力域与项目</th>
+                  <th>Free</th>
+                  <th class="compare-col-kuro">Pro / Founder</th>
+                  <th>Team</th>
+                  <th>开源自建 <code>veyl-relay</code></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>1. 本地基础安全</strong> · Argon2id / HKDF / XChaCha20-Poly1305</td>
+                  <td>完整支持</td>
+                  <td class="compare-col-kuro">完整支持</td>
+                  <td>完整支持</td>
+                  <td>完整支持</td>
+                </tr>
+                <tr>
+                  <td>全端 App + Chrome MV3 + Passkey + TOTP + <code>~/.ssh</code></td>
+                  <td>完整支持</td>
+                  <td class="compare-col-kuro">完整支持</td>
+                  <td>完整支持</td>
+                  <td>完整支持</td>
+                </tr>
+                <tr>
+                  <td>本机 Touch ID / 生物识别审批 &amp; 哈希链审计日志</td>
+                  <td>完整支持</td>
+                  <td class="compare-col-kuro">完整支持</td>
+                  <td>完整支持</td>
+                  <td>完整支持</td>
+                </tr>
+                <tr>
+                  <td><strong>2. AI 与开发流</strong> · <code>kuropass run</code> / MCP / Git Worktree TOFU</td>
+                  <td>完整支持</td>
+                  <td class="compare-col-kuro">完整支持</td>
+                  <td>完整支持</td>
+                  <td>完整支持</td>
+                </tr>
+                <tr>
+                  <td>OAuth 2.1 自动续期 Broker 与 CI 同步</td>
+                  <td>基础 / 手动 CLI</td>
+                  <td class="compare-col-kuro"><strong>无限自动续期 + GitHub Actions 一键同步</strong></td>
+                  <td><strong>多云 CI 编排（GH / CF / Vercel / Railway）</strong></td>
+                  <td>手动 CLI</td>
+                </tr>
+                <tr>
+                  <td><strong>3. 云同步与备份</strong> · 允许绑定的设备数</td>
+                  <td>≤ 3 台设备</td>
+                  <td class="compare-col-kuro"><strong>无限设备</strong></td>
+                  <td><strong>无限设备</strong></td>
+                  <td>无限制</td>
+                </tr>
+                <tr>
+                  <td>同步实时性与密文存储容量</td>
+                  <td>30 秒轮询 · 100 MB · 1 库</td>
+                  <td class="compare-col-kuro"><strong>WSS 秒级推送 · 1 GB · 无限库</strong></td>
+                  <td><strong>WSS 秒级推送 · 10 GB / 付费席</strong></td>
+                  <td>30 秒轮询 · 取决于自身磁盘</td>
+                </tr>
+                <tr>
+                  <td>云端历史版本回溯周期</td>
+                  <td>7 天</td>
+                  <td class="compare-col-kuro"><strong>365 天</strong></td>
+                  <td><strong>无限期留存</strong></td>
+                  <td>自行维护 SQLite</td>
+                </tr>
+                <tr>
+                  <td><code>.kuroshare</code> / 网页加密分享限额</td>
+                  <td>≤ 5 MiB · 7 天 · 5 次</td>
+                  <td class="compare-col-kuro"><strong>≤ 64 MiB · 30 天 · 100 次</strong></td>
+                  <td><strong>组织策略可控过期</strong></td>
+                  <td>原生 64 MiB 上限</td>
+                </tr>
+                <tr>
+                  <td>自动云快照与延时冷静期紧急访问</td>
+                  <td>仅手动本地导出</td>
+                  <td class="compare-col-kuro"><strong>自动 R2/S3/WebDAV + 7 天冷静期紧急访问</strong></td>
+                  <td><strong>组织灾难快照 + 管理员协助恢复</strong></td>
+                  <td>自行脚本备份</td>
+                </tr>
+                <tr>
+                  <td><strong>4. 审批与团队协同</strong> · 官方 Blind APNs/FCM 手机 Face ID 审批</td>
+                  <td>本机生物识别或自配推送</td>
+                  <td class="compare-col-kuro"><strong>包含（官方高可用盲推网关）</strong></td>
+                  <td><strong>包含 + 跨成员路由</strong></td>
+                  <td>需自填 <code>.p8</code> 证书</td>
+                </tr>
+                <tr>
+                  <td>E2EE 团队共享库与跨人审批流</td>
+                  <td>仅单对单点投</td>
+                  <td class="compare-col-kuro">仅个人库间分享</td>
+                  <td><strong>完整角色权限 + Tech Lead 批 prod</strong></td>
+                  <td>仅基础直发分享</td>
+                </tr>
+                <tr>
+                  <td>托管 <code>Delegated Proxy</code>（<code>veyl_del_...</code>）与审计告警</td>
+                  <td>不包含</td>
+                  <td class="compare-col-kuro">不包含</td>
+                  <td><strong>10万次 + 5 GB/席/月 · 1 秒吊销</strong></td>
+                  <td>不包含</td>
+                </tr>
+                <tr>
+                  <td><strong>5. 企业治理</strong> · 自托管 VPC 边缘代理、SSO/SCIM 与 SIEM</td>
+                  <td colspan="4">通过 <strong>Enterprise</strong> 定制方案提供（<code>¥20,000+/年</code> 起，支持对公合同与 SLA）</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 3. 3 COMMERCIAL PROMISES -->
+        <section aria-labelledby="promisesZhTitle">
+          <div class="highlights-head reveal">
+            <h2 id="promisesZhTitle" class="section-heading">写进工程架构里的三条商业承诺</h2>
+          </div>
+
+          <div class="grid-3">
+            <article class="surface-card reveal">
+              <h3>到期不锁死本地数据</h3>
+              <p>
+                任何订阅过期（超过 7 天宽限期）绝不阻断本地 Vault 解锁、读写、AutoFill、本机 AI 代理与 FIDO CXF/备份导出；云端仅平滑退回 Free 配额，数据主权永远属于你自己。
+              </p>
+            </article>
+
+            <article class="surface-card reveal">
+              <h3>开源自建零人工限制</h3>
+              <p>
+                包含 <code>veyl-relay</code> 在内的 9 个核心 Rust Crate 永久维持 <code>MIT OR Apache-2.0</code>。用户自行编译部署自建节点无许可证校验、无设备上限、无任何功能阉割。
+              </p>
+            </article>
+
+            <article class="surface-card reveal">
+              <h3>官网直售免苹果税 + 诚意 PPP</h3>
+              <p>
+                全部订阅通过 <code>kuropass.com</code> 官网统一结算，避开 15%–30% 应用商店抽成，从而将国内个人年付压低至 <code>¥88/年</code>（创始锁价 <code>¥58/年</code>），App 登录自动同步权益。
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <!-- 4. EARLY ACCESS / RESERVATION PANEL -->
+        <section id="early-access" aria-labelledby="reserveZhTitle">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="reserveZhTitle" class="section-heading">M0 早鸟预约：锁定 500 席创始锁价或 Team 通道</h2>
+              <p class="section-sub">支付通道无关架构上线期（M0–M1），已先开放「零知识账号注册 + 席位预约与兑换码激活」通道，无需提前扣款。</p>
+            </div>
+          </div>
+
+          <div class="reserve-grid reveal">
+            <article class="callout-card">
+              <h3>三步完成席位锁定</h3>
+              <p>
+                先在官网注册你的零知识账户，你的创始编号（<code>#001–#500</code>）或团队组织会直接绑定至账户 ID。
+              </p>
+              <div class="reserve-pills" role="group" aria-label="选择预约方案">
+                <button type="button" class="reserve-pill is-active" data-reserve-plan="founder" aria-pressed="true">Founder 创始锁价（¥58/年）</button>
+                <button type="button" class="reserve-pill" data-reserve-plan="team" aria-pressed="false">Team 团队版（¥24/席/月）</button>
+                <button type="button" class="reserve-pill" data-reserve-plan="enterprise" aria-pressed="false">Enterprise 私有部署</button>
+              </div>
+              <ul class="check-list">
+                <li><strong>第 1 步：</strong>打开 <a href="/account.html" class="text-link">账号管理门户</a>，在浏览器本地完成零知识注册。</li>
+                <li><strong>第 2 步：</strong>点击右侧「复制预约单」发送至 <code>privacy@kuropass.com</code>（或通过 <a href="https://github.com/chengzi0103/kuropass" class="text-link" target="_blank" rel="noopener">GitHub</a> 联系）。</li>
+                <li><strong>第 3 步：</strong>拿到 M0 激活兑换码或开启海外卡收款后，前往 <a href="/account.html#billing" class="text-link">套餐与兑换码门户</a> 立即核销生效（支持 <a href="/terms.html#refund" class="text-link">14 天全额退款</a>）。</li>
+              </ul>
+              <div class="surface-actions">
+                <a href="/account.html#billing" class="btn btn-light">去核销兑换码 / 结账</a>
+                <a href="/downloads.html" class="btn btn-dark">立即下载客户端</a>
+              </div>
+            </article>
+
+            <div data-ui>
+              <div class="ui-head">
+                <span class="ui-title">M0 席位预约单模板</span>
+                <button type="button" class="copy-mini" data-reserve-copy data-copy="">复制预约单</button>
+              </div>
+              <div class="ui-code-box">
+                <div class="ui-code-label">注册账户后，复制以下内容发送至 privacy@kuropass.com</div>
+                <pre class="ui-code" data-reserve-template></pre>
+              </div>
+              <div class="ui-head">
+                <span class="ui-sub">先锁定 ¥58/年永久席位，正式支付开通后再结算</span>
+                <span class="ui-tag ui-tag-cobalt">支持 M0 兑换码激活</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. PRICING FAQ -->
+        <section aria-labelledby="pricingFaqZhTitle">
+          <div class="highlights-head reveal">
+            <h2 id="pricingFaqZhTitle" class="section-heading">定价与许可常见问题</h2>
+            <a href="/zh/faq.html" class="text-link">查看全部 16 条工程 FAQ</a>
+          </div>
+
+          <div class="faq-list reveal">
+            <details class="faq-item" open>
+              <summary>为什么创始版采用「¥58/年 永久锁价年付」，而不卖终身买断？</summary>
+              <div class="faq-answer">
+                <p>密码同步、WSS 实时信令与 Apple/Google 推送网关是长期持续消耗资源的服务。一次性买断会在几年后变成零现金流的服务负债，反而不利于密码库长期维护；<strong>前 500 席永久锁价 ¥58/年（海外 $15/年）</strong>既保证你永远享受 34% 以上的折扣不涨价，也让项目保持健康可持续发展。</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>Pro 或 Team 订阅过期不续费后，我的数据还能取出来吗？</summary>
+              <div class="faq-answer">
+                <p>可以。KuroPass 严格执行 <strong>Fail-Open 数据主权</strong>：过期超过 7 天宽限期后，本地已存储的加密库依然 100% 支持解锁、查看、修改、AutoFill、本机 AI 代理以及完整导出（FIDO CXF、<code>.kuroshare</code> 或离线备份）。</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>公开节点 sync.kuropass.com 30 秒同步和自建依然免费吗？</summary>
+              <div class="faq-answer">
+                <p>是的。<code>sync.kuropass.com</code> 面向个人永久免费提供 30 秒自动增量同步（≤ 3 台设备、100 MB 存储）；使用仓库 MIT/Apache-2.0 开源代码自建 <code>veyl-relay</code> 没有任何设备数或容量限制。</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>Team 版「每付费席附赠 2 个只读或外包代理席位」怎么算？</summary>
+              <div class="faq-answer">
+                <p>拥有 <code>Owner</code>、<code>Admin</code> 或 <code>Editor</code> 权限的活跃成员按付费席位计算；每购买 1 个活跃席位，系统自动赠送 2 个 <code>Viewer</code>（只读）或 <code>Delegated-Only</code>（外包仅使用）免费名额。5 人研发小团队配 10 位外包或 PM 只需付 5 个席位。</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>托管 Delegated Proxy（veyl_del_...）和普通 E2EE 团队库有什么区别？</summary>
+              <div class="faq-answer">
+                <p>普通团队库用 X25519 把 <code>VaultKey</code> 分发到成员本机，云端 100% 零知识，但踢掉外包后需要手动去上游平台换 Key；<code>Delegated Proxy</code> 只发给外包可 1 秒吊销的 <code>veyl_del_...</code> 句柄，在隔离代理内存中瞬时注入上游密钥（Enterprise 支持把 <code>veyl-proxy-edge</code> 跑在客户自己 VPC 内网），做到真·只用不看且免换原 Key。</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>为什么不在 iOS / macOS App 内直接购买，而走官网？</summary>
+              <div class="faq-answer">
+                <p>统一走官网结算可以省下 15%–30% 应用商店通道税，把价格直接打到 <code>¥58–¥88/年</code>；各端客户端登录账号后会自动拉取并本地验签 Ed25519 权益凭证。</p>
+              </div>
+            </details>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand-col">
+          <a href="/zh/" class="brand">
+            <img src="/assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+            <span>KUROPASS</span>
+          </a>
+          <p class="footer-brand-note">Open-Core Rust (MIT / Apache-2.0) · 零明文密钥库与 AI Agent 网关</p>
+        </div>
+        <div>
+          <h2 class="footer-group-title">核心功能</h2>
+          <div class="footer-group-links">
+            <a href="/zh/pricing.html">定价与方案</a>
+            <a href="/downloads.html">客户端下载</a>
+            <a href="/security.html">安全架构</a>
+            <a href="/docs.html">CLI 与 MCP</a>
+            <a href="/sync.html">云端同步</a>
+            <a href="/account.html">账号管理</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title">选型与指南</h2>
+          <div class="footer-group-links">
+            <a href="/zh/secrets-management.html">密钥管理指南</a>
+            <a href="/zh/compare.html">密码管理器对比</a>
+            <a href="/zh/ai-agent-secrets.html">AI Agent 密钥隔离</a>
+            <a href="/zh/migrate.html">零残留迁移指南</a>
+            <a href="/zh/faq.html">常见问题 FAQ</a>
+            <a href="/llms-zh.txt">llms-zh.txt</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title">校验与语言</h2>
+          <div class="footer-group-links">
+            <a href="/privacy.html">隐私政策</a>
+            <a href="/terms.html">服务条款与退款</a>
+            <a href="/downloads/checksums.txt">SHA-256 校验清单</a>
+            <a href="https://sync.kuropass.com/_veyl/sync/health">中继健康状态</a>
+            <a href="/pricing.html" hreflang="en">English Pricing</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
+        <span>Argon2id · HKDF · XChaCha20-Poly1305</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <script src="/i18n.js?v=9"></script>
+  <script src="/app.js?v=7"></script>
+</body>
+</html>

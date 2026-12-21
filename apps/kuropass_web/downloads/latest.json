@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "version": "1.0.0",
+  "tag": "v1.0.0",
+  "published_at": "2026-12-19T09:32:05Z",
+  "release_notes_url": "https://github.com/chengzi0103/kuropass/releases/tag/v1.0.0",
+  "downloads_page_url": "https://kuropass.com/downloads.html",
+  "min_supported_version": "1.0.0",
+  "notes": "KuroPass v1.0.0 multi-platform release with SHA-256 verified installers and CLI self-update manifest.",
+  "platforms": {
+    "macos-arm64": {
+      "label": "macOS Desktop",
+      "target": "macOS 13+ arm64",
+      "filename": "KuroPass-macos-arm64.zip",
+      "url": "https://kuropass.com/downloads/KuroPass-macos-arm64.zip",
+      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.0/KuroPass-macos-arm64.zip",
+      "sha256": "c08b6d686dfe833bdc535781c932d7444faa536e6a62d812214fd6551102aa18",
+      "size_bytes": 13110591,
+      "size_human": "12.5 MB"
+    },
+    "macos-cli-arm64": {
+      "label": "macOS CLI & Daemon",
+      "target": "macOS arm64 CLI & Daemon",
+      "filename": "KuroPass-cli-macos-arm64.tar.gz",
+      "url": "https://kuropass.com/downloads/KuroPass-cli-macos-arm64.tar.gz",
+      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.0/KuroPass-cli-macos-arm64.tar.gz",
+      "sha256": "f2659c4e7a78e152f2a7cccb28104b5ac996e921b6165710c853e0d8101da711",
+      "size_bytes": 15431731,
+      "size_human": "14.7 MB"
+    },
+    "linux-x86_64": {
+      "label": "Linux Desktop",
+      "target": "Linux x86_64 Desktop GUI",
+      "filename": "KuroPass-linux-x86_64.tar.gz",
+      "url": "https://kuropass.com/downloads/KuroPass-linux-x86_64.tar.gz",
+      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.0/KuroPass-linux-x86_64.tar.gz",
+      "sha256": "e7db46cefea832178c3e2df519b5ac28793811533e63e018ecd6d6d1738689ef",
+      "size_bytes": 20402016,
+      "size_human": "19.5 MB"
+    },
+    "linux-cli-x86_64": {
+      "label": "Linux CLI & Daemon",
+      "target": "Linux x86_64 CLI & Daemon",
+      "filename": "KuroPass-cli-linux-x86_64.tar.gz",
+      "url": "https://kuropass.com/downloads/KuroPass-cli-linux-x86_64.tar.gz",
+      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.0/KuroPass-cli-linux-x86_64.tar.gz",
+      "sha256": "cbd494f4c25104e80cccb14764e3511fdc3b6fcd587d7aa07c1cf30a3745f2a8",
+      "size_bytes": 17373460,
+      "size_human": "16.6 MB"
+    },
+    "windows-x64": {
+      "label": "Windows Desktop & CLI",
+      "target": "Windows x64",
+      "filename": "KuroPass-windows-x64.zip",
+      "url": "https://kuropass.com/downloads/KuroPass-windows-x64.zip",
+      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.0/KuroPass-windows-x64.zip",
+      "sha256": "797d42529692c4d3ea881aa4b9430fa9a0ffc34d7dbbbc4c1636fa9af78ba274",
+      "size_bytes": 31541788,
+      "size_human": "30.1 MB"
+    },
+    "android-arm64": {
+      "label": "Android Release",
+      "target": "Android arm64-v8a",
+      "filename": "KuroPass-android-arm64.apk",
+      "url": "https://kuropass.com/downloads/KuroPass-android-arm64.apk",
+      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.0/KuroPass-android-arm64.apk",
+      "sha256": "79562b338324f4019d83bd197d72d51813e3d633b2a1575548394b795ceadcb4",
+      "size_bytes": 43247753,
+      "size_human": "41.2 MB"
+    },
+    "chrome-mv3": {
+      "label": "Chrome / Edge / Brave",
+      "target": "Chrome / Edge MV3",
+      "filename": "KuroPass-chrome-mv3.zip",
+      "url": "https://kuropass.com/downloads/KuroPass-chrome-mv3.zip",
+      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.0/KuroPass-chrome-mv3.zip",
+      "sha256": "479d9ede983419249bf3af48e835ca7f6ac342915bf0d7cb26ed58b42b63888e",
+      "size_bytes": 33496,
+      "size_human": "33 KB"
+    }
+  }
+}

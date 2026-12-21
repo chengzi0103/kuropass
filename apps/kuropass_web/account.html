@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KuroPass — 零知识账号注册与主密码管理</title>
+  <meta name="description" content="使用浏览器内 WASM Argon2id + HKDF + XChaCha20-Poly1305 完成零知识账号注册、主密码轮换与邮箱验证码账号重置。" />
+  <meta name="robots" content="noindex, follow" />
+  <link rel="canonical" href="https://kuropass.com/account.html" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="stylesheet" href="/styles.css?v=10" />
+</head>
+<body class="portal-page">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="/" class="brand">
+        <img src="/assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+        <span class="brand-word">KuroPass</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="/zh/pricing.html">定价与方案</a>
+        <a href="/downloads.html">客户端下载</a>
+        <a href="/sync.html">云端同步</a>
+        <a href="/account.html" class="nav-link-active">账号与密码</a>
+      </nav>
+      <div class="topbar-actions">
+        <div class="relay-badge" id="relayStatusPill" title="零知识中继实时探活">
+          <span class="dot dot-idle" id="relayDot"></span>
+          <span id="relayPillText">检测中继…</span>
+        </div>
+        <a href="/" class="btn btn-ghost btn-sm">返回首页</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="portal-wrap">
+    <div class="portal-head">
+      <h1>零知识账号注册与主密码管理</h1>
+      <p>
+        所有 Argon2id + HKDF 密钥派生与 <code>XChaCha20-Poly1305</code> 密钥信封均在浏览器本地完成；服务端仅存储密文与加盐哈希，绝不触碰主密码。
+      </p>
+    </div>
+
+    <section class="portal-card" aria-label="中继节点设置">
+      <div class="relay-bar">
+        <div class="field">
+          <label for="relayUrlInput">同步中继服务地址 (Relay URL)</label>
+          <input id="relayUrlInput" type="url" class="input input-mono" value="https://sync.kuropass.com" />
+        </div>
+        <button type="button" class="btn btn-ghost" id="probeRelayBtn">检测节点</button>
+      </div>
+      <div class="cap-row" id="relayCapRow">
+        <span class="cap-pill" id="capStatusPill">正在探测节点能力…</span>
+        <span class="cap-pill hidden" id="capOtpPill">邮箱验证码已开启</span>
+        <span class="cap-pill hidden" id="capResetPill">支持密码轮换与邮箱重置</span>
+        <span class="cap-pill hidden" id="capCloudPill"></span>
+      </div>
+    </section>
+
+    <div class="portal-tabs" role="tablist" aria-label="账号功能切换">
+      <button type="button" class="portal-tab active" role="tab" aria-selected="true" id="tabRegister" data-tab="register">
+        注册新账号
+      </button>
+      <button type="button" class="portal-tab" role="tab" aria-selected="false" id="tabRotate" data-tab="rotate">
+        修改主密码
+      </button>
+      <button type="button" class="portal-tab" role="tab" aria-selected="false" id="tabReset" data-tab="reset">
+        忘记密码 / 重置
+      </button>
+      <button type="button" class="portal-tab" role="tab" aria-selected="false" id="tabBilling" data-tab="billing">
+        套餐与兑换码
+      </button>
+    </div>
+
+    <!-- Tab 1: 注册新账号 -->
+    <section class="portal-card" id="panelRegister" role="tabpanel" aria-labelledby="tabRegister">
+      <div class="field">
+        <label for="regEmail">账户邮箱</label>
+        <input id="regEmail" type="email" class="input" placeholder="you@kuropass.com" autocomplete="email" />
+      </div>
+
+      <div class="field" id="regOtpSection">
+        <div class="otp-header">
+          <label for="regOtp0">邮箱 6 位安全验证码</label>
+          <button type="button" class="btn btn-ghost btn-sm" id="regSendCodeBtn">获取验证码</button>
+        </div>
+        <div class="otp-grid" id="regOtpGrid" data-otp-group="reg">
+          <input id="regOtp0" type="text" inputmode="numeric" maxlength="1" class="otp-box" aria-label="注册验证码第 1 位" />
+          <input id="regOtp1" type="text" inputmode="numeric" maxlength="1" class="otp-box" aria-label="注册验证码第 2 位" />
+          <input id="regOtp2" type="text" inputmode="numeric" maxlength="1" class="otp-box" aria-label="注册验证码第 3 位" />
+          <input id="regOtp3" type="text" inputmode="numeric" maxlength="1" class="otp-box" aria-label="注册验证码第 4 位" />
+          <input id="regOtp4" type="text" inputmode="numeric" maxlength="1" class="otp-box" aria-label="注册验证码第 5 位" />
+          <input id="regOtp5" type="text" inputmode="numeric" maxlength="1" class="otp-box" aria-label="注册验证码第 6 位" />
+        </div>
+        <div class="alert alert-info alert-mt-10 hidden" id="regCodeHint"></div>
+      </div>
+
+      <div class="alert alert-info hidden" id="regNoOtpNotice">
+        当前同步中继未开启邮箱校验，可直接设置主密码完成零知识注册。
+      </div>
+
+      <div class="field">
+        <label for="regPassword">主密码 (Master Password，至少 8 位且强度 ≥ 一般)</label>
+        <div class="input-row">
+          <input id="regPassword" type="password" class="input" placeholder="输入高强度主密码或随机词组" autocomplete="new-password" />
+          <button type="button" class="btn btn-ghost btn-sm" id="regTogglePwBtn">显示</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="regGenPwBtn">随机强密</button>
+        </div>
+        <div class="strength-box hidden" id="regStrengthBox" data-score="0">
+          <div class="strength-bars">
+            <div class="strength-bar s1"></div>
+            <div class="strength-bar s2"></div>
+            <div class="strength-bar s3"></div>
+            <div class="strength-bar s4"></div>
+          </div>
+          <div class="strength-meta">
+            <span class="strength-label" id="regStrengthLabel">密码强度：极弱</span>
+            <span class="strength-crack" id="regCrackTime">离线破解耗时：--</span>
+          </div>
+          <div class="strength-hint" id="regStrengthHint"></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="regConfirm">确认主密码</label>
+        <input id="regConfirm" type="password" class="input" placeholder="再次输入主密码" autocomplete="new-password" />
+      </div>
+
+      <div class="alert alert-danger hidden" id="regError" role="alert"></div>
+
+      <button type="button" class="btn btn-cobalt btn-block" id="regSubmitBtn">
+        生成零知识密钥并完成注册
+      </button>
+
+      <div class="kit-card hidden" id="regSuccessCard">
+        <h3 id="kitHeading">注册成功</h3>
+        <p id="kitSubtitle" class="kit-subtitle">
+          已在本机浏览器生成 <code>AccountKeyset</code> 与默认个人库密文并上传同步中继。跨端登录只需「邮箱 + 主密码」。
+        </p>
+        <div class="kit-row">
+          <div class="k">账户邮箱 (Email)</div>
+          <div class="v" id="kitEmail">-</div>
+        </div>
+        <div class="kit-row">
+          <div class="k">Account ID</div>
+          <div class="v" id="kitAccountId">-</div>
+        </div>
+        <div class="kit-actions">
+          <button type="button" class="btn btn-cobalt btn-sm" id="copyKitBtn">复制账户恢复信息</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="gotoBillingBtn">去核销兑换码 / 查看套餐</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="gotoRotateBtn">去修改主密码</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: 修改主密码 -->
+    <section class="portal-card hidden" id="panelRotate" role="tabpanel" aria-labelledby="tabRotate">
+      <div class="field">
+        <label for="rotEmail">账户邮箱</label>
+        <input id="rotEmail" type="email" class="input" placeholder="you@kuropass.com" autocomplete="email" />
+      </div>
+
+      <div class="field">
+        <label for="rotOldPassword">当前主密码</label>
+        <input id="rotOldPassword" type="password" class="input" placeholder="输入当前主密码以解密 AccountKeyset" autocomplete="current-password" />
+      </div>
+
+      <div class="field">
+        <label for="rotNewPassword">新主密码（至少 8 位且强度 ≥ 一般）</label>
+        <div class="input-row">
+          <input id="rotNewPassword" type="password" class="input" placeholder="输入新主密码" autocomplete="new-password" />
+          <button type="button" class="btn btn-ghost btn-sm" id="rotTogglePwBtn">显示</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="rotGenPwBtn">随机强密</button>
+        </div>
+        <div class="strength-box hidden" id="rotStrengthBox" data-score="0">
+          <div class="strength-bars">
+            <div class="strength-bar s1"></div>
+            <div class="strength-bar s2"></div>
+            <div class="strength-bar s3"></div>
+            <div class="strength-bar s4"></div>
+          </div>
+          <div class="strength-meta">
+            <span class="strength-label" id="rotStrengthLabel">密码强度：极弱</span>
+            <span class="strength-crack" id="rotCrackTime">离线破解耗时：--</span>
+          </div>
+          <div class="strength-hint" id="rotStrengthHint"></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="rotConfirm">确认新主密码</label>
+        <input id="rotConfirm" type="password" class="input" placeholder="再次输入新主密码" autocomplete="new-password" />
+      </div>
+
+      <div class="alert alert-danger hidden" id="rotError" role="alert"></div>
+
+      <button type="button" class="btn btn-cobalt btn-block" id="rotSubmitBtn">
+        验证并零知识轮换主密码
+      </button>
+
+      <div class="alert alert-success alert-mt-14 hidden" id="rotSuccess" role="status"></div>
+    </section>
+
+    <!-- Tab 3: 忘记密码 / 重置 -->
+    <section class="portal-card hidden" id="panelReset" role="tabpanel" aria-labelledby="tabReset">
+      <div class="alert alert-warn">
+        <strong>零知识安全说明：</strong> KuroPass 服务端不存储主密码也无法解密您的密文库。忘记主密码时，可通过邮箱验证码<strong>永久清空云端旧密文</strong>，释放该邮箱以便重新注册。
+      </div>
+
+      <div class="field">
+        <label for="rstEmail">需要重置的账户邮箱</label>
+        <input id="rstEmail" type="email" class="input" placeholder="you@kuropass.com" autocomplete="email" />
+      </div>
+
+      <div class="field">
+        <div class="otp-header">
+          <label for="rstOtp0">邮箱 6 位重置验证码</label>
+          <button type="button" class="btn btn-ghost btn-sm" id="rstSendCodeBtn">获取重置验证码</button>
+        </div>
+        <div class="otp-grid" id="rstOtpGrid" data-otp-group="rst">
+          <input id="rstOtp0" type="text" inputmode="numeric" maxlength="1" class="otp-box" aria-label="重置验证码第 1 位" />
+          <input id="rstOtp1" type="text" inputmode="numeric" maxlength="1" class="otp-box" aria-label="重置验证码第 2 位" />
+          <input id="rstOtp2" type="text" inputmode="numeric" maxlength="1" class="otp-box" aria-label="重置验证码第 3 位" />
+          <input id="rstOtp3" type="text" inputmode="numeric" maxlength="1" class="otp-box" aria-label="重置验证码第 4 位" />
+          <input id="rstOtp4" type="text" inputmode="numeric" maxlength="1" class="otp-box" aria-label="重置验证码第 5 位" />
+          <input id="rstOtp5" type="text" inputmode="numeric" maxlength="1" class="otp-box" aria-label="重置验证码第 6 位" />
+        </div>
+        <div class="alert alert-info alert-mt-10 hidden" id="rstCodeHint"></div>
+      </div>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="rstConfirmCheck" />
+        <span>我已知晓：原云端加密库将被永久清空且不可恢复</span>
+      </label>
+
+      <div class="alert alert-danger hidden" id="rstError" role="alert"></div>
+
+      <button type="button" class="btn btn-danger btn-block" id="rstSubmitBtn" disabled>
+        确认永久清空并重置账号
+      </button>
+
+      <div class="alert alert-success alert-mt-14 hidden" id="rstSuccess" role="status">
+        <span id="rstSuccessText"></span>
+        <div class="mt-10">
+          <button type="button" class="btn btn-cobalt btn-sm" id="gotoRegisterBtn">立即重新注册</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 4: 套餐与兑换码 -->
+    <section class="portal-card hidden" id="panelBilling" role="tabpanel" aria-labelledby="tabBilling">
+      <div class="bill-session hidden" id="billSessionBanner">
+        <span id="billSessionText">已本地验证身份</span>
+        <button type="button" class="btn btn-ghost btn-sm" id="billLogoutBtn">退出验证状态</button>
+      </div>
+
+      <div id="billAuthForm">
+        <div class="field">
+          <label for="billEmail">账户邮箱</label>
+          <input id="billEmail" type="email" class="input" placeholder="you@kuropass.com" autocomplete="email" />
+        </div>
+
+        <div class="field">
+          <label for="billPassword">主密码 (仅在浏览器本地派生认证密钥，绝不上传明文)</label>
+          <input id="billPassword" type="password" class="input" placeholder="输入主密码以验证身份" autocomplete="current-password" />
+        </div>
+
+        <div class="alert alert-danger hidden" id="billError" role="alert"></div>
+
+        <button type="button" class="btn btn-cobalt btn-block" id="billAuthBtn">
+          验证身份并加载套餐与设备
+        </button>
+      </div>
+
+      <!-- Redeem code -->
+      <div class="bill-section">
+        <div class="bill-section-head">
+          <h3>M0 / 兑换码核销 (面包多 / 爱发电 / 内部卡密)</h3>
+          <a href="/zh/pricing.html#early-access" class="text-link link-sm">获取兑换码说明</a>
+        </div>
+        <div class="field">
+          <label for="billRedeemCode">兑换码 (格式：KP-M0-XXXX-XXXX-XXXX)</label>
+          <div class="input-row">
+            <input id="billRedeemCode" type="text" class="input input-mono" placeholder="KP-M0-XXXX-XXXX-XXXX" />
+            <button type="button" class="btn btn-light" id="billRedeemBtn">核销兑换码</button>
+          </div>
+        </div>
+        <div class="alert alert-danger hidden" id="billRedeemError" role="alert"></div>
+        <div class="alert alert-success hidden" id="billRedeemSuccess" role="status"></div>
+      </div>
+
+      <!-- Entitlement overview -->
+      <div class="bill-section hidden" id="billStatusCard">
+        <div class="bill-section-head">
+          <h3>当前权益与离线护照状态</h3>
+          <button type="button" class="btn btn-ghost btn-sm" id="billRefreshBtn">刷新权益</button>
+        </div>
+        <div class="bill-grid">
+          <div class="bill-stat">
+            <div class="bill-stat-k">当前套餐等级</div>
+            <div class="bill-stat-v" id="billTierVal">-</div>
+          </div>
+          <div class="bill-stat">
+            <div class="bill-stat-k">到期与 7 天宽限</div>
+            <div class="bill-stat-v" id="billExpiryVal">-</div>
+          </div>
+          <div class="bill-stat">
+            <div class="bill-stat-k">已同步设备配额</div>
+            <div class="bill-stat-v" id="billDevicesVal">-</div>
+          </div>
+          <div class="bill-stat">
+            <div class="bill-stat-k">云端密文已用空间</div>
+            <div class="bill-stat-v" id="billStorageVal">-</div>
+          </div>
+        </div>
+        <p class="bill-meta" id="billPassportMeta"></p>
+      </div>
+
+      <!-- Active devices -->
+      <div class="bill-section hidden" id="billDevicesCard">
+        <div class="bill-section-head">
+          <h3>已绑定同步设备</h3>
+        </div>
+        <div class="device-list" id="billDevicesList"></div>
+      </div>
+
+      <!-- Overseas USD checkout -->
+      <div class="bill-section" id="billCheckoutSection">
+        <div class="bill-section-head">
+          <h3>海外 USD 官方网页结账 (Merchant of Record)</h3>
+          <a href="/terms.html#refund" class="text-link link-sm">14 天无理由全额退款</a>
+        </div>
+        <div class="checkout-row">
+          <div class="field field-flush">
+            <label for="billCheckoutPlan">选择海外订阅方案 (USD)</label>
+            <select id="billCheckoutPlan" class="input">
+              <option value="founder_annual">Founder 创始锁价年付 ($15/yr · 全球 500 席)</option>
+              <option value="pro_annual">Pro 专业版年付 ($24/yr)</option>
+              <option value="pro_monthly">Pro 专业版月付 ($2.9/mo)</option>
+              <option value="team_annual">Team 团队版年付 ($78/seat/yr · 含2免费席)</option>
+            </select>
+          </div>
+          <div class="field field-flush">
+            <label for="billCheckoutProvider">MoR 收款通道</label>
+            <select id="billCheckoutProvider" class="input">
+              <option value="creem">Creem (Card / Apple Pay)</option>
+              <option value="paddle">Paddle (Card / PayPal)</option>
+            </select>
+          </div>
+        </div>
+        <div class="alert alert-info alert-mb-12" id="billCheckoutHint">
+          正探测当前同步节点是否已配置海外 MoR 收款通道；个人冷启动也可上方输入 M0 兑换码即时激活。
+        </div>
+        <div class="alert alert-danger hidden" id="billCheckoutError" role="alert"></div>
+        <button type="button" class="btn btn-cobalt btn-block" id="billCheckoutBtn">
+          前往海外官方结账 (USD)
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="portal-footer-links" aria-label="法律与帮助链接">
+    <a href="/zh/pricing.html">定价与方案</a>
+    <a href="/privacy.html">隐私政策</a>
+    <a href="/terms.html">服务条款</a>
+    <a href="/terms.html#refund">14 天退款政策</a>
+  </footer>
+
+  <div class="toast hidden" id="toast" role="status"></div>
+  <script src="/account-crypto.bundle.js"></script>
+  <script src="/account.js?v=3"></script>
+</body>
+</html>

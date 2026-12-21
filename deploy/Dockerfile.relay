@@ -1,0 +1,33 @@
+# KuroPass Open-Source Self-Hosted Sync Relay (MIT OR Apache-2.0)
+# Build from repository root:
+#   docker build -f deploy/Dockerfile.relay -t kuropass-relay:latest .
+
+FROM rust:1-bookworm AS builder
+WORKDIR /src
+
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+
+RUN cargo build --release -p veyl-relay
+
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates curl && \
+    rm -rf /var/lib/apt/lists/* && \
+    useradd --system --uid 10001 --create-home --home-dir /home/kuropass kuropass && \
+    mkdir -p /data && \
+    chown -R kuropass:kuropass /data
+
+COPY --from=builder /src/target/release/kuropass-relay /usr/local/bin/kuropass-relay
+
+ENV KUROPASS_RELAY_DB=/data/relay.db
+VOLUME ["/data"]
+EXPOSE 8787
+
+USER kuropass
+WORKDIR /data
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:8787/_veyl/sync/health >/dev/null || exit 1
+
+ENTRYPOINT ["/usr/local/bin/kuropass-relay", "--bind", "0.0.0.0:8787"]

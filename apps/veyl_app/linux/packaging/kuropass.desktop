@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=KuroPass
+Comment=Zero-plaintext vault & AI Agent gateway
+Exec=@EXEC_PATH@ %u
+Icon=kuropass
+Terminal=false
+Type=Application
+Categories=Utility;Security;
+MimeType=x-scheme-handler/kuropass;
+StartupNotify=true
+StartupWMClass=com.chenzi.kuropass

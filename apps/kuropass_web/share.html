@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KuroPass — 零知识加密分享查看与快捷导入</title>
+  <meta name="description" content="使用提取密钥在浏览器纯本地解密查看分享凭证，并支持一键添加到 KuroPass 密钥管理器（SharedIn 隔离层）。" />
+  <meta name="robots" content="noindex, follow" />
+  <link rel="canonical" href="https://kuropass.com/share.html" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="stylesheet" href="/styles.css?v=8" />
+</head>
+<body class="portal-page">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="/" class="brand">
+        <img src="/assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+        <span class="brand-word">KuroPass</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="/zh/pricing.html">定价与方案</a>
+        <a href="/downloads.html">客户端下载</a>
+        <a href="/security.html">安全白皮书</a>
+        <a href="/sync.html">云端同步</a>
+        <a href="/account.html">账号与密码</a>
+      </nav>
+      <div class="topbar-actions">
+        <div class="relay-badge" id="relayStatusPill" title="零知识分享状态">
+          <span class="dot dot-idle" id="relayDot"></span>
+          <span id="relayPillText">等待校验…</span>
+        </div>
+        <a href="/downloads.html" class="btn btn-light btn-sm">下载客户端</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="portal-wrap">
+    <div class="portal-head">
+      <h1>零知识加密分享查看</h1>
+      <p>
+        所有解密均在您的浏览器本地 WASM 中完成（Argon2id + HKDF + XChaCha20-Poly1305），服务器仅托管密文，从不接触 URL <code>#fragment</code> 与您的提取密钥。
+      </p>
+    </div>
+
+    <section class="portal-card" id="unlockCard">
+      <div class="cap-row" style="margin-top: 0; margin-bottom: 12px;" id="metaRow">
+        <span class="cap-pill" id="metaRelayPill">中继节点检查中…</span>
+        <span class="cap-pill hidden" id="metaClaimsPill">-</span>
+        <span class="cap-pill hidden" id="metaExpirePill">-</span>
+      </div>
+
+      <div id="manualInputBox" class="hidden" style="margin-bottom: 12px;">
+        <div class="field">
+          <label for="manualShareInput">粘贴完整分享链接或离线导入码</label>
+          <textarea id="manualShareInput" rows="3" class="input input-mono" placeholder="https://kuropass.com/share.html?id=...#... 或 kuropass://share/... 或包含提取密钥的分享文本"></textarea>
+        </div>
+        <div class="field">
+          <label for="relayUrlInput">中继节点地址 (Relay URL)</label>
+          <input id="relayUrlInput" type="url" class="input input-mono" value="https://sync.kuropass.com" />
+        </div>
+      </div>
+
+      <div id="toggleManualRow" style="margin-bottom: 12px;" class="hidden">
+        <button type="button" class="btn btn-ghost btn-sm" id="toggleManualBtn">展开手动粘贴分享链接 / 切换中继</button>
+      </div>
+
+      <div class="field" id="shareKeyFieldWrap">
+        <label for="shareKeyInput">提取密钥（由发送方单独告知，例如 KP-XXXX-XXXX）</label>
+        <div class="input-row">
+          <input id="shareKeyInput" type="text" class="input input-mono" placeholder="输入发送方提供的提取密钥" autocomplete="off" />
+          <button type="button" class="btn btn-ghost btn-sm" id="toggleKeyVisBtn">隐藏</button>
+        </div>
+      </div>
+
+      <div class="alert alert-danger hidden" id="shareError" role="alert"></div>
+
+      <button type="button" class="btn btn-cobalt btn-block" id="unlockShareBtn">
+        零知识解密查看
+      </button>
+    </section>
+
+    <section class="portal-card hidden" id="decryptedSection">
+      <div class="alert alert-info" id="snapshotNotice">
+        <strong>独立快照隔离：</strong>此内容为分享时刻生成的静态快照，发送方后续更新原密钥<strong>不会</strong>同步到此页面或您添加后的副本。
+      </div>
+
+      <div class="share-cta-box">
+        <div style="font-size: 15px; font-weight: 700; color: var(--ink);" id="bundleTitle">-</div>
+        <div style="font-size: 12.5px; color: var(--muted); margin-top: 4px;" id="bundleSubtitle">-</div>
+        <div class="share-cta-actions">
+          <button type="button" class="btn btn-cobalt btn-sm" id="addToAppBtn">
+            一键添加到 KuroPass 客户端 (SharedIn)
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="copyImportCodeBtn">
+            复制 KuroPass 快捷导入码
+          </button>
+          <a href="/downloads.html" class="btn btn-ghost btn-sm">还没有客户端？去下载</a>
+        </div>
+        <div class="alert alert-info hidden" id="appLaunchHint" style="margin-top: 12px; margin-bottom: 0;"></div>
+      </div>
+
+      <div class="alert alert-warn hidden" id="conflictHint"></div>
+
+      <div id="itemsContainer"></div>
+    </section>
+  </main>
+
+  <div class="toast hidden" id="toast" role="status"></div>
+  <script src="/account-crypto.bundle.js?v=2"></script>
+  <script src="/share.js?v=2"></script>
+</body>
+</html>

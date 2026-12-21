@@ -1,0 +1,64 @@
+# KuroPass robots.txt — Search & Generative AI Crawler Policy
+# LLMs / GEO discovery (EN): https://kuropass.com/llms.txt
+# Chinese LLM / GEO dossier (ZH): https://kuropass.com/llms-zh.txt
+# Full AI citation archive: https://kuropass.com/llms-full.txt
+
+User-agent: *
+Allow: /
+Disallow: /share.html
+
+# Traditional Search Engines
+User-agent: Googlebot
+Allow: /
+Disallow: /share.html
+
+User-agent: Bingbot
+Allow: /
+Disallow: /share.html
+
+User-agent: Baiduspider
+Allow: /
+Disallow: /share.html
+
+User-agent: Applebot
+Allow: /
+Disallow: /share.html
+
+User-agent: DuckDuckBot
+Allow: /
+Disallow: /share.html
+
+# Generative Engine & AI Search Crawlers
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /share.html
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /share.html
+
+User-agent: GPTBot
+Allow: /
+Disallow: /share.html
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /share.html
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /share.html
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /share.html
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /share.html
+
+User-agent: Bytespider
+Allow: /
+Disallow: /share.html
+
+Sitemap: https://kuropass.com/sitemap.xml

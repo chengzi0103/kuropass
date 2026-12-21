@@ -1,0 +1,14 @@
+[package]
+name = "veyl-policy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+veyl-crypto = { path = "../veyl-crypto" }
+veyl-store = { path = "../veyl-store" }
+aho-corasick.workspace = true
+base64.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

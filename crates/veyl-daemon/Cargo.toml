@@ -1,0 +1,30 @@
+[package]
+name = "veyl-daemon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "kuropassd"
+path = "src/main.rs"
+
+[dependencies]
+veyl-crypto = { path = "../veyl-crypto" }
+veyl-store = { path = "../veyl-store" }
+veyl-proxy = { path = "../veyl-proxy" }
+veyl-mcp = { path = "../veyl-mcp" }
+veyl-relay = { path = "../veyl-relay" }
+tokio.workspace = true
+axum.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+dirs.workspace = true
+serde_json.workspace = true
+base64.workspace = true
+ed25519-dalek.workspace = true
+rand.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+reqwest.workspace = true

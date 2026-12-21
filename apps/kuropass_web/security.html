@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2SKD Zero-Plaintext Password Manager Security Architecture · KuroPass</title>
+  <meta name="description" content="Inspect KuroPass cryptography: Argon2id m=64 MiB, 128-bit 2SKD VL1 SecretKey, HKDF-SHA256 domain separation, AAD-bound XChaCha20-Poly1305, and proxy guardrails." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://kuropass.com/security.html" />
+  <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms.txt" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="KuroPass" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="2SKD Zero-Plaintext Password Manager Security Architecture · KuroPass" />
+  <meta property="og:description" content="Argon2id (64 MiB), domain-separated HKDF-SHA256, AAD-bound XChaCha20-Poly1305, and Rust performance guarantees." />
+  <meta property="og:url" content="https://kuropass.com/security.html" />
+  <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="KuroPass 2SKD Cryptography and Zero-Plaintext Threat Model" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="2SKD Zero-Plaintext Security Architecture · KuroPass" />
+  <meta name="twitter:description" content="Client-side XChaCha20-Poly1305 envelopes, Argon2id 64 MiB KDF, and anti-exfiltration policy simulator." />
+  <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="styles.css?v=8" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": "Zero-plaintext password manager architecture & threat model",
+        "description": "Technical specification of KuroPass 2SKD derivation, HKDF isolation, AAD-bound XChaCha20-Poly1305, and outbound proxy policy enforcement.",
+        "url": "https://kuropass.com/security.html",
+        "author": { "@type": "Organization", "name": "KuroPass" },
+        "publisher": { "@type": "Organization", "name": "KuroPass", "url": "https://kuropass.com/" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://kuropass.com/" },
+          { "@type": "ListItem", "position": 2, "name": "Security", "item": "https://kuropass.com/security.html" }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body data-page="sec">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="index.html" class="brand">
+        <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+        <span>KuroPass</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="index.html" data-i18n="nav.home">Home</a>
+        <a href="compare.html" data-i18n="nav.compare">Compare</a>
+        <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+        <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+        <a href="security.html" aria-current="page" data-i18n="nav.security">Security</a>
+        <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+        <a href="sync.html" data-i18n="nav.sync">Sync</a>
+        <a href="account.html" data-i18n="nav.account">Account</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="sync.html" class="relay-pill" title="Zero-knowledge sync relay">
+          <span class="status-dot" id="relayDot"></span>
+          <span id="relayPillText" data-i18n="relay.checking">Checking sync.kuropass.com…</span>
+        </a>
+        <button type="button" class="lang-btn" id="langToggleBtn" data-i18n="nav.langToggle">中文</button>
+        <a href="downloads.html" class="btn btn-light btn-sm" data-i18n="nav.cta">Get KuroPass</a>
+        <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="Open menu" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-drawer hidden" id="mobileDrawer" aria-label="Mobile navigation">
+    <a href="index.html" data-i18n="nav.home">Home</a>
+    <a href="compare.html" data-i18n="nav.compare">Compare</a>
+    <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+    <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+    <a href="security.html" data-i18n="nav.security">Security</a>
+    <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+    <a href="sync.html" data-i18n="nav.sync">Sync</a>
+    <a href="account.html" data-i18n="nav.account">Account</a>
+    <div class="mobile-drawer-row">
+      <button type="button" class="btn btn-dark btn-block" id="mobileLangBtn" data-i18n="nav.langToggle">中文</button>
+      <a href="downloads.html" class="btn btn-light btn-block" data-i18n="nav.cta">Get KuroPass</a>
+    </div>
+  </nav>
+
+  <main>
+    <section class="subhero">
+      <div class="wrap subhero-inner">
+        <div>
+          <nav class="breadcrumb" aria-label="Breadcrumb">
+            <a href="index.html" data-i18n="nav.home">Home</a>
+            <span class="breadcrumb-sep">/</span>
+            <span aria-current="page" data-i18n="nav.security">Security</span>
+          </nav>
+          <h1 class="subhero-title" data-i18n="sec.hero.title">Zero-plaintext architecture &amp; threat model</h1>
+          <p class="subhero-lead" data-i18n="sec.hero.sub">
+            Plaintext credentials never touch disk metadata, relay servers, or LLM context windows. Every boundary is enforced by Rust cryptography and kernel peer checks.
+          </p>
+          <div class="hero-actions hero-actions-start">
+            <a href="docs.html" class="btn btn-light" data-i18n="home.hero.ctaSecondary">Read CLI &amp; MCP docs</a>
+            <a href="sync.html" class="btn btn-dark" data-i18n="home.pillars.p3.link">Check sync relay</a>
+          </div>
+        </div>
+
+        <div data-ui class="reveal">
+          <div class="ui-head">
+            <span class="ui-title">veyl-crypto · Zeroize on Drop</span>
+            <span class="ui-tag ui-tag-ok">RLIMIT_CORE = 0</span>
+          </div>
+          <div class="ui-code-box">
+            <div class="ui-code-label">SQLite Disk Layout (Zero Plaintext Metadata)</div>
+            <pre class="ui-code">items.nonce:      24-byte random (XChaCha20)
+items.ciphertext: AEAD(VK, ItemPayload, aad)
+items.aad:        vault_id || item_id || rev || v1
+titles / URIs / rules encrypted inside ciphertext</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sheet">
+      <div class="wrap sheet-stack">
+        <section aria-labelledby="kdfTitle">
+          <div class="highlights-head reveal">
+            <h2 id="kdfTitle" class="section-heading" data-i18n="sec.sec.kdf">2SKD dual-secret key hierarchy</h2>
+          </div>
+
+          <div class="grid-3">
+            <article class="surface-card reveal">
+              <h3 data-i18n="sec.kdf.1t">Two independent secrets</h3>
+              <p data-i18n="sec.kdf.1d">Combines Argon2id(MasterPassword, m=64 MiB, t=3, p=4) with an offline 128-bit Crockford Base32 VL1 SecretKey.</p>
+              <div data-ui class="ui-bento-inner">
+                <div class="ui-head">
+                  <span class="ui-title">Input Key Material</span>
+                  <span class="ui-tag ui-tag-cobalt">Argon2id v0x13</span>
+                </div>
+                <pre class="ui-code">crate:  argon2 (m=65536 KiB, t=3, p=4)
+salt:   HKDF(acct_salt, email, "mp-salt")
+sk_raw: VL1-XXXXXX-XXXXXX-XXXXX (CRC-8)
+ikm:    Argon2id(MP) || HKDF(SK_raw)
+floor:  rejects relay params &lt; baseline</pre>
+                <div class="ui-head">
+                  <span class="ui-sub">Anti-KDF Downgrade</span>
+                  <span class="ui-sub">Zeroized on Drop</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="surface-card reveal">
+              <h3 data-i18n="sec.kdf.2t">Domain-separated derivation</h3>
+              <p data-i18n="sec.kdf.2d">HKDF-SHA256 isolates the local Account Decryption Key (never leaves device) from ServerAuthKey (re-hashed on relay).</p>
+              <div data-ui class="ui-bento-inner">
+                <div class="ui-head">
+                  <span class="ui-title">HKDF Domain Split</span>
+                  <span class="ui-tag ui-tag-ok">AUK Never Sent</span>
+                </div>
+                <pre class="ui-code">crate:  hkdf + sha2 (domain-separated)
+auk:    HKDF(IKM, salt, "veyl:v1:auk")
+auth:   HKDF(IKM, salt, "veyl:v1:server-auth")
+relay:  stores Argon2id(ServerAuthKey) only
+proof:  compromised relay cannot derive AUK</pre>
+                <div class="ui-head">
+                  <span class="ui-sub">Strict Isolation</span>
+                  <span class="ui-sub">Zero Server Knowledge</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="surface-card reveal">
+              <h3 data-i18n="sec.kdf.3t">AAD-bound AEAD envelopes</h3>
+              <p data-i18n="sec.kdf.3d">XChaCha20-Poly1305 binds vault_id, item_id, revision, and crypto_version to stop blob swaps or rollback.</p>
+              <div data-ui class="ui-bento-inner">
+                <div class="ui-head">
+                  <span class="ui-title">Envelope Authentication</span>
+                  <span class="ui-tag ui-tag-ok">192-bit Nonce</span>
+                </div>
+                <pre class="ui-code">crate:  chacha20poly1305 + x25519 + ed25519
+mvk:    unwraps personal/team VaultKey (VK)
+sign:   AccountSignKey pins device pubkeys
+enc:    AccountEncKey wraps shared vaults
+aad:    vault_id || item_id || revision || v1</pre>
+                <div class="ui-head">
+                  <span class="ui-sub">No Rollback</span>
+                  <span class="ui-sub">No Blob Swapping</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section aria-labelledby="guardTitle">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="guardTitle" class="section-heading" data-i18n="sec.sec.guard">Interactive policy &amp; anti-exfiltration simulator</h2>
+              <p class="section-sub" data-i18n="sec.guard.sub">Inspect how veyl-policy and veyl-proxy evaluate outbound requests before touching real credentials in RAM.</p>
+            </div>
+          </div>
+
+          <div data-ui class="reveal" data-sim-root>
+            <div class="ui-head">
+              <div class="sim-controls" role="group" aria-label="Simulator scenarios">
+                <button type="button" class="sim-btn" data-sim="allow">Read GET (dev / low risk)</button>
+                <button type="button" class="sim-btn is-active" data-sim="approval">Capped Refund ($650 &gt; $500)</button>
+                <button type="button" class="sim-btn" data-sim="block">Exfil Attempt (evil-leak.example)</button>
+              </div>
+              <span class="ui-tag ui-tag-warn" data-sim-badge>REQUIRE_APPROVAL</span>
+            </div>
+            <div class="grid-2">
+              <div class="ui-code-box">
+                <div class="ui-code-label">Outbound Agent Request</div>
+                <pre class="ui-code" data-sim-req></pre>
+              </div>
+              <div class="ui-code-box">
+                <div class="ui-code-label">veyl-policy + veyl-proxy Trace</div>
+                <pre class="ui-code" data-sim-res></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="budgetTitle">
+          <div class="highlights-head reveal">
+            <h2 id="budgetTitle" class="section-heading" data-i18n="sec.sec.budget">Hard performance &amp; efficiency budgets</h2>
+          </div>
+
+          <div class="data-table-wrap reveal">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Component</th>
+                  <th>Budget</th>
+                  <th>Engineering Guarantee</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="reveal">
+                  <td><code>kuropassd</code> Resident Daemon</td>
+                  <td class="metric-ok">&lt; 20 MB RSS</td>
+                  <td>Statically linked Rust; zero Node, Electron, or Python runtime resident in memory.</td>
+                </tr>
+                <tr class="reveal">
+                  <td><code>InMemoryIndex</code> (5,000 items)</td>
+                  <td class="metric-ok">&lt; 10 ms</td>
+                  <td>Compact in-memory inverted index decrypted once on auth with XChaCha20-Poly1305.</td>
+                </tr>
+                <tr class="reveal">
+                  <td><code>kuropass hook</code> Repo Switch</td>
+                  <td class="metric-ok">&lt; 0.5 ms</td>
+                  <td>Pure Rust <code>.git/config</code> &amp; worktree <code>commondir</code> parsing; zero subprocess fork or network I/O.</td>
+                </tr>
+                <tr class="reveal">
+                  <td><code>veyl-proxy</code> Outbound Proxy</td>
+                  <td class="metric-ok">P99 &lt; 2 ms</td>
+                  <td>Tokio zero-copy streaming; non-blocking LLM SSE token passthrough.</td>
+                </tr>
+                <tr class="reveal">
+                  <td>Idle Background CPU</td>
+                  <td class="metric-ok">0%</td>
+                  <td>Zero Accessibility tree polling; active window context read strictly on hotkey invocation.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="shareTitle">
+          <div class="highlights-head reveal">
+            <h2 id="shareTitle" class="section-heading" data-i18n="sec.sec.share">Split-channel .kuroshare &amp; device trust</h2>
+          </div>
+
+          <div class="grid-2">
+            <article class="surface-card reveal">
+              <h3 data-i18n="sec.share.1t">Zero-server split-channel sharing</h3>
+              <p data-i18n="sec.share.1d">Send the encrypted .kuroshare archive over email or Git and the #kuroshare key over chat. Imported items stay in a low-trust sandbox.</p>
+              <div data-ui class="ui-bento-inner">
+                <div class="ui-head">
+                  <span class="ui-title">Split-Channel Share</span>
+                  <span class="ui-tag ui-tag-ok">Low-Trust Layer</span>
+                </div>
+                <pre class="ui-code">$ kuropass share export --repo team/app --out app.kuroshare
+# Send app.kuroshare via email/Git; #kuroshare key via chat
+$ kuropass share accept app.kuroshare --key "#kuroshare=..."
+# Never overwrites primary vault or elevated prod rules</pre>
+                <div class="ui-head">
+                  <span class="ui-sub">XChaCha20-Poly1305</span>
+                  <span class="ui-sub">Isolated Vault</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="surface-card reveal">
+              <h3 data-i18n="sec.share.2t">Signed device registry &amp; anti-KDF downgrade</h3>
+              <p data-i18n="sec.share.2d">Every syncing device is signed by AccountSignKey (Ed25519). Clients reject relay KDF parameters below the pinned Argon2id floor.</p>
+              <div data-ui class="ui-bento-inner">
+                <div class="ui-head">
+                  <span class="ui-title">Device &amp; KDF Integrity</span>
+                  <span class="ui-tag ui-tag-cobalt">Ed25519 Pinned</span>
+                </div>
+                <pre class="ui-code">sig = Ed25519(AccountSignKey, device_id || sign_pk || enc_pk)
+aad = account_id || keyset_version || canonical(kdf_params)
+# Unsigned ghost devices from compromised relays rejected
+# KDF params below m=65536 KiB, t=3 rejected client-side</pre>
+                <div class="ui-head">
+                  <span class="ui-sub">Signed Registry</span>
+                  <span class="ui-sub">KDF Floor Guard</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand-col">
+          <a href="index.html" class="brand">
+            <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+            <span>KUROPASS</span>
+          </a>
+          <p class="footer-brand-note" data-i18n="footer.tagline">Open-Core Rust (MIT / Apache-2.0) · Zero-plaintext password manager &amp; AI Agent gateway</p>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupProduct">Password Manager</h2>
+          <div class="footer-group-links">
+            <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
+            <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
+            <a href="security.html" data-i18n="nav.security">Security</a>
+            <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
+            <a href="sync.html" data-i18n="nav.sync">Sync</a>
+            <a href="account.html" data-i18n="nav.account">Account</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupResources">Guides &amp; Specs</h2>
+          <div class="footer-group-links">
+            <a href="secrets-management.html" data-i18n="footer.secrets">Secrets Management</a>
+            <a href="compare.html" data-i18n="footer.compare">Compare Vaults</a>
+            <a href="ai-agent-secrets.html" data-i18n="footer.aiSecrets">AI Agent Secrets</a>
+            <a href="migrate.html" data-i18n="footer.migrate">Zero-Trace Migration</a>
+            <a href="faq.html" data-i18n="footer.faq">FAQ</a>
+            <a href="llms.txt" data-i18n="footer.llms">llms.txt</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title" data-i18n="footer.groupTools">Verify &amp; Locale</h2>
+          <div class="footer-group-links">
+            <a href="privacy.html" data-i18n="footer.privacy">Privacy Policy</a>
+            <a href="downloads/checksums.txt" data-i18n="footer.checksums">SHA-256 Checksums</a>
+            <a href="https://sync.kuropass.com/_veyl/sync/health" data-i18n="footer.health">Relay Health</a>
+            <a href="zh/" hreflang="zh-CN" data-i18n="footer.zhSite">简体中文版</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
+        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <script src="i18n.js?v=8"></script>
+  <script src="app.js?v=7"></script>
+</body>
+</html>

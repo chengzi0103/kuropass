@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>零残留密钥与 2FA 迁移：Bitwarden、1Password、Chrome、.env 与 SSH · KuroPass</title>
+  <meta name="description" content="在隔离的 0700 临时工作空间把 Bitwarden 密码库、1Password / 浏览器 CSV、Google Authenticator 迁移码、项目 .env 与 ~/.ssh 密钥安全导入 KuroPass，不留任何明文临时文件。" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://kuropass.com/zh/migrate.html" />
+  <link rel="alternate" hreflang="zh-CN" href="https://kuropass.com/zh/migrate.html" />
+  <link rel="alternate" hreflang="en" href="https://kuropass.com/migrate.html" />
+  <link rel="alternate" hreflang="x-default" href="https://kuropass.com/migrate.html" />
+  <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms-zh.txt" />
+  <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms.txt" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="KuroPass" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:title" content="零残留密钥与 2FA 迁移指南 · KuroPass" />
+  <meta property="og:description" content="一键无痕迁入 Bitwarden、1Password、Google 验证器二维码、.env 环境变量与本地 SSH 私钥。" />
+  <meta property="og:url" content="https://kuropass.com/zh/migrate.html" />
+  <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="KuroPass 零残留密码与密钥迁移指南" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="零残留密码、2FA 与 .env 迁移 · KuroPass" />
+  <meta name="twitter:description" content="0700 沙箱导入并自动清理临时导出，覆盖 Bitwarden、Google 2FA、Chrome CSV 与 ~/.ssh。" />
+  <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="stylesheet" href="/styles.css?v=8" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "HowTo",
+        "name": "无明文残留迁移 Bitwarden、Google 2FA 与 .env 至 KuroPass",
+        "description": "在模式 0700 的私有临时空间解出数据并写入本地 XChaCha20-Poly1305 密文库，任务结束或异常退出时立即销毁临时导出。",
+        "step": [
+          {
+            "@type": "HowToStep",
+            "position": 1,
+            "name": "初始化本地密码库与离线恢复码",
+            "text": "运行 kuropass init --email you@kuropass.com（或在客户端注册），保存好离线 KPR1 恢复码及可选 2SKD VL1 SecretKey。"
+          },
+          {
+            "@type": "HowToStep",
+            "position": 2,
+            "name": "执行零残留 Bitwarden 迁移脚本",
+            "text": "运行 bash scripts/migrate_bitwarden.sh 在隔离 0700 临时空间导入 JSON/CSV 并退出自毁，或用 kuropass import-bitwarden 导入本地导出。"
+          },
+          {
+            "@type": "HowToStep",
+            "position": 3,
+            "name": "集中导入 2FA、.env 与 SSH 私钥",
+            "text": "扫码导入 Google Authenticator otpauth-migration:// 迁移二维码，运行 kuropass import-env 分类入库项目密钥并收拢 ~/.ssh 私钥。"
+          },
+          {
+            "@type": "HowToStep",
+            "position": 4,
+            "name": "注册浏览器自动填充并校验审计链",
+            "text": "执行 kuropass install-chrome-host 启用 Alt+Shift+V 填充，并运行 kuropass audit-verify 核验防篡改哈希链。"
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "scripts/migrate_bitwarden.sh 会在硬盘上残留明文密码备份吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "不会。脚本在 0700 私有临时目录中完成解锁和写入 XChaCha20-Poly1305 加密 SQLite，并通过 trap EXIT 在任何正常结束或异常中断时立即粉碎全部临时导出文件。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "支持导入 Google Authenticator 迁移二维码吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "支持。KuroPass 手机 App、桌面端及 CLI 均原生解析 Google Authenticator 导出的 otpauth-migration:// 二维码批量导入多条 2FA 种子。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "如何安全迁入开发项目里分散的 .env 密钥？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "运行 kuropass import-env .env --repo github.com/team/app --env dev，系统会自动把 API Token 归类为 api_secret、普通配置归类为 env_bundle 并绑定到该 Git 仓库。"
+            }
+          }
+        ]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "首页", "item": "https://kuropass.com/zh/" },
+          { "@type": "ListItem", "position": 2, "name": "零残留迁移", "item": "https://kuropass.com/zh/migrate.html" }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body data-page="migrate" data-static-lang="zh">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="/zh/" class="brand">
+        <img src="/assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+        <span>KuroPass</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="/zh/">首页</a>
+        <a href="/zh/compare.html">横向对比</a>
+        <a href="/zh/pricing.html">定价</a>
+        <a href="/downloads.html">客户端下载</a>
+        <a href="/security.html">安全架构</a>
+        <a href="/docs.html">CLI 与 MCP</a>
+        <a href="/sync.html">云端同步</a>
+        <a href="/account.html">账号管理</a>
+      </nav>
+      <div class="topbar-actions">
+        <a href="/sync.html" class="relay-pill" title="零知识同步中继状态">
+          <span class="status-dot" id="relayDot"></span>
+          <span id="relayPillText">探测 sync.kuropass.com…</span>
+        </a>
+        <a href="/migrate.html" class="lang-btn" hreflang="en" aria-label="Switch to English Migration Guide">EN</a>
+        <a href="/downloads.html" class="btn btn-light btn-sm">获取 KuroPass</a>
+        <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="打开菜单" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mobile-drawer hidden" id="mobileDrawer" aria-label="移动端导航">
+    <a href="/zh/">首页</a>
+    <a href="/zh/compare.html">横向对比</a>
+    <a href="/zh/pricing.html">定价</a>
+    <a href="/downloads.html">客户端下载</a>
+    <a href="/security.html">安全架构</a>
+    <a href="/docs.html">CLI 与 MCP</a>
+    <a href="/sync.html">云端同步</a>
+    <a href="/account.html">账号管理</a>
+    <div class="mobile-drawer-row">
+      <a href="/migrate.html" class="btn btn-dark btn-block" hreflang="en">EN</a>
+      <a href="/downloads.html" class="btn btn-light btn-block">获取 KuroPass</a>
+    </div>
+  </nav>
+
+  <main>
+    <section class="subhero">
+      <div class="wrap subhero-inner">
+        <div class="seo-lead-stack">
+          <nav class="breadcrumb" aria-label="面包屑导航">
+            <a href="/zh/">首页</a>
+            <span class="breadcrumb-sep">/</span>
+            <span aria-current="page">零残留迁移</span>
+          </nav>
+          <span class="badge-pill">Bitwarden · 1Password · 2FA · .env · SSH</span>
+          <h1 class="subhero-title">无明文残留迁移密码、2FA 验证码与 .env 密钥</h1>
+          <p class="subhero-lead">
+            将 Bitwarden JSON/CSV 导出、Google Authenticator 迁移二维码、本地 <code>~/.ssh</code> 私钥及项目 <code>.env</code> 文件一次性安全转入端到端 <code>XChaCha20-Poly1305</code> 保险库。
+          </p>
+          <div class="geo-tldr">
+            <span class="geo-tldr-label">零残留清理保障（TL;DR）</span>
+            <p>
+              <code>bash scripts/migrate_bitwarden.sh</code> 不在“下载”目录生成散落的明文备份，而是在权限为 <code>0700</code> 的私有临时目录内导入后，通过 <code>trap EXIT</code> 自动彻底擦除全部临时文件。
+            </p>
+          </div>
+          <div class="hero-actions hero-actions-start">
+            <a href="/downloads.html" class="btn btn-light">下载各端客户端</a>
+            <a href="/zh/secrets-management.html" class="btn btn-dark">查看密钥管理完全指南</a>
+          </div>
+        </div>
+
+        <div data-ui class="reveal">
+          <div class="ui-head">
+            <span class="ui-title">一行命令零残留导入 Bitwarden</span>
+            <button type="button" class="copy-mini" data-copy="bash scripts/migrate_bitwarden.sh">复制</button>
+          </div>
+          <div class="ui-code-box">
+            <div class="ui-code-label">0700 私有临时沙箱流水线</div>
+            <pre class="ui-code">$ bash scripts/migrate_bitwarden.sh
+# 提示解锁 -> 在 0700 沙箱解出 JSON
+# 加密导入账密、备注与 TOTP 种子至 SQLite
+# 退出钩子 (trap EXIT) 立即擦除临时导出
+$ kuropass audit-verify</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sheet">
+      <div class="wrap sheet-stack">
+        <section aria-labelledby="stepsTitleZh">
+          <div class="highlights-head reveal">
+            <h2 id="stepsTitleZh" class="section-heading">四步完成零残留迁移</h2>
+          </div>
+
+          <div class="step-grid">
+            <article class="step-card reveal">
+              <span class="step-num">1</span>
+              <h3>初始化密码库与离线恢复码</h3>
+              <p>执行 <code>kuropass init --email you@kuropass.com</code> 或在桌面/手机 App 内注册，妥善离线保管 <code>KPR1</code> 恢复码与可选 <code>VL1</code> 2SKD 秘钥。</p>
+            </article>
+
+            <article class="step-card reveal">
+              <span class="step-num">2</span>
+              <h3>执行零残留 Bitwarden 迁移脚本</h3>
+              <p>运行 <code>bash scripts/migrate_bitwarden.sh</code>（支持直连旧会话与 <code>--file</code> 本地导入）或用 <code>kuropass import-bitwarden &lt;file&gt;</code> 直接导入 JSON/CSV。</p>
+            </article>
+
+            <article class="step-card reveal">
+              <span class="step-num">3</span>
+              <h3>集中收拢 2FA、.env 与 ~/.ssh</h3>
+              <p>用客户端扫描 Google Authenticator <code>otpauth-migration://</code> 二维码，运行 <code>kuropass import-env</code> 分类导入环境变量，并迁入本地 SSH 私钥。</p>
+            </article>
+
+            <article class="step-card reveal">
+              <span class="step-num">4</span>
+              <h3>注册 Chrome 宿主并校验审计链</h3>
+              <p>执行 <code>kuropass install-chrome-host</code> 开通 <code>Alt+Shift+V</code> 扩展填充，运行 <code>kuropass audit-verify</code> 验证全库哈希链无异常。</p>
+            </article>
+          </div>
+        </section>
+
+        <section aria-labelledby="formatsTitleZh">
+          <div class="highlights-head reveal">
+            <h2 id="formatsTitleZh" class="section-heading">支持的来源格式与自动分级</h2>
+          </div>
+
+          <div class="grid-2">
+            <article class="surface-card reveal">
+              <h3>Bitwarden、1Password 与浏览器 CSV</h3>
+              <p>完整兼容 Bitwarden 明文/加密 JSON 与通用密码 CSV（Chrome、Edge、Brave、1Password），保留目录分组、网址域名、笔记与 2FA 密钥。</p>
+              <div data-ui class="ui-bento-inner">
+                <pre class="ui-code">$ kuropass import-bitwarden vault-export.json
+# 也可通过桌面/手机 App 导入向导直接导入 CSV
+# 导入完成后立即彻底清除原始导出文件</pre>
+              </div>
+            </article>
+
+            <article class="surface-card reveal">
+              <h3>项目 .env 与 Google 2FA 迁移码</h3>
+              <p><code>kuropass import-env</code> 自动把敏感 API 凭证（<code>api_secret</code>）与非敏感环境参数（<code>env_bundle</code>）分开封印，并与 TOFU Git 工作区绑定。</p>
+              <div data-ui class="ui-bento-inner">
+                <pre class="ui-code">$ kuropass import-env .env --repo github.com/team/app --env dev
+[kuropass] 4 api_secret + 9 env_bundle records sealed
+# 原生解析 Google Authenticator otpauth-migration:// 批量迁移码</pre>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section aria-labelledby="checklistTitleZh">
+          <div class="callout-card reveal">
+            <h2 id="checklistTitleZh">迁移后安全加固检查清单</h2>
+            <ul class="check-list">
+              <li>确认桌面与移动端已通过 30 秒盲化增量同步保持一致（使用 <code>sync.kuropass.com</code> 或私有部署的 <code>veyl-relay</code>）。</li>
+              <li>把离线 <code>KPR1</code> 恢复码（及自选开启的 <code>VL1</code> SecretKey）保存在离线物理介质，不要留在网盘。</li>
+              <li>在所有活跃 Git 仓库目录执行一次 <code>kuropass trust .</code>，即可清理掉遗留的本地明文 <code>.env</code> 文件。</li>
+              <li>确认 Chrome MV3 扩展（<code>Alt+Shift+V</code>）稳定自动填充后，清空浏览器内置的旧版明文/弱同步密码缓存。</li>
+            </ul>
+          </div>
+        </section>
+
+        <section aria-labelledby="migrateFaqTitleZh">
+          <div class="highlights-head reveal">
+            <h2 id="migrateFaqTitleZh" class="section-heading">迁移常见问题解答</h2>
+            <a href="/zh/faq.html" class="text-link">查看全部 16 条 FAQ</a>
+          </div>
+          <div class="faq-list reveal">
+            <details class="faq-item" open>
+              <summary>scripts/migrate_bitwarden.sh 会在硬盘上残留明文密码备份吗？</summary>
+              <div class="faq-answer">
+                <p>不会。脚本在 <code>0700</code> 私有临时目录中完成解锁和写入 <code>XChaCha20-Poly1305</code> 加密 SQLite，并通过 <code>trap EXIT</code> 在任何正常结束或异常中断时立即粉碎全部临时导出文件。</p>
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>支持导入 Google Authenticator 迁移二维码吗？</summary>
+              <div class="faq-answer">
+                <p>支持。KuroPass 手机 App、桌面端及 CLI 均原生解析 Google Authenticator 导出的 <code>otpauth-migration://</code> 二维码批量导入多条 2FA 种子。</p>
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>如何安全迁入开发项目里分散的 .env 密钥？</summary>
+              <div class="faq-answer">
+                <p>运行 <code>kuropass import-env .env --repo github.com/team/app --env dev</code>，系统会自动把 API Token 归类为 <code>api_secret</code>、普通配置归类为 <code>env_bundle</code> 并绑定到该 Git 仓库。</p>
+              </div>
+            </details>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand-col">
+          <a href="/zh/" class="brand">
+            <img src="/assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
+            <span>KUROPASS</span>
+          </a>
+          <p class="footer-brand-note">Open-Core Rust (MIT / Apache-2.0) · 零明文密钥库与 AI Agent 网关</p>
+        </div>
+        <div>
+          <h2 class="footer-group-title">核心功能</h2>
+          <div class="footer-group-links">
+            <a href="/zh/pricing.html">定价与方案</a>
+            <a href="/downloads.html">客户端下载</a>
+            <a href="/security.html">安全架构</a>
+            <a href="/docs.html">CLI 与 MCP</a>
+            <a href="/sync.html">云端同步</a>
+            <a href="/account.html">账号管理</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title">选型与指南</h2>
+          <div class="footer-group-links">
+            <a href="/zh/secrets-management.html">密钥管理指南</a>
+            <a href="/zh/compare.html">密码管理器对比</a>
+            <a href="/zh/ai-agent-secrets.html">AI Agent 密钥隔离</a>
+            <a href="/zh/migrate.html">零残留迁移指南</a>
+            <a href="/zh/faq.html">常见问题 FAQ</a>
+            <a href="/llms-zh.txt">llms-zh.txt</a>
+          </div>
+        </div>
+        <div>
+          <h2 class="footer-group-title">校验与语言</h2>
+          <div class="footer-group-links">
+            <a href="/privacy.html">隐私政策</a>
+            <a href="/downloads/checksums.txt">SHA-256 校验清单</a>
+            <a href="https://sync.kuropass.com/_veyl/sync/health">中继健康状态</a>
+            <a href="/migrate.html" hreflang="en">English Migration Guide</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
+        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <script src="/i18n.js?v=8"></script>
+  <script src="/app.js?v=7"></script>
+</body>
+</html>
