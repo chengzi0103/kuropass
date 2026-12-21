@@ -31,7 +31,7 @@ final class KuroPassDeepLinkPlugin: NSObject, FlutterPlugin {
   static func register(with registrar: FlutterPluginRegistrar) {
     let instance = KuroPassDeepLinkPlugin.shared
     let channel = FlutterMethodChannel(
-      name: "com.chenzi.kuropass/deeplink",
+      name: "com.kuropass.app/deeplink",
       binaryMessenger: registrar.messenger()
     )
     instance.channel = channel

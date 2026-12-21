@@ -30,15 +30,23 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>使用摄像头扫描 2FA 二维码与跨端零知识同步配对码</string>
+	<string>Scan 2FA authenticator and zero-knowledge pairing QR codes. 使用摄像头扫描 2FA 二维码与跨端零知识同步配对码。</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Unlock your local KuroPass vault and approve high-risk Agent leases with Touch ID. 使用 Touch ID 解锁本地 KuroPass 密钥库并确认高危 Agent 操作。</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Connect to your local kuropassd daemon on the same LAN to receive real-time approval prompts. 连接同一局域网上的 kuropassd 守护进程以接收实时审批请求。</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>com.chenzi.kuropass.deeplink</string>
+			<string>com.kuropass.app.deeplink</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>kuropass</string>

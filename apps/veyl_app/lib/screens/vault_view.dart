@@ -48,7 +48,8 @@ class _VaultViewState extends State<VaultView> {
           onAddPressed: () => showAddOrEditItemSheet(context, ctrl),
         ),
         if (ctrl.activeKindFilter == 'ssh_key' &&
-            (Platform.isMacOS || Platform.isLinux || Platform.isWindows))
+            (Platform.isMacOS || Platform.isLinux || Platform.isWindows) &&
+            !ctrl.isSandboxedMacAppStore)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Container(

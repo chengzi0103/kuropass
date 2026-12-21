@@ -68,14 +68,16 @@
 	<true/>
 	<key>UIRequiresFullScreen</key>
 	<false/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSFaceIDUsageDescription</key>
-	<string>使用 Face ID 快速解锁本地 KuroPass 密钥库并确认高危 Agent 操作</string>
+	<string>Unlock your local KuroPass vault and approve high-risk Agent leases with Face ID. 使用 Face ID 快速解锁本地 KuroPass 密钥库并确认高危 Agent 操作。</string>
 	<key>NSCameraUsageDescription</key>
-	<string>扫描 2FA 验证器二维码与跨端零知识同步配对码</string>
+	<string>Scan 2FA authenticator and zero-knowledge pairing QR codes. 扫描 2FA 验证器二维码与跨端零知识同步配对码。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>从相册选取 2FA 或同步配对二维码图片进行离线解码</string>
+	<string>Choose a QR code image from Photos to decode 2FA or sync pairing codes offline. 从相册选取 2FA 或同步配对二维码图片进行离线解码。</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>连接同一局域网 Mac 上的 kuropassd 守护进程以接收实时审批请求</string>
+	<string>Connect to your local kuropassd daemon on the same LAN to receive real-time approval prompts. 连接同一局域网 Mac 上的 kuropassd 守护进程以接收实时审批请求。</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
@@ -87,7 +89,7 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>com.chenzi.kuropass.deeplink</string>
+			<string>com.kuropass.app.deeplink</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>kuropass</string>

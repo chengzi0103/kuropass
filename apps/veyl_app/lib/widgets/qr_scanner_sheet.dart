@@ -208,7 +208,9 @@ class _QrScannerBodyState extends State<_QrScannerBody> {
                 icon: const Icon(Icons.image_outlined, size: 18),
                 label: const Text('从图片识别二维码'),
               ),
-              if (!kIsWeb && Platform.isMacOS)
+              if (!kIsWeb &&
+                  Platform.isMacOS &&
+                  !widget.controller.isSandboxedMacAppStore)
                 FilledButton.tonalIcon(
                   onPressed: _busy ? null : _snipMacScreen,
                   icon: const Icon(Icons.crop_free, size: 18),

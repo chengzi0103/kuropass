@@ -40,7 +40,7 @@ SPEC CHECKSUMS:
   FlutterMacOS: d0db08ddef1a9af05a5ec4b724367152bb0500b1
   local_auth_darwin: c3ee6cce0a8d56be34c8ccb66ba31f7f180aaebb
   mobile_scanner: 0e365ed56cad24f28c0fd858ca04edefb40dfac3
-  veyl_ffi_pod: 55deea9cfbbba4ee1bfe14a830790b5099c53a02
+  veyl_ffi_pod: 3f2a919cae426245fc1a37092dc62b1fa2b8dea6
 
 PODFILE CHECKSUM: 257891aa4bc45a41f756776169e77bf9b8306f04
 

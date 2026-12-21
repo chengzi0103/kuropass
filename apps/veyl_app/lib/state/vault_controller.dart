@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../ffi/veyl_bridge.dart';
 import '../models/vault_models.dart';
+import '../services/app_store_config.dart';
 import '../services/biometric_auth_service.dart';
 import '../services/deep_link_service.dart';
 import '../services/share_link_parser.dart';
@@ -29,6 +30,8 @@ class VaultController extends ChangeNotifier {
   final Duration _autoSyncInterval;
   final bool _enableAutoSync;
   late final UpdateService _updateService;
+  final bool isAppStoreBuild;
+  final bool isSandboxedMacAppStore;
   final bool _enableAutoUpdateCheck;
   bool _disposed = false;
 
@@ -84,7 +87,9 @@ class VaultController extends ChangeNotifier {
 
   String get currentAppVersion => _updateService.currentVersion;
   bool get hasAvailableUpdate =>
-      updateInfo?.hasUpdate == true && !updateBannerDismissed;
+      !isAppStoreBuild &&
+      updateInfo?.hasUpdate == true &&
+      !updateBannerDismissed;
 
   Duration get autoSyncInterval => _autoSyncInterval;
   bool get isAutoSyncActive => _autoSyncTimer?.isActive ?? false;
@@ -99,7 +104,12 @@ class VaultController extends ChangeNotifier {
     bool? enableAutoSync,
     UpdateService? updateService,
     bool? enableAutoUpdateCheck,
+    bool? isAppStoreBuild,
+    bool? isSandboxedMacAppStore,
   })  : _injectedBackend = backend,
+        isAppStoreBuild = isAppStoreBuild ?? kIsAppStoreRuntime,
+        isSandboxedMacAppStore =
+            isSandboxedMacAppStore ?? kIsSandboxedMacAppStore,
         _biometricAuth = biometricAuth ??
             (backend != null
                 ? FakeBiometricAuthService(supported: false)
@@ -114,7 +124,9 @@ class VaultController extends ChangeNotifier {
         _ownsHttpClient = httpClient == null,
         _autoSyncInterval = autoSyncInterval,
         _enableAutoSync = enableAutoSync ?? (backend == null),
-        _enableAutoUpdateCheck = enableAutoUpdateCheck ?? (backend == null) {
+        _enableAutoUpdateCheck = (isAppStoreBuild ?? kIsAppStoreRuntime)
+            ? false
+            : (enableAutoUpdateCheck ?? (backend == null)) {
     _updateService = updateService ?? UpdateService(httpClient: _httpClient);
   }
 
@@ -260,7 +272,7 @@ class VaultController extends ChangeNotifier {
 
   Future<Directory> _resolveStorageDir() async {
     Directory? dir;
-    if (Platform.isMacOS) {
+    if (Platform.isMacOS && !isSandboxedMacAppStore) {
       final home = Platform.environment['HOME'];
       if (home != null && home.isNotEmpty) {
         dir = Directory('$home/.kuropass');
@@ -1172,6 +1184,9 @@ class VaultController extends ChangeNotifier {
   Future<List<String>> captureMacScreenAndDecodeQr() async {
     if (!Platform.isMacOS) {
       throw Exception('仅 macOS 支持框选屏幕二维码');
+    }
+    if (isSandboxedMacAppStore) {
+      throw Exception('App Store 沙箱版请使用摄像头扫码或从图片识别二维码');
     }
     final tmpPath =
         '${Directory.systemTemp.path}/kuropass_qr_snip_${DateTime.now().millisecondsSinceEpoch}.png';
@@ -2545,7 +2560,7 @@ class VaultController extends ChangeNotifier {
   }
 
   Future<UpdateReleaseInfo?> checkForUpdates({bool silent = false}) async {
-    if (checkingUpdate || _disposed) return updateInfo;
+    if (isAppStoreBuild || checkingUpdate || _disposed) return updateInfo;
     checkingUpdate = true;
     if (!silent) {
       updateError = null;

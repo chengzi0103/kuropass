@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:veyl_app/ffi/veyl_bridge.dart';
 import 'package:veyl_app/screens/home_shell.dart';
+import 'package:veyl_app/screens/tools_view.dart';
 import 'package:veyl_app/services/update_service.dart';
 import 'package:veyl_app/state/vault_controller.dart';
 
@@ -186,6 +187,51 @@ void main() {
     expect(find.byKey(const Key('update_available_banner')), findsNothing);
 
     await tester.pump(const Duration(seconds: 4));
+    ctrl.dispose();
+  });
+
+  testWidgets('App Store builds hide external update banner and download links',
+      (WidgetTester tester) async {
+    var manifestCalls = 0;
+    final client = MockClient((req) async {
+      if (req.url.path.endsWith('/latest.json')) {
+        manifestCalls += 1;
+        return http.Response(_sampleManifest(version: '9.9.9'), 200);
+      }
+      return http.Response('not found', 404);
+    });
+    final updateService = UpdateService(
+      httpClient: client,
+      currentVersion: '1.0.0',
+      platformKeyOverride: 'macos-arm64',
+    );
+    final ctrl = VaultController(
+      backend: _MinimalBackend(),
+      httpClient: client,
+      updateService: updateService,
+      enableAutoUpdateCheck: true,
+      isAppStoreBuild: true,
+      isSandboxedMacAppStore: true,
+    );
+    await ctrl.initialize();
+    await ctrl.checkForUpdates();
+
+    expect(manifestCalls, 0);
+    expect(ctrl.hasAvailableUpdate, isFalse);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ToolsView(controller: ctrl),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('app_store_updates_note')), findsOneWidget);
+    expect(find.byKey(const Key('check_updates_btn')), findsNothing);
+    expect(find.byKey(const Key('copy_update_download_btn')), findsNothing);
+    expect(find.byKey(const Key('copy_cli_update_btn')), findsNothing);
     ctrl.dispose();
   });
 }

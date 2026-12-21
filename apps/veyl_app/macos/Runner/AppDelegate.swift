@@ -9,7 +9,7 @@ class AppDelegate: FlutterAppDelegate {
 
   func setupDeepLinkChannel(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
-      name: "com.chenzi.kuropass/deeplink",
+      name: "com.kuropass.app/deeplink",
       binaryMessenger: messenger
     )
     channel.setMethodCallHandler { [weak self] call, result in

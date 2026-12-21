@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 class DeepLinkService {
-  static const MethodChannel _channel = MethodChannel('com.chenzi.kuropass/deeplink');
+  static const MethodChannel _channel = MethodChannel('com.kuropass.app/deeplink');
 
   final StreamController<String> _controller = StreamController<String>.broadcast();
   final String? _initialOverride;

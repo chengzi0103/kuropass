@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
+import 'app_store_config.dart';
+
 enum BiometricKind {
   none,
   faceId,
@@ -51,12 +53,12 @@ class LocalBiometricAuthService implements BiometricAuthService {
   final LocalAuthentication _auth = LocalAuthentication();
   final FlutterSecureStorage _storage = const FlutterSecureStorage(
     mOptions: MacOsOptions(
-      accountName: 'com.chenzi.kuropass',
-      usesDataProtectionKeychain: false,
+      accountName: kAppBundleId,
+      usesDataProtectionKeychain: kAppStoreBuildFlag,
       accessibility: KeychainAccessibility.unlocked_this_device,
     ),
     iOptions: IOSOptions(
-      accountName: 'com.chenzi.kuropass',
+      accountName: kAppBundleId,
       accessibility: KeychainAccessibility.unlocked_this_device,
     ),
   );

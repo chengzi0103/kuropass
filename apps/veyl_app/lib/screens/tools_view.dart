@@ -271,7 +271,7 @@ class _ToolsViewState extends State<ToolsView> {
                         hasLocalVault: true,
                       ),
                       icon: const Icon(Icons.restart_alt, size: 17),
-                      label: const Text('忘记密码 / 重置账号'),
+                      label: const Text('忘记密码 / 注销删除账号 (Delete Account)'),
                     ),
                   ],
                 ),
@@ -483,7 +483,7 @@ class _ToolsViewState extends State<ToolsView> {
                     ),
                     Chip(
                       label: Text(
-                        ctrl.updateInfo == null
+                        ctrl.isAppStoreBuild || ctrl.updateInfo == null
                             ? '当前 v${ctrl.currentAppVersion}'
                             : (ctrl.updateInfo!.hasUpdate
                                 ? '可更新 v${ctrl.updateInfo!.latestVersion}'
@@ -494,73 +494,84 @@ class _ToolsViewState extends State<ToolsView> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  '所有桌面、移动端、Chrome 扩展与 CLI 更新均通过 SHA-256 校验清单分发；CLI 可直接运行 `kuropass update` 原地原子升级。',
-                  style: TextStyle(fontSize: 12, color: muted),
-                ),
-                if (ctrl.updateInfo != null) ...[
-                  const SizedBox(height: 10),
-                  if (ctrl.updateInfo!.notes?.isNotEmpty == true)
+                if (ctrl.isAppStoreBuild)
+                  Text(
+                    '通过 App Store 自动接收安全更新（Updates are delivered via the App Store）。',
+                    key: const Key('app_store_updates_note'),
+                    style: TextStyle(fontSize: 12, color: muted),
+                  )
+                else ...[
+                  Text(
+                    '所有桌面、移动端、Chrome 扩展与 CLI 更新均通过 SHA-256 校验清单分发；CLI 可直接运行 `kuropass update` 原地原子升级。',
+                    style: TextStyle(fontSize: 12, color: muted),
+                  ),
+                  if (ctrl.updateInfo != null) ...[
+                    const SizedBox(height: 10),
+                    if (ctrl.updateInfo!.notes?.isNotEmpty == true)
+                      Text(
+                        ctrl.updateInfo!.notes!,
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    if (ctrl.updateInfo!.sha256?.isNotEmpty == true) ...[
+                      const SizedBox(height: 6),
+                      SelectableText(
+                        'SHA-256: ${ctrl.updateInfo!.sha256}',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11.5,
+                          color: muted,
+                        ),
+                      ),
+                    ],
+                  ],
+                  if (ctrl.updateError != null) ...[
+                    const SizedBox(height: 8),
                     Text(
-                      ctrl.updateInfo!.notes!,
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
-                  if (ctrl.updateInfo!.sha256?.isNotEmpty == true) ...[
-                    const SizedBox(height: 6),
-                    SelectableText(
-                      'SHA-256: ${ctrl.updateInfo!.sha256}',
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 11.5,
-                        color: muted,
+                      ctrl.updateError!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: VeylColors.dangerFg,
                       ),
                     ),
                   ],
-                ],
-                if (ctrl.updateError != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    ctrl.updateError!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: VeylColors.dangerFg,
-                    ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        key: const Key('check_updates_btn'),
+                        onPressed: ctrl.checkingUpdate
+                            ? null
+                            : () => ctrl.checkForUpdates(),
+                        icon: const Icon(
+                          Icons.system_update_alt_outlined,
+                          size: 17,
+                        ),
+                        label: Text(ctrl.checkingUpdate ? '检查中...' : '检查更新'),
+                      ),
+                      OutlinedButton.icon(
+                        key: const Key('copy_update_download_btn'),
+                        onPressed: () => ctrl.copyPublicText(
+                          ctrl.updateInfo?.downloadUrl ??
+                              'https://kuropass.com/downloads.html',
+                          label: '下载链接',
+                        ),
+                        icon: const Icon(Icons.link, size: 17),
+                        label: const Text('复制下载链接'),
+                      ),
+                      OutlinedButton.icon(
+                        key: const Key('copy_cli_update_btn'),
+                        onPressed: () => ctrl.copyPublicText(
+                          'kuropass update',
+                          label: 'CLI 升级命令',
+                        ),
+                        icon: const Icon(Icons.terminal, size: 17),
+                        label: const Text('复制 CLI 升级命令'),
+                      ),
+                    ],
                   ),
                 ],
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.tonalIcon(
-                      key: const Key('check_updates_btn'),
-                      onPressed: ctrl.checkingUpdate
-                          ? null
-                          : () => ctrl.checkForUpdates(),
-                      icon: const Icon(Icons.system_update_alt_outlined, size: 17),
-                      label: Text(ctrl.checkingUpdate ? '检查中...' : '检查更新'),
-                    ),
-                    OutlinedButton.icon(
-                      key: const Key('copy_update_download_btn'),
-                      onPressed: () => ctrl.copyPublicText(
-                        ctrl.updateInfo?.downloadUrl ??
-                            'https://kuropass.com/downloads.html',
-                        label: '下载链接',
-                      ),
-                      icon: const Icon(Icons.link, size: 17),
-                      label: const Text('复制下载链接'),
-                    ),
-                    OutlinedButton.icon(
-                      key: const Key('copy_cli_update_btn'),
-                      onPressed: () => ctrl.copyPublicText(
-                        'kuropass update',
-                        label: 'CLI 升级命令',
-                      ),
-                      icon: const Icon(Icons.terminal, size: 17),
-                      label: const Text('复制 CLI 升级命令'),
-                    ),
-                  ],
-                ),
               ],
             ),
           ),

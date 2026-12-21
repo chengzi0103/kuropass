@@ -36,7 +36,8 @@ class _SyncMigrationViewState extends State<SyncMigrationView> {
   String? _sshError;
 
   bool get _isDesktop =>
-      Platform.isMacOS || Platform.isLinux || Platform.isWindows;
+      (Platform.isMacOS || Platform.isLinux || Platform.isWindows) &&
+      !widget.controller.isSandboxedMacAppStore;
 
   @override
   void initState() {
