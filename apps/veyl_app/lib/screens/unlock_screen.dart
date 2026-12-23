@@ -28,7 +28,7 @@ class _UnlockScreenState extends State<UnlockScreen> {
   final _hintCtrl = TextEditingController();
 
   bool _joinSyncMode = false;
-  bool _cloudRegister = true;
+  bool _cloudRegister = false;
   bool _autoRecoveryCode = true;
   bool _enableBiometricAfterUnlock = false;
   bool _revealHint = false;
@@ -426,7 +426,7 @@ class _UnlockScreenState extends State<UnlockScreen> {
                           key: const Key('register_cloud_switch'),
                           contentPadding: EdgeInsets.zero,
                           title: const Text(
-                            '启用云端零知识同步注册（推荐）',
+                            '启用云端零知识同步注册（可选）',
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,

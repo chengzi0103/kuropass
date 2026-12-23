@@ -1,3 +1,142 @@
+import 'dart:typed_data';
+
+const int kMaxFileBytes = 10 * 1024 * 1024;
+const int kMaxTotalFileBytes = 50 * 1024 * 1024;
+
+String formatByteSize(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+}
+
+class FileAttachmentInfo {
+  final String blobId;
+  final String fileName;
+  final String mimeType;
+  final int sizeBytes;
+  final String sha256Hex;
+  final int createdAt;
+
+  const FileAttachmentInfo({
+    required this.blobId,
+    required this.fileName,
+    required this.mimeType,
+    required this.sizeBytes,
+    this.sha256Hex = '',
+    this.createdAt = 0,
+  });
+
+  factory FileAttachmentInfo.fromJson(Map<String, dynamic> j) =>
+      FileAttachmentInfo(
+        blobId: j['blob_id'] as String,
+        fileName: j['file_name'] as String? ?? 'file',
+        mimeType: j['mime_type'] as String? ?? 'application/octet-stream',
+        sizeBytes: (j['size_bytes'] as num?)?.toInt() ?? 0,
+        sha256Hex: j['sha256_hex'] as String? ?? '',
+        createdAt: (j['created_at'] as num?)?.toInt() ?? 0,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'blob_id': blobId,
+        'file_name': fileName,
+        'mime_type': mimeType,
+        'size_bytes': sizeBytes,
+        'sha256_hex': sha256Hex,
+        'created_at': createdAt,
+      };
+
+  String get formattedSize => formatByteSize(sizeBytes);
+
+  bool get isImage => mimeType.toLowerCase().startsWith('image/');
+
+  bool get isTextPreviewable {
+    final m = mimeType.toLowerCase();
+    if (m.startsWith('text/')) return true;
+    if (const {
+      'application/json',
+      'application/yaml',
+      'application/toml',
+      'application/xml',
+      'application/x-pem-file',
+      'application/x-x509-ca-cert',
+    }.contains(m)) {
+      return true;
+    }
+    final lower = fileName.toLowerCase();
+    for (final ext in const [
+      '.pem',
+      '.key',
+      '.crt',
+      '.cer',
+      '.pub',
+      '.json',
+      '.yaml',
+      '.yml',
+      '.toml',
+      '.env',
+      '.txt',
+      '.md',
+      '.csv',
+      '.xml',
+      '.conf',
+      '.cfg',
+      '.ini',
+      '.sh',
+      '.sql',
+    ]) {
+      if (lower.endsWith(ext)) return true;
+    }
+    return false;
+  }
+}
+
+class StorageUsage {
+  final int usedBytes;
+  final int maxTotalBytes;
+  final int maxFileBytes;
+  final int fileCount;
+
+  const StorageUsage({
+    this.usedBytes = 0,
+    this.maxTotalBytes = kMaxTotalFileBytes,
+    this.maxFileBytes = kMaxFileBytes,
+    this.fileCount = 0,
+  });
+
+  factory StorageUsage.fromJson(Map<String, dynamic> j) => StorageUsage(
+        usedBytes: (j['used_bytes'] as num?)?.toInt() ?? 0,
+        maxTotalBytes:
+            (j['max_total_bytes'] as num?)?.toInt() ?? kMaxTotalFileBytes,
+        maxFileBytes: (j['max_file_bytes'] as num?)?.toInt() ?? kMaxFileBytes,
+        fileCount: (j['file_count'] as num?)?.toInt() ?? 0,
+      );
+
+  int get remainingBytes => (maxTotalBytes - usedBytes).clamp(0, maxTotalBytes);
+
+  double get ratio =>
+      maxTotalBytes <= 0 ? 0.0 : (usedBytes / maxTotalBytes).clamp(0.0, 1.0);
+
+  String get formattedUsed => formatByteSize(usedBytes);
+  String get formattedMaxTotal => formatByteSize(maxTotalBytes);
+  String get formattedMaxFile => formatByteSize(maxFileBytes);
+}
+
+class PickedLocalFile {
+  final String fileName;
+  final String? path;
+  final Uint8List? bytes;
+  final int sizeBytes;
+  final String? mimeType;
+
+  const PickedLocalFile({
+    required this.fileName,
+    this.path,
+    this.bytes,
+    required this.sizeBytes,
+    this.mimeType,
+  });
+}
+
 class VaultStatus {
   final bool initialized;
   final bool unlocked;
@@ -89,6 +228,24 @@ class ItemSummary {
 
   bool get isSshHost => tags.contains('ssh-host');
 
+  String? get effectiveProject {
+    final p = project?.trim();
+    if (p != null && p.isNotEmpty) return p;
+    if (gitRepos.isNotEmpty) {
+      var r = gitRepos.first.trim();
+      while (r.endsWith('/')) {
+        r = r.substring(0, r.length - 1);
+      }
+      if (r.endsWith('.git')) {
+        r = r.substring(0, r.length - 4);
+      }
+      final idx = r.lastIndexOf('/');
+      final tail = (idx >= 0 ? r.substring(idx + 1) : r).trim();
+      if (tail.isNotEmpty) return tail;
+    }
+    return null;
+  }
+
   String get kindLabel {
     if (isSshHost) return 'SSH 账户';
     return switch (kind) {
@@ -105,73 +262,94 @@ class ItemSummary {
   }
 }
 
-class AuditEntry {
-  final int seq;
-  final String eventId;
-  final int ts;
-  final String actor;
-  final String eventType;
-  final String? itemId;
-  final String? targetHost;
-  final String? httpMethod;
-  final String? httpPath;
-  final int? statusCode;
-  final String detailJson;
+class ProjectGroup {
+  final String? projectName;
+  final List<ItemSummary> items;
+  final List<String> gitRepos;
+  final Map<String, int> envCounts;
+  final Map<String, int> kindCounts;
 
-  const AuditEntry({
-    required this.seq,
-    required this.eventId,
-    required this.ts,
-    required this.actor,
-    required this.eventType,
-    this.itemId,
-    this.targetHost,
-    this.httpMethod,
-    this.httpPath,
-    this.statusCode,
-    required this.detailJson,
+  const ProjectGroup({
+    required this.projectName,
+    required this.items,
+    this.gitRepos = const [],
+    this.envCounts = const {},
+    this.kindCounts = const {},
   });
 
-  factory AuditEntry.fromJson(Map<String, dynamic> j) => AuditEntry(
-        seq: (j['seq'] as num).toInt(),
-        eventId: j['event_id'] as String,
-        ts: (j['ts'] as num).toInt(),
-        actor: j['actor'] as String,
-        eventType: j['event_type'] as String,
-        itemId: j['item_id'] as String?,
-        targetHost: j['target_host'] as String?,
-        httpMethod: j['http_method'] as String?,
-        httpPath: j['http_path'] as String?,
-        statusCode: (j['status_code'] as num?)?.toInt(),
-        detailJson: j['detail_json'] as String? ?? '{}',
-      );
+  bool get isUnassigned => projectName == null;
+  String get displayName => projectName ?? '未归类';
+  String get key => projectName?.toLowerCase() ?? '__unassigned__';
+  String? get primaryRepo => gitRepos.isEmpty ? null : gitRepos.first;
+  String get shareTarget => primaryRepo ?? displayName;
+
+  static List<ProjectGroup> groupItems(List<ItemSummary> items) {
+    final buckets = <String, _ProjectBucket>{};
+    _ProjectBucket? unassigned;
+
+    for (final item in items) {
+      final eff = item.effectiveProject;
+      if (eff == null || eff.isEmpty) {
+        unassigned ??= _ProjectBucket(null);
+        unassigned.add(item, isExplicit: false);
+      } else {
+        final normKey = eff.toLowerCase();
+        final bucket = buckets.putIfAbsent(normKey, () => _ProjectBucket(eff));
+        final hasExplicit = item.project != null && item.project!.trim().isNotEmpty;
+        bucket.add(item, isExplicit: hasExplicit, candidateName: eff);
+      }
+    }
+
+    final named = buckets.values.map((b) => b.build()).toList()
+      ..sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+    if (unassigned != null && unassigned.items.isNotEmpty) {
+      named.add(unassigned.build());
+    }
+    return named;
+  }
 }
 
-class RawCiphertextBlob {
-  final String itemId;
-  final String vaultId;
-  final int revision;
-  final String nonceHex;
-  final String ciphertextPrefixHex;
-  final int ciphertextBytes;
+class _ProjectBucket {
+  String? name;
+  bool _hasExplicitName = false;
+  final List<ItemSummary> items = [];
+  final Set<String> _repos = {};
+  final Map<String, int> _envCounts = {};
+  final Map<String, int> _kindCounts = {};
 
-  const RawCiphertextBlob({
-    required this.itemId,
-    required this.vaultId,
-    required this.revision,
-    required this.nonceHex,
-    required this.ciphertextPrefixHex,
-    required this.ciphertextBytes,
-  });
+  _ProjectBucket(this.name);
 
-  factory RawCiphertextBlob.fromJson(Map<String, dynamic> j) => RawCiphertextBlob(
-        itemId: j['item_id'] as String,
-        vaultId: j['vault_id'] as String,
-        revision: (j['revision'] as num).toInt(),
-        nonceHex: j['nonce_hex'] as String,
-        ciphertextPrefixHex: j['ciphertext_prefix_hex'] as String,
-        ciphertextBytes: (j['ciphertext_bytes'] as num).toInt(),
-      );
+  void add(
+    ItemSummary item, {
+    required bool isExplicit,
+    String? candidateName,
+  }) {
+    if (candidateName != null && isExplicit && !_hasExplicitName) {
+      name = candidateName;
+      _hasExplicitName = true;
+    }
+    items.add(item);
+    for (final repo in item.gitRepos) {
+      final clean = repo.trim();
+      if (clean.isNotEmpty) _repos.add(clean);
+    }
+    final e = item.env?.trim().toLowerCase();
+    if (e != null && e.isNotEmpty) {
+      _envCounts[e] = (_envCounts[e] ?? 0) + 1;
+    }
+    _kindCounts[item.kind] = (_kindCounts[item.kind] ?? 0) + 1;
+  }
+
+  ProjectGroup build() {
+    final sortedRepos = _repos.toList()..sort();
+    return ProjectGroup(
+      projectName: name,
+      items: List.unmodifiable(items),
+      gitRepos: List.unmodifiable(sortedRepos),
+      envCounts: Map.unmodifiable(_envCounts),
+      kindCounts: Map.unmodifiable(_kindCounts),
+    );
+  }
 }
 
 class GeneratorDraft {
@@ -242,28 +420,39 @@ class ApprovalChallenge {
 
 class DaemonHealth {
   final bool online;
+  final bool unlocked;
+  final String source;
   final int routesCount;
   final int pendingApprovals;
   final int activeLeases;
   final int totalRequests;
   final int blockedExfils;
+  final int reloadSeq;
 
   const DaemonHealth({
     required this.online,
+    this.unlocked = false,
+    this.source = '',
     this.routesCount = 0,
     this.pendingApprovals = 0,
     this.activeLeases = 0,
     this.totalRequests = 0,
     this.blockedExfils = 0,
+    this.reloadSeq = 0,
   });
+
+  bool get isEmbedded => source == 'kuropass-app';
 
   factory DaemonHealth.fromJson(Map<String, dynamic> j) => DaemonHealth(
         online: true,
+        unlocked: j['unlocked'] as bool? ?? false,
+        source: j['source'] as String? ?? '',
         routesCount: (j['routes_count'] as num?)?.toInt() ?? 0,
         pendingApprovals: (j['pending_approvals'] as num?)?.toInt() ?? 0,
         activeLeases: (j['active_leases'] as num?)?.toInt() ?? 0,
         totalRequests: (j['total_requests'] as num?)?.toInt() ?? 0,
         blockedExfils: (j['blocked_exfils'] as num?)?.toInt() ?? 0,
+        reloadSeq: (j['reload_seq'] as num?)?.toInt() ?? 0,
       );
 }
 

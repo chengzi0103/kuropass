@@ -227,6 +227,16 @@ body {
   font-family: ui-monospace, monospace;
   font-size: 12px;
   margin: 8px 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  text-decoration: none;
 }
 
 .tabs {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/biometric_auth_service.dart';
+import '../services/build_features.dart';
 import '../state/vault_controller.dart';
 import '../theme/veyl_theme.dart';
 import '../widgets/change_password_sheet.dart';
@@ -24,7 +25,7 @@ class _ToolsViewState extends State<ToolsView> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      widget.controller.refreshInspectorAndDrafts();
+      widget.controller.refreshDrafts();
     });
   }
 
@@ -190,10 +191,10 @@ class _ToolsViewState extends State<ToolsView> {
                     ctrl.biometricCapability.kind == BiometricKind.faceId
                         ? Icons.face_outlined
                         : Icons.fingerprint,
-                    color: VeylColors.cobalt,
+                    color: VeylTheme.accentOf(context),
                   ),
                   title: const Text(
-                    '生物识别快速登录（iPhone Face ID / Mac Touch ID）',
+                    '生物识别快速解锁（Face ID / Touch ID）',
                     style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
@@ -297,7 +298,7 @@ class _ToolsViewState extends State<ToolsView> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '每次生成自动加密写入本机 `generator_drafts` 历史，解决传统密码库忘记点击保存导致账号锁死痛点',
+                  '每次生成的密码会自动加密保存历史记录，防止忘记保存',
                   style: TextStyle(fontSize: 12, color: muted),
                 ),
                 const SizedBox(height: 12),
@@ -341,7 +342,7 @@ class _ToolsViewState extends State<ToolsView> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: VeylColors.cobaltSoft,
+                      color: VeylTheme.accentSoftOf(context),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
@@ -349,11 +350,11 @@ class _ToolsViewState extends State<ToolsView> {
                         Expanded(
                           child: SelectableText(
                             _generated!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'monospace',
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: VeylColors.cobalt,
+                              color: VeylTheme.accentOf(context),
                             ),
                           ),
                         ),
@@ -362,10 +363,10 @@ class _ToolsViewState extends State<ToolsView> {
                             _generated!,
                             label: '生成密码',
                           ),
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.copy,
                             size: 18,
-                            color: VeylColors.cobalt,
+                            color: VeylTheme.accentOf(context),
                           ),
                         ),
                       ],
@@ -452,11 +453,6 @@ class _ToolsViewState extends State<ToolsView> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  '本地数据库: ${ctrl.status.dbPath}',
-                  style: TextStyle(fontSize: 11.5, color: muted),
-                ),
               ],
             ),
           ),
@@ -483,7 +479,7 @@ class _ToolsViewState extends State<ToolsView> {
                     ),
                     Chip(
                       label: Text(
-                        ctrl.isAppStoreBuild || ctrl.updateInfo == null
+                        !kEnableSelfUpdate || ctrl.updateInfo == null
                             ? '当前 v${ctrl.currentAppVersion}'
                             : (ctrl.updateInfo!.hasUpdate
                                 ? '可更新 v${ctrl.updateInfo!.latestVersion}'
@@ -494,13 +490,7 @@ class _ToolsViewState extends State<ToolsView> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                if (ctrl.isAppStoreBuild)
-                  Text(
-                    '通过 App Store 自动接收安全更新（Updates are delivered via the App Store）。',
-                    key: const Key('app_store_updates_note'),
-                    style: TextStyle(fontSize: 12, color: muted),
-                  )
-                else ...[
+                if (kEnableSelfUpdate) ...[
                   Text(
                     '所有桌面、移动端、Chrome 扩展与 CLI 更新均通过 SHA-256 校验清单分发；CLI 可直接运行 `kuropass update` 原地原子升级。',
                     style: TextStyle(fontSize: 12, color: muted),
@@ -544,10 +534,7 @@ class _ToolsViewState extends State<ToolsView> {
                         onPressed: ctrl.checkingUpdate
                             ? null
                             : () => ctrl.checkForUpdates(),
-                        icon: const Icon(
-                          Icons.system_update_alt_outlined,
-                          size: 17,
-                        ),
+                        icon: const Icon(Icons.system_update_alt_outlined, size: 17),
                         label: Text(ctrl.checkingUpdate ? '检查中...' : '检查更新'),
                       ),
                       OutlinedButton.icon(
@@ -571,7 +558,11 @@ class _ToolsViewState extends State<ToolsView> {
                       ),
                     ],
                   ),
-                ],
+                ] else
+                  Text(
+                    '已安装最新稳定版本。',
+                    style: TextStyle(fontSize: 12, color: muted),
+                  ),
               ],
             ),
           ),

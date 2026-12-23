@@ -3,23 +3,23 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2SKD Zero-Plaintext Password Manager Security Architecture · KuroPass</title>
-  <meta name="description" content="Inspect KuroPass cryptography: Argon2id m=64 MiB, 128-bit 2SKD VL1 SecretKey, HKDF-SHA256 domain separation, AAD-bound XChaCha20-Poly1305, and proxy guardrails." />
+  <title>Argon2id Zero-Plaintext Password Manager Security Architecture · KuroPass</title>
+  <meta name="description" content="Inspect KuroPass cryptography: password-only Argon2id (64 MiB), HKDF-SHA256 domain separation, AAD-bound XChaCha20-Poly1305, offline KPR1 recovery, and proxy guardrails." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://kuropass.com/security.html" />
   <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms.txt" />
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="KuroPass" />
   <meta property="og:locale" content="en_US" />
-  <meta property="og:title" content="2SKD Zero-Plaintext Password Manager Security Architecture · KuroPass" />
+  <meta property="og:title" content="Argon2id Zero-Plaintext Password Manager Security Architecture · KuroPass" />
   <meta property="og:description" content="Argon2id (64 MiB), domain-separated HKDF-SHA256, AAD-bound XChaCha20-Poly1305, and Rust performance guarantees." />
   <meta property="og:url" content="https://kuropass.com/security.html" />
   <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="KuroPass 2SKD Cryptography and Zero-Plaintext Threat Model" />
+  <meta property="og:image:alt" content="KuroPass Argon2id Cryptography and Zero-Plaintext Threat Model" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="2SKD Zero-Plaintext Security Architecture · KuroPass" />
+  <meta name="twitter:title" content="Argon2id Zero-Plaintext Security Architecture · KuroPass" />
   <meta name="twitter:description" content="Client-side XChaCha20-Poly1305 envelopes, Argon2id 64 MiB KDF, and anti-exfiltration policy simulator." />
   <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
   <link rel="icon" type="image/png" href="favicon.png" />
@@ -31,7 +31,7 @@
       {
         "@type": "TechArticle",
         "headline": "Zero-plaintext password manager architecture & threat model",
-        "description": "Technical specification of KuroPass 2SKD derivation, HKDF isolation, AAD-bound XChaCha20-Poly1305, and outbound proxy policy enforcement.",
+        "description": "Technical specification of KuroPass password-only Argon2id (64 MiB) derivation, HKDF-SHA256 isolation, AAD-bound XChaCha20-Poly1305, offline KPR1 recovery, and outbound proxy policy enforcement.",
         "url": "https://kuropass.com/security.html",
         "author": { "@type": "Organization", "name": "KuroPass" },
         "publisher": { "@type": "Organization", "name": "KuroPass", "url": "https://kuropass.com/" }
@@ -136,22 +136,21 @@ titles / URIs / rules encrypted inside ciphertext</pre>
       <div class="wrap sheet-stack">
         <section aria-labelledby="kdfTitle">
           <div class="highlights-head reveal">
-            <h2 id="kdfTitle" class="section-heading" data-i18n="sec.sec.kdf">2SKD dual-secret key hierarchy</h2>
+            <h2 id="kdfTitle" class="section-heading" data-i18n="sec.sec.kdf">Password-only zero-knowledge key hierarchy</h2>
           </div>
 
           <div class="grid-3">
             <article class="surface-card reveal">
-              <h3 data-i18n="sec.kdf.1t">Two independent secrets</h3>
-              <p data-i18n="sec.kdf.1d">Combines Argon2id(MasterPassword, m=64 MiB, t=3, p=4) with an offline 128-bit Crockford Base32 VL1 SecretKey.</p>
+              <h3 data-i18n="sec.kdf.1t">Memory-hard KDF &amp; KPR1 recovery</h3>
+              <p data-i18n="sec.kdf.1d">Derives keys from MasterPassword via Argon2id (m=64 MiB, t=3, p=4) with a hard downgrade floor and optional 128-bit KPR1 offline recovery code.</p>
               <div data-ui class="ui-bento-inner">
                 <div class="ui-head">
                   <span class="ui-title">Input Key Material</span>
                   <span class="ui-tag ui-tag-cobalt">Argon2id v0x13</span>
                 </div>
                 <pre class="ui-code">crate:  argon2 (m=65536 KiB, t=3, p=4)
-salt:   HKDF(acct_salt, email, "mp-salt")
-sk_raw: VL1-XXXXXX-XXXXXX-XXXXX (CRC-8)
-ikm:    Argon2id(MP) || HKDF(SK_raw)
+salt:   HKDF(acct_salt, email, "veyl:v1:mp-salt")
+kpr1:   KPR1-XXXXXX-... (128-bit, CRC-7 offline)
 floor:  rejects relay params &lt; baseline</pre>
                 <div class="ui-head">
                   <span class="ui-sub">Anti-KDF Downgrade</span>
@@ -169,8 +168,8 @@ floor:  rejects relay params &lt; baseline</pre>
                   <span class="ui-tag ui-tag-ok">AUK Never Sent</span>
                 </div>
                 <pre class="ui-code">crate:  hkdf + sha2 (domain-separated)
-auk:    HKDF(IKM, salt, "veyl:v1:auk")
-auth:   HKDF(IKM, salt, "veyl:v1:server-auth")
+auk:    HKDF(IKM, salt, "veyl:v1:auk-mp")
+auth:   HKDF(IKM, salt, "veyl:v1:server-auth-mp")
 relay:  stores Argon2id(ServerAuthKey) only
 proof:  compromised relay cannot derive AUK</pre>
                 <div class="ui-head">
@@ -370,7 +369,7 @@ aad = account_id || keyset_version || canonical(kdf_params)
       </div>
       <div class="footer-bottom">
         <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
-        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+        <span>Argon2id · KPR1 · XChaCha20-Poly1305</span>
       </div>
     </div>
   </footer>

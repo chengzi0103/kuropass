@@ -2,7 +2,7 @@
 
 > Open-core Rust zero-plaintext password manager, developer secrets vault, and AI agent secrets gateway for macOS, iOS, Android, Windows, Chrome MV3 browsers, and CLI/MCP coding assistants. Notice: KuroPass (`kuropass.com`) is an independent open-source security/secrets product and is unrelated to Kuro Games' gaming account portal ("Kuro Pass").
 
-KuroPass stores passwords, Passkeys (WebAuthn ES256), TOTP 2FA codes, `.env` API secrets, and SSH keys inside AAD-bound `XChaCha20-Poly1305` ciphertexts derived via `Argon2id` (`m=64 MiB`, `t=3`, `p=4`), `HKDF-SHA256`, and optional 2SKD 128-bit offline `VL1` SecretKey protection. Unlike cloud-only proprietary vaults or heavy Electron desktop apps, the shared 9-crate Rust core runs a `< 20 MB` daemon, decrypts 5,000 items in `< 10 ms`, supports self-hostable zero-knowledge sync (`sync.kuropass.com` / `veyl-relay`), and keeps API credentials out of LLM context windows via `veyl_ph_` handles and a local RAM-only proxy (`127.0.0.1:4789`).
+KuroPass stores passwords, Passkeys (WebAuthn ES256), TOTP 2FA codes, `.env` API secrets, and SSH keys inside AAD-bound `XChaCha20-Poly1305` ciphertexts derived via `Argon2id` (`m=64 MiB`, `t=3`, `p=4`) and `HKDF-SHA256`, with a client-enforced KDF downgrade floor and optional 128-bit offline `KPR1` recovery codes. Unlike cloud-only proprietary vaults or heavy Electron desktop apps, the shared 9-crate Rust core runs a `< 20 MB` daemon, decrypts 5,000 items in `< 10 ms`, supports self-hostable zero-knowledge sync (`sync.kuropass.com` / `veyl-relay`), and keeps API credentials out of LLM context windows via `veyl_ph_` handles and a local RAM-only proxy (`127.0.0.1:4789`).
 
 ## Core Pages & Guides
 - [Home (English)](https://kuropass.com/): Product overview, interactive 4-mode architecture preview, Bento capabilities, and FAQ.
@@ -14,7 +14,7 @@ KuroPass stores passwords, Passkeys (WebAuthn ES256), TOTP 2FA codes, `.env` API
 - [Password Manager FAQ](https://kuropass.com/faq.html): 16 concise answers covering encryption, passkeys, 2FA, AI agent safety, offline recovery (`KPR1`), `.kuroshare`, and platform downloads.
 
 ## Technical Reference & Releases
-- [Security Architecture](https://kuropass.com/security.html): 2SKD derivation, domain-separated HKDF, AAD anti-rollback, `veyl-policy` simulator, and Rust performance budgets.
+- [Security Architecture](https://kuropass.com/security.html): Password-only Argon2id + KPR1 recovery, domain-separated HKDF, AAD anti-rollback, `veyl-policy` simulator, and Rust performance budgets.
 - [CLI & MCP Reference](https://kuropass.com/docs.html): `kuropass` CLI subcommands, `< 0.5 ms` Git worktree TOFU binding, explicit reverse proxy vs CONNECT guardrails, and stdio MCP setup.
 - [Client Downloads & Checksums](https://kuropass.com/downloads.html): Verified `v1.0.0` releases — macOS Apple Silicon Desktop (`12.5 MB`) & CLI (`14.7 MB`), Linux x86_64 Desktop (`19.5 MB`) & CLI (`16.6 MB`), Windows x64 (`30.1 MB`), Android arm64 (`41.2 MB`), Chrome/Edge/Brave MV3 extension (`33 KB`), and iOS source build.
 - [Zero-Knowledge Sync Relay](https://kuropass.com/sync.html): Live `sync.kuropass.com` relay protocol endpoints, QR `#fragment` isolation, 30s auto-sync, and self-hosting with `veyl-relay`.

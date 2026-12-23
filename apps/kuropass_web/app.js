@@ -788,6 +788,94 @@
     renderPricing();
   }
 
+  // ==================== COMPARE PAGE INTERACTIONS ====================
+  function initComparePage() {
+    const root = document.querySelector("[data-compare-root]");
+    if (!root) return;
+
+    const isZh = (root.dataset.compareLang || document.documentElement.lang || "")
+      .toLowerCase()
+      .startsWith("zh");
+
+    const scenarioBtns = [...root.querySelectorAll("[data-scenario-btn]")];
+    const scenarioPanels = [...root.querySelectorAll("[data-scenario-panel]")];
+    const tablist = root.querySelector(".compare-scenario-tabs");
+
+    function activateScenario(key, focusBtn = false) {
+      for (const btn of scenarioBtns) {
+        const active = btn.dataset.scenarioBtn === key;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+        btn.tabIndex = active ? 0 : -1;
+        if (active && focusBtn) btn.focus();
+      }
+      for (const panel of scenarioPanels) {
+        const active = panel.dataset.scenarioPanel === key;
+        panel.classList.toggle("hidden", !active);
+      }
+    }
+
+    if (scenarioBtns.length && scenarioPanels.length) {
+      for (const btn of scenarioBtns) {
+        btn.addEventListener("click", () => {
+          activateScenario(btn.dataset.scenarioBtn || "");
+        });
+      }
+
+      if (tablist) {
+        tablist.addEventListener("keydown", (e) => {
+          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+          const idx = scenarioBtns.findIndex((b) => b.classList.contains("is-active"));
+          if (idx < 0) return;
+          e.preventDefault();
+          const step = e.key === "ArrowRight" ? 1 : -1;
+          const next = scenarioBtns[(idx + step + scenarioBtns.length) % scenarioBtns.length];
+          if (next) activateScenario(next.dataset.scenarioBtn || "", true);
+        });
+      }
+
+      const initialBtn = scenarioBtns.find((b) => b.classList.contains("is-active")) || scenarioBtns[0];
+      if (initialBtn) activateScenario(initialBtn.dataset.scenarioBtn || "");
+    }
+
+    const filterBtns = [...root.querySelectorAll("[data-matrix-filter]")];
+    const dataRows = [...root.querySelectorAll("tbody tr[data-cat]")];
+    const groupRows = [...root.querySelectorAll("tbody tr.compare-group-row[data-group-cat]")];
+    const countEl = root.querySelector("[data-matrix-count]");
+
+    function applyMatrixFilter(cat) {
+      let visible = 0;
+      for (const row of dataRows) {
+        const show = cat === "all" || row.dataset.cat === cat;
+        row.classList.toggle("is-filtered-out", !show);
+        if (show) visible += 1;
+      }
+      for (const grow of groupRows) {
+        const show = cat === "all" || grow.dataset.groupCat === cat;
+        grow.classList.toggle("is-filtered-out", !show);
+      }
+      for (const btn of filterBtns) {
+        const active = btn.dataset.matrixFilter === cat;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      }
+      if (countEl) {
+        countEl.textContent = isZh
+          ? `当前显示 ${visible} / ${dataRows.length} 项工程维度`
+          : `Showing ${visible} of ${dataRows.length} dimensions`;
+      }
+    }
+
+    if (filterBtns.length && dataRows.length) {
+      for (const btn of filterBtns) {
+        btn.addEventListener("click", () => {
+          applyMatrixFilter(btn.dataset.matrixFilter || "all");
+        });
+      }
+      applyMatrixFilter("all");
+    }
+  }
+
   async function initDownloadsManifest() {
     if (document.body?.dataset?.page !== "dl") return;
     if (window.location.protocol === "file:") return;
@@ -874,6 +962,7 @@
   initOsDetect();
   initDocsScrollSpy();
   initPricingPage();
+  initComparePage();
   initScrollReveals();
   initDownloadsManifest();
 

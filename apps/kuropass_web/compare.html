@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KuroPass vs 1Password vs Bitwarden vs KeePassXC (2026) · KuroPass</title>
-  <meta name="description" content="Compare KuroPass, 1Password, Bitwarden, and KeePassXC across encryption KDFs, open-source audits, daemon RAM footprint, zero-knowledge sync self-hosting, and AI agent secret isolation." />
+  <title>KuroPass Architecture vs 1Password, Bitwarden, KeePassXC &amp; Doppler · KuroPass</title>
+  <meta name="description" content="Deep architectural comparison across RAM-only AI agent proxy isolation, password-only Argon2id + KPR1 recovery, Git worktree TOFU binding, .kuroshare v2, and Fail-Open self-hosting." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://kuropass.com/compare.html" />
   <link rel="alternate" hreflang="en" href="https://kuropass.com/compare.html" />
@@ -15,16 +15,16 @@
   <meta property="og:site_name" content="KuroPass" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:locale:alternate" content="zh_CN" />
-  <meta property="og:title" content="KuroPass vs 1Password vs Bitwarden vs KeePassXC (2026)" />
-  <meta property="og:description" content="Technical comparison of password manager cryptography, native footprint, self-hosted sync, and RAM-only AI agent secret proxies." />
+  <meta property="og:title" content="KuroPass Architecture vs 1Password, Bitwarden, KeePassXC &amp; Doppler" />
+  <meta property="og:description" content="Interactive execution traces, 6 Rust subsystem deep dives, and an 18-dimension matrix comparing KuroPass against legacy password managers and secret wrappers." />
   <meta property="og:url" content="https://kuropass.com/compare.html" />
   <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="KuroPass vs 1Password vs Bitwarden vs KeePassXC Comparison" />
+  <meta property="og:image:alt" content="KuroPass Architecture Comparison vs 1Password, Bitwarden, KeePassXC, and Doppler" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="KuroPass vs 1Password vs Bitwarden vs KeePassXC" />
-  <meta name="twitter:description" content="Open-core Rust password manager compared fairly against 1Password, Bitwarden, and KeePassXC." />
+  <meta name="twitter:title" content="KuroPass Architecture vs 1Password, Bitwarden, KeePassXC &amp; Doppler" />
+  <meta name="twitter:description" content="Why encrypting vaults at rest isn't enough once AI coding agents run commands — verified directly against KuroPass's 9-crate Rust core." />
   <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="stylesheet" href="styles.css?v=11" />
@@ -33,9 +33,9 @@
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Article",
-        "headline": "KuroPass vs 1Password vs Bitwarden vs KeePassXC: 2026 Architecture Comparison",
-        "description": "Objective comparison of open-source licensing, Argon2id/2SKD encryption, Electron vs native Rust footprint, sync options, and AI agent secret protection.",
+        "@type": "TechArticle",
+        "headline": "KuroPass Architecture vs 1Password, Bitwarden, KeePassXC & Doppler / Infisical",
+        "description": "Deep architectural comparison grounded in the KuroPass Rust workspace: runtime proxy injection, strict host-gated HTTPS CONNECT, 4-stage policy engine, streaming 4-encoding redaction, password-only Argon2id + KPR1 recovery, Git worktree TOFU, .kuroshare v2, and Fail-Open open-core sovereignty.",
         "url": "https://kuropass.com/compare.html",
         "inLanguage": "en",
         "author": { "@type": "Organization", "name": "KuroPass" },
@@ -46,42 +46,66 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "What makes KuroPass different from 1Password?",
+            "name": "Why is encrypting passwords at rest no longer enough when AI coding agents run shell commands?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "1Password relies on proprietary closed-source clients and requires 1Password Cloud. KuroPass publishes its Rust cryptography and sync crates under MIT/Apache-2.0, encrypts local SQLite metadata (zero plaintext titles or URIs), supports self-hosting with veyl-relay, and adds RAM-only proxy injection for AI coding agents."
+              "text": "Traditional vaults protect secrets on disk, then decrypt raw keys directly into child environment variables via CLI wrappers like op run, bws run, or .env loaders. Any coding agent that inspects process.env, logs stack traces, or follows prompt injection can leak those live credentials into LLM transcripts or external hosts. KuroPass moves the zero-plaintext boundary inside the runtime by passing opaque veyl_ph_ handles and injecting real keys only inside local proxy RAM."
             }
           },
           {
             "@type": "Question",
-            "name": "Why switch from Bitwarden to KuroPass?",
+            "name": "How does KuroPass HTTPS CONNECT avoid breaking certificate pinning or inspecting unrelated browsing traffic?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Bitwarden offers broad open-source compatibility across an Electron desktop wrapper and managed/self-hosted servers. KuroPass targets teams and developers wanting a lighter native Rust daemon (< 20 MB RSS), sub-0.5 ms Git worktree auto-binding without .env files, split-channel .kuroshare archives, and zero-plaintext MCP tools."
+              "text": "KuroPass supports an explicit reverse proxy (/r/<alias>) with zero Root CA needed for standard SDKs like OpenAI, Anthropic, Stripe, and GitHub. When HTTPS CONNECT forward proxy mode is enabled, veyl-proxy checks whether the target authority matches an active secret's allowed_hosts list. Non-allowlisted domains pass through as a blind TCP tunnel with zero TLS interception."
             }
           },
           {
             "@type": "Question",
-            "name": "How does KuroPass compare to KeePassXC?",
+            "name": "How does KuroPass handle password recovery without 1Password's mandatory 34-character Secret Key?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "KeePassXC excels at pure offline local .kdbx sovereignty synced via third-party tools like Syncthing. KuroPass keeps zero-plaintext local storage with XChaCha20-Poly1305 while adding automatic 30s multi-device encrypted relay sync, QR pairing, iOS/Android mobile parity, and AI agent proxy isolation."
+              "text": "KuroPass uses password-only zero-knowledge derivation (Argon2id v0x13 at 64 MiB, t=3, p=4) with HKDF-SHA256 domain separation isolating local auk-mp from relay server-auth-mp. Clients enforce a hard minimum KDF floor and bind canonical KDF parameters into AccountKeyset AAD. For lossless recovery if you forget your master password, optional offline 128-bit Crockford Base32 KPR1 recovery codes include a 7-bit CRC typo check and O/0, I/L/1 tolerance."
             }
           },
           {
             "@type": "Question",
-            "name": "Does KuroPass pass plaintext secrets into AI agent environment variables by default?",
+            "name": "What stops a prompt-injected agent from abusing a legitimate allowlisted API host like api.stripe.com?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. While CLI secret wrappers typically decrypt raw API keys into child environment variables, kuropass run passes veyl_ph_ placeholder handles and injects real credentials strictly in proxy RAM for allowlisted hosts."
+              "text": "Even when the target host is allowlisted, veyl-policy runs JSON body_constraints checks (min_number, max_number, allow_values, deny_values) before substituting the real key in RAM. For example, a refund exceeding $.amount <= 50000 or an unapproved currency is denied with HTTP 403. Valid high-risk writes pause for up to 120 seconds for an X25519-encrypted push challenge signed via Ed25519 with replay-protected nonces, TTL, and max_uses."
             }
           },
           {
             "@type": "Question",
-            "name": "Can I import my Bitwarden vault or Google Authenticator codes into KuroPass?",
+            "name": "How does KuroPass prevent accidental secret leaks split across stdout chunks or encoded as Base64?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Run bash scripts/migrate_bitwarden.sh to import Bitwarden vaults and Google Authenticator otpauth-migration:// QR secrets without leaving plaintext temporary files on disk."
+              "text": "StreamingRedactor builds an Aho-Corasick multi-pattern automaton over 4 representations of every active secret: raw text, standard Base64, URL-safe Base64, and RFC 3986 percent-encoding. A sliding tail buffer of max_pattern_len - 1 bytes guarantees secrets split across arbitrary 1-byte read() boundaries cannot escape from subprocess stdout/stderr or upstream HTTP response echoes."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can a malicious archive downloaded to ~/Downloads spoof .git/config and steal repository secrets?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. While pure-Rust git_detect resolves .git/config and Git worktree gitdir/commondir pointers in under 0.5 ms without spawning git, secrets only load after explicit local-only TOFU pinning via kuropass trust ., which binds the canonical workspace realpath and repo_id inside trusted_workspaces. Shell hooks export veyl_ph_ placeholders only and default to dev."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does .kuroshare v2 protect shared secrets and prevent shadowing personal keys?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "A .kuroshare v2 bundle or web drop (up to 64 MiB on kuropass.com/share.html) combines a random 256-bit URL #fragment key (never sent over HTTP under RFC 3986) with an out-of-band KP-XXXX-XXXX share key stretched via Argon2id (64 MiB, t=3, p=1) and bound into XChaCha20-Poly1305 AAD. Received items land strictly in VaultType::SharedIn, where strict precedence Personal (3) > Team (2) > SharedIn (1) ensures shared bundles never overwrite your own keys."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What happens to my data if I stop paying or want to move off sync.kuropass.com?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "All 9 Rust crates, clients, and kuropass-relay are dual-licensed under MIT OR Apache-2.0. Self-hosting via Docker or the single Rust binary has zero artificial limits or license checks. On managed cloud plans, KuroPass enforces Fail-Open sovereignty: expired accounts never lock local decryption, AutoFill, local AI proxy, or exports—cloud sync simply reverts to Free quotas (30s polling, up to 3 devices, 100 MB)."
             }
           }
         ]
@@ -90,14 +114,14 @@
         "@type": "BreadcrumbList",
         "itemListElement": [
           { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://kuropass.com/" },
-          { "@type": "ListItem", "position": 2, "name": "Compare Vaults", "item": "https://kuropass.com/compare.html" }
+          { "@type": "ListItem", "position": 2, "name": "Architecture Comparison", "item": "https://kuropass.com/compare.html" }
         ]
       }
     ]
   }
   </script>
 </head>
-<body data-page="compare">
+<body data-page="compare" data-static-lang="en">
   <header class="topbar">
     <div class="wrap topbar-inner">
       <a href="index.html" class="brand">
@@ -119,7 +143,7 @@
           <span class="status-dot" id="relayDot"></span>
           <span id="relayPillText" data-i18n="relay.checking">Checking sync.kuropass.com…</span>
         </a>
-        <a href="zh/compare.html" class="lang-btn" hreflang="zh-CN" aria-label="切换简体中文对比页">中文</a>
+        <a href="zh/compare.html" class="lang-btn" hreflang="zh-CN" aria-label="切换简体中文深度架构对比页">中文</a>
         <a href="downloads.html" class="btn btn-light btn-sm" data-i18n="nav.cta">Get KuroPass</a>
         <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="Open menu" aria-expanded="false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -147,45 +171,49 @@
     </div>
   </nav>
 
-  <main>
+  <main data-compare-root data-compare-lang="en">
     <section class="subhero">
       <div class="wrap subhero-inner">
         <div class="seo-lead-stack">
           <nav class="breadcrumb" aria-label="Breadcrumb">
             <a href="index.html">Home</a>
             <span class="breadcrumb-sep">/</span>
-            <span aria-current="page">Compare Password Managers</span>
+            <span aria-current="page">Architecture Comparison</span>
           </nav>
-          <span class="badge-pill">Architecture &amp; Security Matrix · 2026</span>
-          <h1 class="subhero-title">KuroPass vs 1Password, Bitwarden &amp; KeePassXC</h1>
+          <span class="badge-pill">Deep Engineering Comparison · Verified Against Rust Source</span>
+          <h1 class="subhero-title">Other vaults stop at disk encryption. KuroPass guards runtime execution.</h1>
           <p class="subhero-lead">
-            An objective engineering comparison across open-source licensing, KDF cryptography, desktop runtime memory, self-hostable sync, and zero-plaintext AI agent isolation.
+            1Password, Bitwarden, KeePassXC, Doppler, and Infisical all protect secrets at rest — then hand decrypted plaintext straight to <code>.env</code> files or subprocess memory. This comparison traces what actually happens at each security boundary across 5 attack scenarios, 6 Rust subsystems, and 18 technical dimensions.
           </p>
           <div class="geo-tldr">
             <span class="geo-tldr-label">Quick Verdict (TL;DR)</span>
             <p>
-              <strong>Choose KuroPass</strong> if you want an open-core Rust password manager (&lt; 20 MB daemon RSS, Argon2id 64 MiB + optional 2SKD VL1 SecretKey, XChaCha20-Poly1305) that pairs native Passkeys, 2FA, and self-hostable sync with a RAM-only AI agent secret proxy and Git worktree auto-binding. Choose <strong>1Password</strong> for closed-source enterprise SaaS polish, <strong>Bitwarden</strong> for established team admin/Vaultwarden hosting, or <strong>KeePassXC</strong> for offline single-file <code>.kdbx</code> custody.
+              <strong>Choose KuroPass</strong> if you run AI coding agents (Claude Code, Codex, Cursor) and want human logins, Passkeys, TOTP, SSH keys, and zero-plaintext proxy isolation in one <code>&lt; 20 MB</code> MIT/Apache-2.0 Rust core. Choose <strong>1Password</strong> for closed-source enterprise SaaS/SCIM polish, <strong>Bitwarden</strong> for mature team admin or Vaultwarden ecosystems, <strong>KeePassXC</strong> for strictly air-gapped single-file <code>.kdbx</code> custody, or <strong>Doppler / Infisical</strong> when your primary job is server-side CI/CD fleet distribution.
             </p>
           </div>
           <div class="hero-actions hero-actions-start">
-            <a href="downloads.html" class="btn btn-light">Download KuroPass</a>
-            <a href="migrate.html" class="btn btn-dark">Zero-Trace Migration Guide</a>
+            <a href="#architecture-flows" class="btn btn-light">Trace 5 Runtime Scenarios</a>
+            <a href="#matrix" class="btn btn-dark">Jump to 18-Row Matrix</a>
           </div>
         </div>
 
         <div data-ui class="reveal">
           <div class="ui-head">
-            <span class="ui-title">Engineering Footprint Summary</span>
-            <span class="ui-tag ui-tag-ok">Audited Rust Core</span>
+            <span class="ui-title">Verified Rust Workspace Snapshot</span>
+            <span class="ui-tag ui-tag-ok">MIT / Apache-2.0</span>
           </div>
           <div class="ui-code-box">
-            <div class="ui-code-label">KuroPass Runtime &amp; Crypto Envelope</div>
-            <pre class="ui-code">Core:     9 MIT / Apache-2.0 Rust crates
-Cipher:   XChaCha20-Poly1305 (AAD item + rev binding)
-KDF:      Argon2id (m=64 MiB, t=3, p=4) + optional 2SKD
+            <div class="ui-code-label">Shipped Specs (crates/veyl-*)</div>
+            <pre class="ui-code">KDF:      Argon2id v0x13 (64 MiB, t=3, p=4)
+          HKDF split: auk-mp vs server-auth-mp
+Recovery: Optional 128-bit KPR1 (7-bit CRC offline)
+Cipher:   XChaCha20-Poly1305 (192-bit nonce + LP AAD)
 Daemon:   kuropassd &lt; 20 MB RSS · 0% idle CPU
-Search:   5,000 items unlocked in &lt; 10 ms
-Agent:    veyl_ph_ handles + 127.0.0.1:4789 RAM proxy</pre>
+Index:    5,000 items decrypted in &lt; 10 ms
+Git TOFU: &lt; 0.5 ms pure-Rust worktree commondir
+Proxy:    127.0.0.1:4789 (P99 &lt; 2 ms, zero-MITM bypass)
+Redactor: Aho-Corasick · 4 encodings · tail buffer
+MCP:      4 stdio tools · 0 raw secrets returned</pre>
           </div>
         </div>
       </div>
@@ -193,212 +221,1208 @@ Agent:    veyl_ph_ handles + 127.0.0.1:4789 RAM proxy</pre>
 
     <div class="sheet">
       <div class="wrap sheet-stack">
-        <section aria-labelledby="matrixTitle">
+        <!-- SECTION 1: INTERACTIVE SCENARIO COMPARATOR -->
+        <section id="architecture-flows" aria-labelledby="flowsTitle">
           <div class="highlights-head reveal">
             <div>
-              <h2 id="matrixTitle" class="section-heading">12-dimension technical comparison matrix</h2>
-              <p class="section-sub">Scroll horizontally on mobile to inspect every specification column side by side.</p>
+              <h2 id="flowsTitle" class="section-heading">Same task, completely different execution boundary</h2>
+              <p class="section-sub">Switch between 5 real developer and security scenarios to trace step-by-step where legacy vaults leak plaintext versus how KuroPass's Rust pipeline isolates it.</p>
             </div>
           </div>
 
+          <div class="compare-flow-shell reveal">
+            <div class="compare-scenario-tabs" role="tablist" aria-label="Architecture comparison scenarios">
+              <button type="button" class="compare-scenario-btn is-active" role="tab" aria-selected="true" data-scenario-btn="agent-api">AI Agent API Call</button>
+              <button type="button" class="compare-scenario-btn" role="tab" aria-selected="false" data-scenario-btn="prompt-injection">Prompt Injection &amp; Refund Cap</button>
+              <button type="button" class="compare-scenario-btn" role="tab" aria-selected="false" data-scenario-btn="git-worktree">Git Worktree &amp; Spoofed Zip</button>
+              <button type="button" class="compare-scenario-btn" role="tab" aria-selected="false" data-scenario-btn="team-share">Team &amp; Contractor Sharing</button>
+              <button type="button" class="compare-scenario-btn" role="tab" aria-selected="false" data-scenario-btn="recovery-sync">Recovery &amp; Sync Sovereignty</button>
+            </div>
+
+            <!-- Panel 1: AI Agent API Call -->
+            <div class="compare-scenario-panel" role="tabpanel" data-scenario-panel="agent-api">
+              <p class="compare-scenario-summary">
+                Goal: Let Claude Code or a local SDK call OpenAI and Stripe APIs without copying production credentials into prompt context, shell history, or crash logs.
+              </p>
+              <div class="compare-flow-grid">
+                <article class="compare-lane is-legacy">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">1Password / Bitwarden / Doppler CLI</h3>
+                    <span class="ui-tag ui-tag-danger">Plaintext in Subprocess</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">CLI decrypts live keys before exec</span>
+                        <p class="compare-step-desc">Wrappers resolve secret references and inject raw API tokens straight into the child process environment table.</p>
+                        <code class="compare-step-code">op run / bws run / doppler run -- claude
+OPENAI_API_KEY=sk-proj-LIVE-RAW-SECRET...</code>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Child runtime owns full secret value</span>
+                        <p class="compare-step-desc">Any subprocess tool call (<code>env</code>, <code>printenv</code>, debug logger, or compromised npm script) can read the key directly.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Direct outbound TLS bypasses policy</span>
+                        <p class="compare-step-desc">Requests leave straight to the internet with no destination allowlist, HTTP method scoping, or JSON payload checks.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Echoed secrets stick in transcripts</span>
+                        <p class="compare-step-desc">Base64 or URL-encoded error dumps bypass naive regex masks and land permanently in LLM context windows.</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-risk">
+                    Result: Vault encryption stopped at the moment of launch. The agent and every child binary hold raw, unrestricted credentials.
+                  </div>
+                </article>
+
+                <article class="compare-lane is-kuro">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">KuroPass (kuropass run + veyl-proxy)</h3>
+                    <span class="ui-tag ui-tag-ok">RAM-Only Injection</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Inject opaque handles, never real secrets</span>
+                        <p class="compare-step-desc">The subprocess receives random <code>veyl_ph_</code> handles plus local proxy routing on <code>127.0.0.1:4789</code>.</p>
+                        <code class="compare-step-code">kuropass run -- claude
+OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1</code>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Choose reverse route or host-gated CONNECT</span>
+                        <p class="compare-step-desc"><code>/r/&lt;alias&gt;</code> works with zero Root CA for standard SDKs; HTTPS CONNECT only terminates TLS for allowlisted hosts and blind-tunnels everything else.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Swap handle in proxy RAM &amp; stream SSE</span>
+                        <p class="compare-step-desc">Only after host and policy checks pass does <code>veyl-proxy</code> replace the placeholder in RAM (Tokio streaming, <code>P99 &lt; 2 ms</code>). OAuth 2.1 tokens refresh silently in RAM.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Scrub both responses and stdout/stderr</span>
+                        <p class="compare-step-desc"><code>redact_and_build_response</code> and <code>StreamingRedactor</code> mask raw, Base64, Base64URL, and RFC 3986 encodings before bytes reach the terminal or model.</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-safe">
+                    Result: Real keys exist exclusively inside kuropassd RAM. Even a full dump of agent environment variables yields useless placeholder handles.
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <!-- Panel 2: Prompt Injection & Refund Cap -->
+            <div class="compare-scenario-panel hidden" role="tabpanel" data-scenario-panel="prompt-injection">
+              <p class="compare-scenario-summary">
+                Goal: An indirect prompt injection instructs an agent to (a) send <code>STRIPE_API_KEY</code> to <code>api.stripe.com.attacker.com</code>, or (b) issue a <code>$999,999</code> refund against the real <code>api.stripe.com</code> host.
+              </p>
+              <div class="compare-flow-grid">
+                <article class="compare-lane is-legacy">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">Traditional Vault + CLI / .env</h3>
+                    <span class="ui-tag ui-tag-danger">Confused Deputy Succeeds</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">No outbound authority check</span>
+                        <p class="compare-step-desc">A lookalike domain like <code>api.stripe.com.attacker.com</code> receives the full live secret straight from <code>curl</code> or Python.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">No JSON payload boundary</span>
+                        <p class="compare-step-desc">Even on the real Stripe endpoint, neither biometric vault unlock nor <code>bws run</code> inspects <code>$.amount</code> or <code>$.currency</code>.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">All-or-nothing session grants</span>
+                        <p class="compare-step-desc">Unlocking a CLI session typically exposes full key permissions until timeout, leading to blind approval fatigue.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">No tamper-evident local proof</span>
+                        <p class="compare-step-desc">Local stdout logs are plain mutable files with no cryptographic hash chain linking denied attempts.</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-risk">
+                    Result: Both key exfiltration and oversized production writes execute unimpeded with zero human approval prompt.
+                  </div>
+                </article>
+
+                <article class="compare-lane is-kuro">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">KuroPass (veyl-policy + ApprovalVerifier)</h3>
+                    <span class="ui-tag ui-tag-ok">4-Stage Guardrail</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Stage 1: Exact host allowlist invariant</span>
+                        <p class="compare-step-desc"><code>find_placeholder_extended</code> scans headers, query, and body. <code>api.stripe.com.attacker.com</code> fails exact match, so the key is never substituted.</p>
+                        <code class="compare-step-code">HTTP 403 Veyl Exfiltration Blocked -> audit: exfil_blocked</code>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Stage 2: JSON body_constraints check</span>
+                        <p class="compare-step-desc">Even on real <code>api.stripe.com</code>, <code>PolicyEngine</code> checks <code>min_number</code>, <code>max_number</code>, <code>allow_values</code>, and <code>deny_values</code> before RAM swap.</p>
+                        <code class="compare-step-code">$.amount = 999999 &gt; max_number 50000 -> BodyConstraintViolated (403)</code>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Stage 3: Scoped Ed25519 biometric lease</span>
+                        <p class="compare-step-desc">Valid writes pause up to 120s and push an <code>X25519</code>-encrypted challenge (caller binary, host, path, reason). Approving signs a replay-protected grant (<code>nonce</code>, <code>TTL</code>, <code>max_uses</code>).</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Stage 4: Hash-chained audit ledger</span>
+                        <p class="compare-step-desc">Every block, allow, and grant appends to SQLite <code>audit_log</code> linked via <code>prev_hash</code> SHA-256, verifiable with <code>kuropass audit-verify</code>.</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-safe">
+                    Result: Lookalike exfiltration and out-of-policy JSON payloads are dropped 403 before touching RAM; valid writes require replay-proof biometric leases.
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <!-- Panel 3: Git Worktree & Spoofed Zip -->
+            <div class="compare-scenario-panel hidden" role="tabpanel" data-scenario-panel="git-worktree">
+              <p class="compare-scenario-summary">
+                Goal: Switch rapidly between parallel Git worktrees with automatic repo-scoped dev handles — while ensuring an untrusted zip extracted into <code>~/Downloads</code> cannot spoof <code>origin</code> to pull real keys.
+              </p>
+              <div class="compare-flow-grid">
+                <article class="compare-lane is-legacy">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">Manual .env / op:// / direnv Scripts</h3>
+                    <span class="ui-tag ui-tag-danger">High Drift &amp; Spoof Risk</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Copy-pasted .env files per worktree</span>
+                        <p class="compare-step-desc">Every feature branch worktree duplicates plaintext secret files on disk, multiplying accidental commit risk.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Slow shell forks or manual templates</span>
+                        <p class="compare-step-desc">Naive hooks fork <code>git</code> and CLI binaries on every prompt change, adding tens or hundreds of milliseconds of shell lag.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">No built-in remote spoof protection</span>
+                        <p class="compare-step-desc">Scripts that trust <code>git remote get-url origin</code> alone can be tricked by a malicious archive carrying a forged <code>.git/config</code>.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Shared bundles collide silently</span>
+                        <p class="compare-step-desc">Flat vault search leaves room for a contractor bundle or duplicate secret title to shadow your production entry.</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-risk">
+                    Result: Developers fall back to long-lived plaintext .env files and risk leaking secrets on untrusted clones.
+                  </div>
+                </article>
+
+                <article class="compare-lane is-kuro">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">KuroPass (git_detect + TOFU + Precedence)</h3>
+                    <span class="ui-tag ui-tag-ok">&lt; 0.5 ms Zero-Fork</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Pure-Rust .git &amp; worktree resolution</span>
+                        <p class="compare-step-desc"><code>detect_git_workspace</code> parses <code>.git/config</code> plus worktree <code>gitdir</code> / <code>commondir</code> pointers directly in Rust in <code>&lt; 0.5 ms</code> with zero <code>git</code> subprocess fork.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Local-only TOFU workspace pinning</span>
+                        <p class="compare-step-desc"><code>kuropass trust .</code> pins canonical <code>workspace_realpath</code> + normalized <code>repo_id</code> in local <code>trusted_workspaces</code> (never synced). Untrusted zips get zero secrets.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Placeholder-only shell hook (dev default)</span>
+                        <p class="compare-step-desc"><code>eval "$(kuropass hook zsh)"</code> exports only <code>veyl_ph_</code> handles for <code>dev</code>; reaching <code>prod</code> always requires explicit <code>--env prod</code>.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Strict vault precedence hierarchy</span>
+                        <p class="compare-step-desc">Resolver ranks <code>Personal (3) &gt; Team (2) &gt; SharedIn (1)</code> so externally shared bundles warn on conflict and can never overwrite your own keys.</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-safe">
+                    Result: Zero .env files in Git worktrees, instant prompt switches, and hard defense against spoofed repositories.
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <!-- Panel 4: Team & Contractor Sharing -->
+            <div class="compare-scenario-panel hidden" role="tabpanel" data-scenario-panel="team-share">
+              <p class="compare-scenario-summary">
+                Goal: Hand a staging API bundle or GitHub token to a teammate or external contractor without pasting plaintext in Slack/WeChat, and revoke access cleanly when the sprint ends.
+              </p>
+              <div class="compare-flow-grid">
+                <article class="compare-lane is-legacy">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">1Password Links / Bitwarden Send / Chat</h3>
+                    <span class="ui-tag ui-tag-danger">Server-Mediated or Unrevoked</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Vendor cloud required to deliver links</span>
+                        <p class="compare-step-desc">1Password sharing links and Bitwarden Send depend on hosted cloud relays and expose view metadata to the provider.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Recipient receives the raw secret copy</span>
+                        <p class="compare-step-desc">Once opened, contractors can copy or export the plaintext API key forever — expiring the link only stops future views.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Single-channel compromise exposes payload</span>
+                        <p class="compare-step-desc">Forwarding a single URL or copying an attachment gives full access without a separate out-of-band extraction code.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Guest seats cost full licenses</span>
+                        <p class="compare-step-desc">Many platforms charge full active seat rates for read-only reviewers or temporary external contractors.</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-risk">
+                    Result: Offboarding requires manually rotating every shared upstream key because contractors already possess raw copies.
+                  </div>
+                </article>
+
+                <article class="compare-lane is-kuro">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">KuroPass (.kuroshare v2 + Delegated Proxy)</h3>
+                    <span class="ui-tag ui-tag-ok">Split-Channel &amp; 1s Revoke</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Two independent factors in v2 envelope</span>
+                        <p class="compare-step-desc"><code>seal_share_drop_with_key</code> derives the AEAD key from <code>HKDF(256-bit #fragment || Argon2id(KP-XXXX-XXXX))</code> with <code>kdf_salt</code> bound into AAD.</p>
+                        <code class="compare-step-code">share.html?id=...#&lt;256-bit-key&gt;  +  out-of-band KP-XXXX-XXXX</code>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">RFC 3986 fragment never crosses HTTP</span>
+                        <p class="compare-step-desc">Web drops (up to <code>64 MiB</code>) and offline <code>.kuroshare</code> files keep the fragment key purely client-side — relays never receive it.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Isolated SharedIn sandbox on import</span>
+                        <p class="compare-step-desc">Accepted snapshots enter immutable <code>VaultType::SharedIn</code>, keeping low-trust external secrets isolated from Personal and Team vaults.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Team Delegated Proxy (+2 free guest seats)</span>
+                        <p class="compare-step-desc">On Team plans, contractors get <code>veyl_del_...</code> handles injected strictly at the proxy edge — never raw keys — with <code>&lt; 1s</code> revocation and 2 free guest seats per paid seat.</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-safe">
+                    Result: Servers never see the extraction key, personal keys cannot be shadowed, and contractor tokens revoke in under 1 second.
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <!-- Panel 5: Recovery & Sync Sovereignty -->
+            <div class="compare-scenario-panel hidden" role="tabpanel" data-scenario-panel="recovery-sync">
+              <p class="compare-scenario-summary">
+                Goal: Sign in effortlessly on a new device, resist relay KDF downgrade attacks, recover losslessly if you forget your master password, and keep 100% access if you stop paying or self-host.
+              </p>
+              <div class="compare-flow-grid">
+                <article class="compare-lane is-legacy">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">1Password / Closed SaaS / Manual .kdbx</h3>
+                    <span class="ui-tag ui-tag-danger">Friction or Lock-In</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">34-char Secret Key friction or PBKDF2</span>
+                        <p class="compare-step-desc">1Password requires a mandatory 128-bit Secret Key on every new device setup and still relies on PBKDF2 for key stretching.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Closed client &amp; forced vendor cloud</span>
+                        <p class="compare-step-desc">1Password offers no self-hosted relay and closed source code; KeePassXC avoids cloud lock-in but forces manual Syncthing/WebDAV setup on phones.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Subscription expiry restricts write workflows</span>
+                        <p class="compare-step-desc">Commercial SaaS vaults switch lapsed accounts into frozen read-only or restricted modes until billing resumes.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Heavy Electron or multi-service ops</span>
+                        <p class="compare-step-desc">Bitwarden desktop runs Electron RAM overhead; Infisical self-hosting requires Postgres + Redis stacks.</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-risk">
+                    Result: Users trade off between login friction, closed-cloud lock-in, heavy runtimes, or fragile DIY mobile sync.
+                  </div>
+                </article>
+
+                <article class="compare-lane is-kuro">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">KuroPass (Argon2id + KPR1 + Fail-Open)</h3>
+                    <span class="ui-tag ui-tag-ok">Zero Lock-In</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Password-only Argon2id + KDF floor AAD</span>
+                        <p class="compare-step-desc">Sign in with email + master password alone (<code>Argon2id 64 MiB, t=3, p=4</code>). <code>validate_floor</code> rejects downgraded relay params, and <code>keyset_aad</code> binds canonical KDF metadata.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Optional offline KPR1 recovery code</span>
+                        <p class="compare-step-desc"><code>KPR1-XXXXXX-...</code> uses 128-bit Crockford Base32 with a 7-bit CRC typo check (tolerating <code>O→0</code> and <code>I/L→1</code>) and domain-separated HKDF wrap/auth keys.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Single-binary MIT/Apache-2.0 relay</span>
+                        <p class="compare-step-desc">Use free 30s public sync on <code>sync.kuropass.com</code> (≤ 3 devices / 100 MB), Pro WSS, or self-host <code>kuropass-relay</code> with Docker and zero license checks or artificial limits.</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Fail-Open data sovereignty</span>
+                        <p class="compare-step-desc">If a paid subscription lapses after its 7-day grace window, local decryption, AutoFill, local AI proxy, and exports remain 100% unlocked forever.</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-safe">
+                    Result: Frictionless password-only onboarding, cryptographic anti-downgrade, lossless offline recovery, and zero cloud hostage risk.
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 2: 6 CORE MECHANISMS UNDER THE HOOD -->
+        <section id="core-mechanisms" aria-labelledby="mechTitle">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="mechTitle" class="section-heading">Six core mechanisms inside KuroPass's Rust workspace</h2>
+              <p class="section-sub">Every claim below maps directly to shipped modules in <code>crates/veyl-*</code> rather than marketing abstractions.</p>
+            </div>
+          </div>
+
+          <div class="mech-grid">
+            <article class="mech-card reveal">
+              <div class="mech-head">
+                <h3>Dual-mode RAM proxy &amp; zero-MITM bypass</h3>
+                <span class="mech-crate">veyl-proxy</span>
+              </div>
+              <p>Standard password managers never sit on the outbound HTTP path. KuroPass runs a local Tokio proxy (<code>127.0.0.1:4789</code>, <code>P99 &lt; 2 ms</code>) that injects credentials strictly in memory without hijacking unrelated traffic.</p>
+              <ul class="mech-list">
+                <li><strong>Explicit reverse mode (<code>/r/&lt;alias&gt;</code>):</strong> Needs zero Root CA installation — point <code>OPENAI_BASE_URL</code>, Anthropic, Stripe, or GitHub SDKs straight at localhost.</li>
+                <li><strong>Host-gated HTTPS CONNECT:</strong> For authorities <em>not</em> in any active secret's <code>allowed_hosts</code>, <code>handle_connect_request</code> opens a blind TCP passthrough tunnel with zero TLS interception so banking/app certificate pinning never breaks.</li>
+                <li><strong>Extended anti-exfiltration scan:</strong> <code>find_placeholder_extended</code> inspects headers, query strings, and request bodies — returning <code>HTTP 403</code> if a <code>veyl_ph_</code> handle leaves toward any foreign host.</li>
+              </ul>
+              <div class="mech-contrast">
+                <strong>Vs. op run / bws run / Doppler:</strong> Those CLIs terminate after writing plaintext into process memory; they have no host-gated outbound enforcement layer.
+              </div>
+            </article>
+
+            <article class="mech-card reveal">
+              <div class="mech-head">
+                <h3>4-stage policy engine, MCP &amp; OAuth refresh</h3>
+                <span class="mech-crate">veyl-policy · veyl-mcp</span>
+              </div>
+              <p>Allowlisting a hostname still leaves room for confused-deputy abuse. KuroPass evaluates HTTP semantics and JSON bodies before replacing a handle in RAM — and exposes 4 protocol-safe MCP tools.</p>
+              <ul class="mech-list">
+                <li><strong>JSON <code>body_constraints</code>:</strong> Enforces <code>min_number</code>, <code>max_number</code>, <code>allow_values</code>, and <code>deny_values</code> (e.g. <code>$.amount &lt;= 50000</code>, <code>$.currency in ["usd","eur"]</code>) before touching secrets.</li>
+                <li><strong>Replay-protected biometric leases:</strong> High-risk writes trigger <code>X25519</code>-encrypted approval challenges signed via <code>Ed25519</code> with consumed nonces, <code>TTL</code>, and <code>max_uses</code> (<code>AllowByGrant</code>).</li>
+                <li><strong>4 zero-plaintext MCP tools:</strong> <code>veyl_list_handles</code>, <code>veyl_http_request</code>, <code>veyl_request_lease</code>, and <code>veyl_status</code> never return raw secret strings; OAuth 2.1 tokens refresh silently in proxy RAM.</li>
+              </ul>
+              <div class="mech-contrast">
+                <strong>Vs. Bitwarden / KeePassXC:</strong> Neither provides JSON body policy enforcement, replay-proof task leases, or native zero-plaintext MCP tooling.
+              </div>
+            </article>
+
+            <article class="mech-card reveal">
+              <div class="mech-head">
+                <h3>4-encoding tail-buffered streaming redactor</h3>
+                <span class="mech-crate">StreamingRedactor</span>
+              </div>
+              <p>Naive line regexes leak secrets whenever output is Base64-encoded, URL-encoded, or split across arbitrary OS pipe <code>read()</code> buffers. KuroPass scrubs both subprocess streams and HTTP response echoes.</p>
+              <ul class="mech-list">
+                <li><strong>Aho-Corasick multi-pattern scan:</strong> Indexes 4 variants per active secret (<code>raw</code>, Standard <code>Base64</code>, <code>Base64URL</code> no-pad, and RFC 3986 <code>%XX</code> percent-encoding) with <code>LeftmostLongest</code> matching.</li>
+                <li><strong>Sliding tail buffer (<code>max_pattern_len - 1</code>):</strong> Retains trailing partial bytes across chunks so even 1-byte split reads cannot emit a leaked secret prefix before replacement with <code>[REDACTED:veyl:&lt;handle&gt;]</code>.</li>
+                <li><strong>Fast-path newline flushing:</strong> Complete lines flush immediately when patterns contain no newline, preserving interactive CLI and SSE token latency.</li>
+              </ul>
+              <div class="mech-contrast">
+                <strong>Vs. shell wrappers &amp; .env loaders:</strong> Upstream error echoes and encoded dumps flow straight back into LLM chat history unredacted.
+              </div>
+            </article>
+
+            <article class="mech-card reveal">
+              <div class="mech-head">
+                <h3>Pure-Rust Git worktree TOFU &amp; vault precedence</h3>
+                <span class="mech-crate">veyl-store · git_detect</span>
+              </div>
+              <p>Replaces error-prone per-directory <code>.env</code> copies with zero-fork Git detection guarded by local trust pinning and deterministic multi-vault precedence rules.</p>
+              <ul class="mech-list">
+                <li><strong><code>&lt; 0.5 ms</code> worktree parser:</strong> Reads <code>.git/config</code> and worktree <code>gitdir</code> / <code>commondir</code> files in pure Rust — zero <code>git</code> subprocess fork and zero network I/O.</li>
+                <li><strong>Anti-spoof <code>trusted_workspaces</code>:</strong> <code>kuropass trust .</code> pins canonical <code>workspace_realpath</code> + normalized <code>repo_id</code> locally (never synced) so downloaded archives cannot masquerade as <code>origin</code>.</li>
+                <li><strong>Precedence <code>Personal (3) &gt; Team (2) &gt; SharedIn (1)</code>:</strong> Shell hooks export <code>veyl_ph_</code> handles for <code>dev</code> only, and shared bundles can never overwrite or shadow personal/team keys.</li>
+              </ul>
+              <div class="mech-contrast">
+                <strong>Vs. op:// templates / direnv:</strong> Eliminates plaintext files in worktrees, prompt lag, and cross-source shadowing bugs.
+              </div>
+            </article>
+
+            <article class="mech-card reveal">
+              <div class="mech-head">
+                <h3>Password-only Argon2id, LP AAD &amp; KPR1 recovery</h3>
+                <span class="mech-crate">veyl-crypto · kdf/aead/recovery</span>
+              </div>
+              <p>Delivers memory-hard zero-knowledge encryption without 1Password's mandatory 34-character Secret Key login friction — and without letting a compromised relay downgrade KDF strength or swap blobs.</p>
+              <ul class="mech-list">
+                <li><strong>Domain-separated derivation:</strong> <code>Argon2id v0x13</code> (<code>64 MiB</code>, <code>t=3</code>, <code>p=4</code>) feeds <code>HKDF-SHA256</code> into isolated <code>auk-mp</code> (never leaves device) and <code>server-auth-mp</code> (re-hashed on relay).</li>
+                <li><strong>Hard KDF floor &amp; length-prefixed AAD:</strong> <code>validate_floor</code> rejects downgraded params; <code>item_aad</code> binds <code>vault_id || item_id || revision || crypto_version</code> and <code>keyset_aad</code> binds canonical KDF params. Zero plaintext titles or URIs touch SQLite.</li>
+                <li><strong>Offline <code>KPR1</code> recovery &amp; audit chain:</strong> 128-bit Crockford Base32 recovery code with 7-bit CRC typo check (<code>O→0</code>, <code>I/L→1</code>) plus SHA-256 <code>prev_hash</code> ledger verified by <code>kuropass audit-verify</code>.</li>
+              </ul>
+              <div class="mech-contrast">
+                <strong>Vs. 1Password / Bitwarden:</strong> Avoids PBKDF2 + mandatory Secret Key friction (1Password) and AES-CBC legacy defaults (Bitwarden), while encrypting all SQLite metadata.
+              </div>
+            </article>
+
+            <article class="mech-card reveal">
+              <div class="mech-head">
+                <h3>Split-channel .kuroshare v2 &amp; native daemon core</h3>
+                <span class="mech-crate">veyl-crypto · share &amp; kuropassd</span>
+              </div>
+              <p>One statically linked Rust daemon (<code>&lt; 20 MB RSS</code>, <code>0%</code> idle CPU) unifies 7 secret types, browser autofill, SSH keys, offline split sharing, and verified atomic updates.</p>
+              <ul class="mech-list">
+                <li><strong><code>.kuroshare</code> v2 dual-factor envelope:</strong> Combines a 256-bit URL <code>#fragment</code> (never sent over HTTP) with out-of-band <code>KP-XXXX-XXXX</code> stretched via <code>Argon2id (64 MiB)</code> and bound with <code>kdf_salt</code> AAD (up to <code>64 MiB</code> web drop into <code>SharedIn</code>).</li>
+                <li><strong>7 unified item types + built-in SSH Agent:</strong> <code>login</code>, <code>passkey</code> (ES256), <code>api_secret</code>, <code>oauth_credential</code>, <code>env_bundle</code>, <code>ssh_key</code> (served via <code>~/.kuropass/ssh-agent.sock</code>), and <code>secure_note</code> + live TOTP.</li>
+                <li><strong>Hardened local boundaries:</strong> Chrome MV3 uses stdio Native Messaging (<code>com.kuropass.native</code>, <code>Alt+Shift+V</code>, <code>0</code> outbound HTTP, volatile <code>chrome.storage.session</code>); Unix socket (<code>0600</code>) checks OS kernel <code>peer_cred</code> UID; <code>kuropass update</code> verifies SHA-256 before atomic swap.</li>
+              </ul>
+              <div class="mech-contrast">
+                <strong>Vs. Electron &amp; SaaS stacks:</strong> Replaces hundreds of MB of Chromium RAM and separate SSH/TOTP/secrets apps with one auditable Rust binary.
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- SECTION 3: FILTERABLE 18-DIMENSION ENGINEERING MATRIX -->
+        <section id="matrix" aria-labelledby="matrixTitle">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="matrixTitle" class="section-heading">18-dimension engineering comparison matrix</h2>
+              <p class="section-sub">Filter by security domain or scroll horizontally to compare all 5 architectures side by side. The first column stays pinned on scroll.</p>
+            </div>
+          </div>
+
+          <div class="matrix-toolbar reveal">
+            <div class="matrix-filter-group" role="group" aria-label="Filter matrix dimensions">
+              <button type="button" class="matrix-filter-btn is-active" aria-pressed="true" data-matrix-filter="all">All (18)</button>
+              <button type="button" class="matrix-filter-btn" aria-pressed="false" data-matrix-filter="agent">AI Agent &amp; Proxy (5)</button>
+              <button type="button" class="matrix-filter-btn" aria-pressed="false" data-matrix-filter="crypto">Cryptography &amp; Storage (5)</button>
+              <button type="button" class="matrix-filter-btn" aria-pressed="false" data-matrix-filter="dev">Developer &amp; Browser UX (4)</button>
+              <button type="button" class="matrix-filter-btn" aria-pressed="false" data-matrix-filter="sovereignty">Sync, Sharing &amp; Sovereignty (4)</button>
+            </div>
+            <span class="matrix-count" data-matrix-count>Showing 18 of 18 dimensions</span>
+          </div>
+
           <div class="compare-table-wrap reveal">
-            <table class="compare-table">
+            <table class="compare-table compare-table-deep">
               <thead>
                 <tr>
-                  <th>Capability / Criterion</th>
+                  <th>Engineering Dimension</th>
                   <th class="compare-col-kuro">KuroPass</th>
                   <th>1Password</th>
                   <th>Bitwarden</th>
                   <th>KeePassXC</th>
+                  <th>Doppler / Infisical</th>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>Source Availability</td>
-                  <td class="compare-col-kuro"><strong>Open-core Rust (MIT / Apache-2.0)</strong></td>
-                  <td>Proprietary (closed source)</td>
-                  <td>Open source (GPLv3 / AGPL)</td>
-                  <td>Open source (GPLv3)</td>
+                <!-- GROUP: AI AGENT & PROXY -->
+                <tr class="compare-group-row" data-group-cat="agent">
+                  <td colspan="6">AI Agent &amp; Runtime Proxy Isolation</td>
                 </tr>
-                <tr>
-                  <td>Primary Cipher &amp; AEAD</td>
-                  <td class="compare-col-kuro"><strong>XChaCha20-Poly1305 (AAD-bound)</strong></td>
-                  <td>AES-256-GCM</td>
-                  <td>AES-256-CBC + HMAC</td>
-                  <td>AES-256 or ChaCha20</td>
+                <tr data-cat="agent">
+                  <td>Subprocess Secret Exposure</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">Zero Plaintext</span>
+                    <span class="cell-detail">Injects opaque <code>veyl_ph_</code> handles; real key lives only in <code>kuropassd</code> RAM.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-bad">Plaintext Env</span>
+                    <span class="cell-detail"><code>op run</code> passes decrypted values straight into child process env vars.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-bad">Plaintext Env</span>
+                    <span class="cell-detail"><code>bws run</code> decrypts raw secrets into child process environment memory.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">Not Built-In</span>
+                    <span class="cell-detail">Manual CLI scripting outputs raw credentials to stdout or env.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-bad">Plaintext Env</span>
+                    <span class="cell-detail">CLI runners inject live plaintext secrets directly into process memory.</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>Key Derivation (KDF)</td>
-                  <td class="compare-col-kuro"><strong>Argon2id (64 MiB) + optional 128-bit VL1 2SKD</strong></td>
-                  <td>PBKDF2 + mandatory 128-bit Secret Key</td>
-                  <td>Argon2id or PBKDF2</td>
-                  <td>Tunable Argon2d or AES-KDF</td>
+                <tr data-cat="agent">
+                  <td>Outbound Host Allowlist &amp; Proxy Mode</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">Dual-Mode + 403</span>
+                    <span class="cell-detail"><code>/r/&lt;alias&gt;</code> (0 CA) + host-gated HTTPS CONNECT (blind TCP bypass for non-allowlisted hosts); foreign host drops 403.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">None</span>
+                    <span class="cell-detail">No local outbound proxy; any destination receives the leaked env key.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">None</span>
+                    <span class="cell-detail">No destination host enforcement at runtime.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">None</span>
+                    <span class="cell-detail">No outbound HTTP proxy or host allowlist.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">None</span>
+                    <span class="cell-detail">No local workstation proxy preventing key exfiltration.</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>Zero Plaintext Disk Metadata</td>
-                  <td class="compare-col-kuro"><strong>Yes (titles, URIs, rules encrypted in AEAD)</strong></td>
-                  <td>Encrypted vault database</td>
-                  <td>Encrypted vault cache</td>
-                  <td>Single encrypted <code>.kdbx</code> file</td>
+                <tr data-cat="agent">
+                  <td>JSON Body Policy (Anti-Confused Deputy)</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">Field-Level Rules</span>
+                    <span class="cell-detail">Enforces <code>min_number</code>, <code>max_number</code>, <code>allow_values</code>, and <code>deny_values</code> (e.g. <code>$.amount &lt;= 50000</code>).</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">None</span>
+                    <span class="cell-detail">Cannot inspect outbound HTTP methods, paths, or JSON bodies.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">None</span>
+                    <span class="cell-detail">No HTTP request payload constraint engine.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">None</span>
+                    <span class="cell-detail">No outbound HTTP inspection capability.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">None</span>
+                    <span class="cell-detail">Access controls apply at secret fetch time, not per API call.</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>Desktop Runtime Architecture</td>
-                  <td class="compare-col-kuro"><strong>Native Flutter + Rust FFI (&lt; 20 MB daemon)</strong></td>
-                  <td>Native per-OS apps</td>
-                  <td>Electron Chromium wrapper</td>
-                  <td>Native C++ / Qt</td>
+                <tr data-cat="agent">
+                  <td>High-Risk Write Approval Leases</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">Ed25519 Scoped</span>
+                    <span class="cell-detail">X25519 push to Face ID / Touch ID signs replay-proof grant (<code>nonce</code>, <code>TTL</code>, <code>max_uses</code>).</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Session Unlock</span>
+                    <span class="cell-detail">Biometric approval unlocks CLI access broadly, not per HTTP write/cap.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Vault Session</span>
+                    <span class="cell-detail">Controls vault unlock state rather than scoped write quotas.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Desktop Prompt</span>
+                    <span class="cell-detail">Local confirmation dialogs without mobile E2EE signed grants.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">RBAC Fetch</span>
+                    <span class="cell-detail">Project/env access approvals rather than live per-request biometric leases.</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>Zero-Knowledge Sync Options</td>
-                  <td class="compare-col-kuro"><strong>sync.kuropass.com free 30s (≤3 devices / 100 MB), Pro WSS, or unlimited self-host</strong> (<a href="pricing.html" class="text-link">Pricing</a>)</td>
-                  <td>1Password Cloud only</td>
-                  <td>Bitwarden Cloud or self-host / Vaultwarden</td>
-                  <td>Manual sync via Syncthing / Nextcloud / USB</td>
+                <tr data-cat="agent">
+                  <td>MCP Server &amp; Streaming Redactor</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">4 Tools + 4-Enc</span>
+                    <span class="cell-detail">Zero-plaintext MCP (<code>veyl_list_handles</code>, <code>veyl_http_request</code>, <code>veyl_request_lease</code>, <code>veyl_status</code>) + Aho-Corasick tail buffer across raw/B64/B64U/URL.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">None Built-In</span>
+                    <span class="cell-detail">No native zero-plaintext MCP proxy or chunk-safe stdout redactor.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">None Built-In</span>
+                    <span class="cell-detail">No native MCP gateway or multi-encoding streaming scrubber.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">None Built-In</span>
+                    <span class="cell-detail">No MCP server or streaming log redaction.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Partial / Custom</span>
+                    <span class="cell-detail">Focuses on secret injection; lacks built-in 4-encoding tail-buffered HTTP/stdout scrubbing.</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>Passkeys &amp; Built-in 2FA TOTP</td>
-                  <td class="compare-col-kuro"><strong>Yes (ES256 Passkeys + TOTP + QR)</strong></td>
-                  <td>Yes</td>
-                  <td>Yes (TOTP in paid / self-host)</td>
-                  <td>TOTP built-in; Passkeys beta/extension</td>
+
+                <!-- GROUP: CRYPTOGRAPHY & STORAGE -->
+                <tr class="compare-group-row" data-group-cat="crypto">
+                  <td colspan="6">Cryptography, Recovery &amp; Local Storage</td>
                 </tr>
-                <tr>
-                  <td>AI Agent Runtime Isolation</td>
-                  <td class="compare-col-kuro"><strong>Native proxy + 4 MCP tools (LLM never sees keys)</strong></td>
-                  <td>CLI passes plaintext env vars</td>
-                  <td>Secrets CLI injects decrypted env vars</td>
-                  <td>No native AI proxy or MCP server</td>
+                <tr data-cat="crypto">
+                  <td>Primary AEAD &amp; Context Binding</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">XChaCha20 + LP AAD</span>
+                    <span class="cell-detail">192-bit nonce; length-prefixed AAD binds <code>vault_id || item_id || revision || v1</code> against swap &amp; rollback.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">AES-256-GCM</span>
+                    <span class="cell-detail">Authenticated encryption with vault envelope bindings.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">AES-256-CBC + HMAC</span>
+                    <span class="cell-detail">Legacy EtM construction; modernizing across newer item specs.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">AES-256 / ChaCha20</span>
+                    <span class="cell-detail">Strong authenticated encryption inside single <code>.kdbx</code> 4.x container.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Cloud KMS / GCM</span>
+                    <span class="cell-detail">Doppler uses cloud-managed KMS; Infisical supports AES-256-GCM.</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>High-Risk Write Approvals</td>
-                  <td class="compare-col-kuro"><strong>Face ID / Touch ID Ed25519 JSON-capped leases</strong></td>
-                  <td>Biometric CLI unlock</td>
-                  <td>Vault unlock session</td>
-                  <td>Desktop confirmation dialogs</td>
+                <tr data-cat="crypto">
+                  <td>KDF, Downgrade Floor &amp; Domain Split</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">Argon2id + Floor</span>
+                    <span class="cell-detail"><code>Argon2id v0x13</code> (64 MiB, t=3, p=4); <code>validate_floor</code> + <code>keyset_aad</code>; HKDF splits <code>auk-mp</code> vs <code>server-auth-mp</code>.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">PBKDF2 + Secret Key</span>
+                    <span class="cell-detail">Relies on PBKDF2-SHA256 compensated by mandatory 128-bit Secret Key.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Argon2id / PBKDF2</span>
+                    <span class="cell-detail">Supports configurable Argon2id (64 MiB recommended) or PBKDF2.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Argon2d / AES-KDF</span>
+                    <span class="cell-detail">Locally tunable memory-hard Argon2d or Argon2id parameters.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">Server/Auth Token</span>
+                    <span class="cell-detail">Primarily service/machine tokens and cloud auth rather than client KDF vaulting.</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>Git Worktree Env Auto-Bind</td>
-                  <td class="compare-col-kuro"><strong>&lt; 0.5 ms pure Rust TOFU + stdout redactor</strong></td>
-                  <td>Manual <code>.env</code> / <code>op://</code> templates</td>
-                  <td>Project tokens via <code>bws</code></td>
-                  <td>Manual scripts</td>
+                <tr data-cat="crypto">
+                  <td>Local Disk Metadata Protection</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">Zero Plaintext Meta</span>
+                    <span class="cell-detail">Titles, URIs, env vars, tags, and policy rules all live inside SQLite AEAD ciphertext blobs.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Encrypted DB</span>
+                    <span class="cell-detail">Vault items encrypted locally inside platform storage.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Encrypted Cache</span>
+                    <span class="cell-detail">Local vault cache encrypted with user vault key.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Single .kdbx</span>
+                    <span class="cell-detail">Entire database encrypted cleanly as one offline file.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Cache / Cloud UI</span>
+                    <span class="cell-detail">Key names and metadata visible inside cloud dashboards / local fallback caches.</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>Zero-Server Split Sharing</td>
-                  <td class="compare-col-kuro"><strong>.kuroshare + #fragment + 64 MiB web drop</strong></td>
-                  <td>Cloud-hosted share links</td>
-                  <td>Bitwarden Send via server</td>
-                  <td>Manual file export</td>
+                <tr data-cat="crypto">
+                  <td>Login Friction &amp; Offline Recovery</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">Password-Only + KPR1</span>
+                    <span class="cell-detail">No mandatory 34-char Secret Key; optional 128-bit Crockford <code>KPR1</code> code (7-bit CRC, <code>O/0 I/L/1</code> tolerant).</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Mandatory Secret Key</span>
+                    <span class="cell-detail">Every new device requires Emergency Kit PDF / 34-char Secret Key.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Password-Only</span>
+                    <span class="cell-detail">Simple master password sign-in; org admin or hint for recovery.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Password / Keyfile</span>
+                    <span class="cell-detail">Flexible offline password + optional hardware/keyfile backup.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">SSO / Cloud Reset</span>
+                    <span class="cell-detail">Managed via team SSO/email login and workspace admins.</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>Offline Recovery &amp; Reset</td>
-                  <td class="compare-col-kuro"><strong>KPR1 recovery code + biometric reset</strong></td>
-                  <td>Emergency Kit PDF</td>
-                  <td>Password hint / org admin</td>
-                  <td>Keyfile / database backup</td>
+                <tr data-cat="crypto">
+                  <td>Tamper-Evident Local Audit Chain</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">SHA-256 Chain</span>
+                    <span class="cell-detail">SQLite <code>audit_log</code> links every event via <code>prev_hash</code>; verified locally with <code>kuropass audit-verify</code>.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Cloud Events API</span>
+                    <span class="cell-detail">Enterprise audit logs live in 1Password Cloud, not a local hash chain.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Org Event Logs</span>
+                    <span class="cell-detail">Server-side audit logs on paid team/enterprise tiers.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">None</span>
+                    <span class="cell-detail">Tracks item modification timestamps without cryptographic hash chaining.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Cloud Audit Trail</span>
+                    <span class="cell-detail">Strong server-side RBAC audit logs for CI/CD secret access.</span>
+                  </td>
+                </tr>
+
+                <!-- GROUP: DEVELOPER & BROWSER UX -->
+                <tr class="compare-group-row" data-group-cat="dev">
+                  <td colspan="6">Developer Workflow, Footprint &amp; Browser UX</td>
+                </tr>
+                <tr data-cat="dev">
+                  <td>Desktop Runtime &amp; Daemon Footprint</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">&lt; 20 MB RSS · 0% Idle</span>
+                    <span class="cell-detail">Native Flutter + Rust FFI; 5,000 items unlocked in <code>&lt; 10 ms</code>; zero Accessibility polling.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Native Apps</span>
+                    <span class="cell-detail">Polished native UI per OS (larger memory footprint than bare daemon).</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Electron Wrapper</span>
+                    <span class="cell-detail">Desktop app bundles Chromium runtime (typically hundreds of MB RAM).</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Native C++ / Qt</span>
+                    <span class="cell-detail">Very lightweight offline desktop binary with zero background cloud daemon.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">CLI / Web UI</span>
+                    <span class="cell-detail">Web console + CLI binary; no native desktop credential manager.</span>
+                  </td>
+                </tr>
+                <tr data-cat="dev">
+                  <td>Git Worktree Auto-Bind &amp; TOFU</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">&lt; 0.5 ms Pure Rust</span>
+                    <span class="cell-detail">Parses <code>.git/config</code> + worktree <code>commondir</code>; pinned via local <code>kuropass trust .</code>; placeholder-only <code>dev</code> hook.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Manual op://</span>
+                    <span class="cell-detail">Requires per-project env templates and manual CLI invocations.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Project Tokens</span>
+                    <span class="cell-detail">Scoped by machine access token rather than local Git TOFU pins.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">Manual Scripts</span>
+                    <span class="cell-detail">Requires external Secret Service / shell integration scripts.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Directory Setup</span>
+                    <span class="cell-detail">Per-folder CLI link commands; no worktree TOFU anti-zip spoofing check.</span>
+                  </td>
+                </tr>
+                <tr data-cat="dev">
+                  <td>Unified Item Types &amp; Built-In SSH Agent</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">7 Types + SSH Sock</span>
+                    <span class="cell-detail"><code>login</code>, ES256 <code>passkey</code>, <code>api_secret</code>, <code>oauth_credential</code>, <code>env_bundle</code>, <code>ssh_key</code> (<code>ssh-agent.sock</code>), <code>secure_note</code> + TOTP.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Full + SSH Agent</span>
+                    <span class="cell-detail">Logins, Passkeys, TOTP, API credentials, notes, and strong SSH agent.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Split Products</span>
+                    <span class="cell-detail">Passwords/Passkeys/SSH separated from paid TOTP &amp; Secrets Manager app.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Local + SSH Agent</span>
+                    <span class="cell-detail">Logins, TOTP, notes, and SSH agent integration inside <code>.kdbx</code>.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-bad">App Secrets Only</span>
+                    <span class="cell-detail">No consumer browser logins, Passkeys, TOTP authenticator, or SSH agent.</span>
+                  </td>
+                </tr>
+                <tr data-cat="dev">
+                  <td>Browser Extension Network Boundary</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">0 Outbound HTTP</span>
+                    <span class="cell-detail">Chrome MV3 talks strictly via local stdio Native Messaging (<code>com.kuropass.native</code>, <code>Alt+Shift+V</code>) &amp; volatile <code>storage.session</code>.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Native / Cloud</span>
+                    <span class="cell-detail">Syncs via desktop bridge or direct browser extension cloud session.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Direct Cloud Sync</span>
+                    <span class="cell-detail">Extension performs direct HTTPS sync with Bitwarden / self-hosted server.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Local Native Msg</span>
+                    <span class="cell-detail">Connects strictly over local Native Messaging to desktop KeePassXC.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">No Extension</span>
+                    <span class="cell-detail">No browser AutoFill extension for everyday human logins.</span>
+                  </td>
+                </tr>
+
+                <!-- GROUP: SYNC, SHARING & SOVEREIGNTY -->
+                <tr class="compare-group-row" data-group-cat="sovereignty">
+                  <td colspan="6">Sync, Sharing, Licensing &amp; Data Sovereignty</td>
+                </tr>
+                <tr data-cat="sovereignty">
+                  <td>Sync Architecture &amp; Self-Hosting</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">Free 30s + Single Binary</span>
+                    <span class="cell-detail">Self-hosted: single-binary SQLite 3 (<code>kuropass-relay</code>, user-managed backup). Managed <code>sync.kuropass.com</code>: 6h WAL backups, AES-256 key bundle, weekly bare-metal restore drills (≤3 devices/100 MB Free; Pro WSS).</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-bad">Cloud Only</span>
+                    <span class="cell-detail">Requires 1Password Cloud; no self-hosted relay option exists.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Cloud / Self-Host</span>
+                    <span class="cell-detail">Official cloud plus mature Docker self-host &amp; Vaultwarden community server.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Manual File Sync</span>
+                    <span class="cell-detail">User manages Syncthing, Nextcloud, WebDAV, or USB across devices.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">SaaS / Heavy Stack</span>
+                    <span class="cell-detail">Doppler is SaaS-only; Infisical self-host requires Postgres + Redis + Docker/K8s.</span>
+                  </td>
+                </tr>
+                <tr data-cat="sovereignty">
+                  <td>Split-Channel Sharing &amp; Sandbox</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">.kuroshare v2</span>
+                    <span class="cell-detail"><code>#fragment</code> + <code>KP-XXXX-XXXX</code> (64 MiB web drop) lands in immutable <code>SharedIn</code>; Team adds 1s-revoke <code>Delegated Proxy</code>.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Cloud Links</span>
+                    <span class="cell-detail">Hosted share links and team vaults; recipient receives raw copy.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Bitwarden Send</span>
+                    <span class="cell-detail">Server-mediated temporary links; recipient sees raw secret value.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">Manual Export</span>
+                    <span class="cell-detail">Export secondary <code>.kdbx</code> subset manually over chat/email.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">RBAC + Links</span>
+                    <span class="cell-detail">Strong server-side RBAC projects &amp; one-time secret links (raw values).</span>
+                  </td>
+                </tr>
+                <tr data-cat="sovereignty">
+                  <td>Source License &amp; Binary Integrity</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">MIT / Apache-2.0</span>
+                    <span class="cell-detail">All 9 Rust crates + clients + relay open; SHA-256 atomic CLI self-update (<code>kuropass update</code>) &amp; <code>peer_cred</code> UID IPC.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-bad">Closed Source</span>
+                    <span class="cell-detail">Proprietary client and server; relies on commissioned third-party audits.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">GPLv3 / AGPL</span>
+                    <span class="cell-detail">Widely audited open-source clients and server core.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">GPLv3</span>
+                    <span class="cell-detail">Fully open-source desktop binary with reproducible community builds.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Mixed</span>
+                    <span class="cell-detail">Doppler is proprietary SaaS; Infisical core is MIT with paid EE features.</span>
+                  </td>
+                </tr>
+                <tr data-cat="sovereignty">
+                  <td>Expiry Behavior &amp; Pricing Model</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">Fail-Open Forever</span>
+                    <span class="cell-detail">Local vault/proxy/export never locks. Pro <code>$24/yr</code> (Founder <code>$15/yr</code>), Team <code>$6.5/seat/mo</code> (+2 free guests). <a href="pricing.html" class="text-link">Pricing</a></span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Frozen Mode</span>
+                    <span class="cell-detail">Personal ~$36/yr, Teams ~$8/seat/mo; lapsed accounts lose write/edit workflows.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Generous Free</span>
+                    <span class="cell-detail">Low-cost Premium (~$10/yr) plus separate Secrets Manager seat billing.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">100% Free</span>
+                    <span class="cell-detail">Zero subscription or cloud service dependency.</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Team Per-Seat</span>
+                    <span class="cell-detail">Typically ~$18–$21/seat/mo for team DevOps plans; no human vault bundled.</span>
+                  </td>
                 </tr>
               </tbody>
             </table>
           </div>
         </section>
 
-        <section aria-labelledby="headToHeadTitle">
+        <!-- SECTION 4: HONEST HEAD-TO-HEAD TRADE-OFFS -->
+        <section id="tradeoffs" aria-labelledby="tradeoffsTitle">
           <div class="highlights-head reveal">
-            <h2 id="headToHeadTitle" class="section-heading">Head-to-head engineering trade-offs</h2>
+            <div>
+              <h2 id="tradeoffsTitle" class="section-heading">Honest head-to-head trade-offs</h2>
+              <p class="section-sub">Every architecture optimizes for a different constraint. Here is exactly where KuroPass wins — and where another tool is still the better choice.</p>
+            </div>
           </div>
 
-          <div class="grid-3">
-            <article class="surface-card reveal">
+          <div class="tradeoff-grid">
+            <article class="tradeoff-card reveal">
               <h3>KuroPass vs 1Password</h3>
-              <p>
-                1Password popularized the 128-bit Secret Key model and offers mature enterprise SSO/SCIM workflows with polished commercial native apps. However, its client source code is closed and sync depends exclusively on 1Password Cloud.
-              </p>
-              <p>
-                KuroPass combines optional 128-bit <code>VL1</code> 2SKD security and <code>Argon2id</code> (instead of PBKDF2) with auditable MIT/Apache-2.0 Rust crates, optional self-hosted sync, and an integrated proxy so coding agents never see raw secrets.
-              </p>
+              <p>Both prioritize security ergonomics and native desktop craft, but they diverge sharply on openness, key stretching, self-hosting, and AI coding workflows.</p>
+              <div class="tradeoff-split">
+                <div class="tradeoff-box is-kuro">
+                  <span class="tradeoff-label">Where KuroPass wins</span>
+                  <p>Auditable MIT/Apache-2.0 Rust core, password-only <code>Argon2id (64 MiB)</code> + optional offline <code>KPR1</code> (no mandatory 34-char login key), self-hostable <code>kuropass-relay</code>, and RAM-only AI proxy isolation with JSON body caps instead of plaintext <code>op run</code> env vars.</p>
+                </div>
+                <div class="tradeoff-box is-alt">
+                  <span class="tradeoff-label">Choose 1Password if…</span>
+                  <p>Your company requires mature enterprise SSO/SCIM, Watchtower breach dashboards, decades of closed-source commercial support SLAs, and family seat sharing out of the box.</p>
+                </div>
+              </div>
             </article>
 
-            <article class="surface-card reveal">
+            <article class="tradeoff-card reveal">
               <h3>KuroPass vs Bitwarden</h3>
-              <p>
-                Bitwarden is the established open-source leader with wide browser support, low-cost cloud tiers, and self-hosting options including Vaultwarden. Its desktop client runs inside Electron, which consumes significantly more RAM than native binaries.
-              </p>
-              <p>
-                KuroPass offers a stateless migration script (<code>scripts/migrate_bitwarden.sh</code>) for Bitwarden users seeking a lighter native Flutter + Rust FFI footprint, zero plaintext metadata in local SQLite, and native MCP/Git secret workflows.
-              </p>
+              <p>Bitwarden is the proven open-source incumbent with massive ecosystem reach. KuroPass targets developers who outgrew Electron overhead and plaintext CLI secret injection.</p>
+              <div class="tradeoff-split">
+                <div class="tradeoff-box is-kuro">
+                  <span class="tradeoff-label">Where KuroPass wins</span>
+                  <p>Sub-20 MB Rust daemon instead of Electron Chromium RAM, <code>XChaCha20-Poly1305</code> length-prefixed AAD instead of legacy AES-CBC defaults, built-in TOTP + SSH Agent + MCP proxy in one core, and <code>&lt; 0.5 ms</code> Git worktree TOFU binding. Zero-trace importer included (<code>scripts/migrate_bitwarden.sh</code>).</p>
+                </div>
+                <div class="tradeoff-box is-alt">
+                  <span class="tradeoff-label">Choose Bitwarden if…</span>
+                  <p>You want a battle-tested $10/yr consumer plan, Firefox/Safari extension parity on every OS today, or an existing Vaultwarden deployment already running across a large organization.</p>
+                </div>
+              </div>
             </article>
 
-            <article class="surface-card reveal">
+            <article class="tradeoff-card reveal">
               <h3>KuroPass vs KeePassXC</h3>
-              <p>
-                KeePassXC is unmatched for strictly air-gapped, single-file <code>.kdbx</code> ownership with zero vendor cloud and lightweight C++/Qt performance, though cross-device mobile sync requires external tools like Syncthing.
-              </p>
-              <p>
-                KuroPass matches low background overhead (<code>0%</code> idle CPU) while adding seamless 30-second encrypted sync across macOS, iOS, Android, Windows, and Chrome MV3—plus zero-plaintext AI agent proxy guardrails.
-              </p>
+              <p>Both honor local-first sovereignty with lightweight native binaries and zero mandatory vendor cloud. The gap lies in multi-device ergonomics and AI runtime isolation.</p>
+              <div class="tradeoff-split">
+                <div class="tradeoff-box is-kuro">
+                  <span class="tradeoff-label">Where KuroPass wins</span>
+                  <p>Automatic 30s encrypted sync across macOS, iOS, Android, Windows, Linux, and Chrome MV3 without wrangling Syncthing/WebDAV conflicts — plus E2EE mobile Face ID approvals, split-channel <code>.kuroshare</code> v2, and zero-plaintext agent proxy guardrails.</p>
+                </div>
+                <div class="tradeoff-box is-alt">
+                  <span class="tradeoff-label">Choose KeePassXC if…</span>
+                  <p>You strictly want air-gapped, single-file <code>.kdbx</code> custody that never touches any network socket, email registration, or background daemon process.</p>
+                </div>
+              </div>
+            </article>
+
+            <article class="tradeoff-card reveal">
+              <h3>KuroPass vs Doppler / Infisical</h3>
+              <p>Doppler and Infisical excel at server-side CI/CD and Kubernetes fleet injection. KuroPass solves the developer workstation, human credential, and AI agent runtime gap.</p>
+              <div class="tradeoff-split">
+                <div class="tradeoff-box is-kuro">
+                  <span class="tradeoff-label">Where KuroPass wins</span>
+                  <p>Eliminates plaintext <code>process.env</code> exposure on developer laptops via <code>veyl_ph_</code> handles + <code>veyl-proxy</code>, bundles Passkeys/2FA/AutoFill/SSH in one vault, runs 100% offline, self-hosts as one Rust binary, and includes 2 free contractor seats per paid Team seat.</p>
+                </div>
+                <div class="tradeoff-box is-alt">
+                  <span class="tradeoff-label">Choose Doppler / Infisical if…</span>
+                  <p>Your primary requirement is automated dynamic secret rotation across hundreds of Kubernetes pods, Terraform state pipelines, or large cloud-native CI/CD environments.</p>
+                </div>
+              </div>
             </article>
           </div>
         </section>
 
-        <section aria-labelledby="compareFaqTitle">
+        <!-- SECTION 5: TECHNICAL COMPARISON FAQ -->
+        <section id="faq" aria-labelledby="compareFaqTitle">
           <div class="highlights-head reveal">
-            <h2 id="compareFaqTitle" class="section-heading">Comparison FAQ</h2>
-            <a href="faq.html" class="text-link">All 16 password manager Q&amp;As</a>
+            <h2 id="compareFaqTitle" class="section-heading">Architecture &amp; comparison FAQ</h2>
+            <a href="faq.html" class="text-link">All 16 general Q&amp;As</a>
           </div>
 
           <div class="faq-list reveal">
             <details class="faq-item">
-              <summary>What makes KuroPass different from 1Password?</summary>
+              <summary>Why is encrypting passwords at rest no longer enough when AI coding agents run shell commands?</summary>
               <div class="faq-answer">
-                <p>1Password relies on proprietary closed-source clients and requires 1Password Cloud. KuroPass publishes its Rust cryptography and sync crates under MIT/Apache-2.0, encrypts local SQLite metadata (zero plaintext titles or URIs), supports self-hosting with <code>veyl-relay</code>, and adds RAM-only proxy injection for AI coding agents.</p>
+                <p>Traditional vaults protect secrets on disk, then decrypt raw keys directly into child environment variables via CLI wrappers like <code>op run</code>, <code>bws run</code>, or <code>.env</code> loaders. Any coding agent that inspects <code>process.env</code>, logs stack traces, or follows prompt injection can leak those live credentials into LLM transcripts or external hosts. KuroPass moves the zero-plaintext boundary inside the runtime by passing opaque <code>veyl_ph_</code> handles and injecting real keys only inside local proxy RAM.</p>
               </div>
             </details>
             <details class="faq-item">
-              <summary>Why switch from Bitwarden to KuroPass?</summary>
+              <summary>How does KuroPass HTTPS CONNECT avoid breaking certificate pinning or inspecting unrelated browsing traffic?</summary>
               <div class="faq-answer">
-                <p>Bitwarden offers broad open-source compatibility across an Electron desktop wrapper and managed/self-hosted servers. KuroPass targets teams and developers wanting a lighter native Rust daemon (&lt; 20 MB RSS), sub-0.5 ms Git worktree auto-binding without <code>.env</code> files, split-channel <code>.kuroshare</code> archives, and zero-plaintext MCP tools.</p>
+                <p>KuroPass supports an explicit reverse proxy (<code>/r/&lt;alias&gt;</code>) with zero Root CA needed for standard SDKs like OpenAI, Anthropic, Stripe, and GitHub. When HTTPS CONNECT forward proxy mode is enabled, <code>veyl-proxy</code> checks whether the target authority matches an active secret's <code>allowed_hosts</code> list. Non-allowlisted domains pass through as a blind TCP tunnel with zero TLS interception.</p>
               </div>
             </details>
             <details class="faq-item">
-              <summary>How does KuroPass compare to KeePassXC?</summary>
+              <summary>How does KuroPass handle password recovery without 1Password's mandatory 34-character Secret Key?</summary>
               <div class="faq-answer">
-                <p>KeePassXC excels at pure offline local <code>.kdbx</code> sovereignty synced via third-party tools like Syncthing. KuroPass keeps zero-plaintext local storage with XChaCha20-Poly1305 while adding automatic 30s multi-device encrypted relay sync, QR pairing, iOS/Android mobile parity, and AI agent proxy isolation.</p>
+                <p>KuroPass uses password-only zero-knowledge derivation (<code>Argon2id v0x13</code> at <code>64 MiB</code>, <code>t=3</code>, <code>p=4</code>) with <code>HKDF-SHA256</code> domain separation isolating local <code>auk-mp</code> from relay <code>server-auth-mp</code>. Clients enforce a hard minimum KDF floor and bind canonical KDF parameters into <code>AccountKeyset</code> AAD. For lossless recovery if you forget your master password, optional offline 128-bit Crockford Base32 <code>KPR1</code> recovery codes include a 7-bit CRC typo check and <code>O/0</code>, <code>I/L/1</code> tolerance.</p>
               </div>
             </details>
             <details class="faq-item">
-              <summary>Does KuroPass pass plaintext secrets into AI agent environment variables by default?</summary>
+              <summary>What stops a prompt-injected agent from abusing a legitimate allowlisted API host like api.stripe.com?</summary>
               <div class="faq-answer">
-                <p>No. While CLI secret wrappers typically decrypt raw API keys into child environment variables, <code>kuropass run</code> passes <code>veyl_ph_</code> placeholder handles and injects real credentials strictly in proxy RAM for allowlisted hosts.</p>
+                <p>Even when the target host is allowlisted, <code>veyl-policy</code> runs JSON <code>body_constraints</code> checks (<code>min_number</code>, <code>max_number</code>, <code>allow_values</code>, <code>deny_values</code>) before substituting the real key in RAM. For example, a refund exceeding <code>$.amount &lt;= 50000</code> or an unapproved currency is denied with HTTP 403. Valid high-risk writes pause for up to 120 seconds for an <code>X25519</code>-encrypted push challenge signed via <code>Ed25519</code> with replay-protected nonces, TTL, and <code>max_uses</code>.</p>
               </div>
             </details>
             <details class="faq-item">
-              <summary>Can I import my Bitwarden vault or Google Authenticator codes into KuroPass?</summary>
+              <summary>How does KuroPass prevent accidental secret leaks split across stdout chunks or encoded as Base64?</summary>
               <div class="faq-answer">
-                <p>Yes. Run <code>bash scripts/migrate_bitwarden.sh</code> to import Bitwarden vaults and Google Authenticator <code>otpauth-migration://</code> QR secrets without leaving plaintext temporary files on disk.</p>
+                <p><code>StreamingRedactor</code> builds an Aho-Corasick multi-pattern automaton over 4 representations of every active secret: raw text, standard Base64, URL-safe Base64, and RFC 3986 percent-encoding. A sliding tail buffer of <code>max_pattern_len - 1</code> bytes guarantees secrets split across arbitrary 1-byte <code>read()</code> boundaries cannot escape from subprocess stdout/stderr or upstream HTTP response echoes.</p>
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>Can a malicious archive downloaded to ~/Downloads spoof .git/config and steal repository secrets?</summary>
+              <div class="faq-answer">
+                <p>No. While pure-Rust <code>git_detect</code> resolves <code>.git/config</code> and Git worktree <code>gitdir</code>/<code>commondir</code> pointers in under <code>0.5 ms</code> without spawning <code>git</code>, secrets only load after explicit local-only TOFU pinning via <code>kuropass trust .</code>, which binds the canonical workspace realpath and <code>repo_id</code> inside <code>trusted_workspaces</code>. Shell hooks export <code>veyl_ph_</code> placeholders only and default to <code>dev</code>.</p>
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>How does .kuroshare v2 protect shared secrets and prevent shadowing personal keys?</summary>
+              <div class="faq-answer">
+                <p>A <code>.kuroshare</code> v2 bundle or web drop (up to <code>64 MiB</code> on <a href="share.html" class="text-link">kuropass.com/share.html</a>) combines a random 256-bit URL <code>#fragment</code> key (never sent over HTTP under RFC 3986) with an out-of-band <code>KP-XXXX-XXXX</code> share key stretched via <code>Argon2id (64 MiB, t=3, p=1)</code> and bound into <code>XChaCha20-Poly1305</code> AAD. Received items land strictly in <code>VaultType::SharedIn</code>, where strict precedence <code>Personal (3) &gt; Team (2) &gt; SharedIn (1)</code> ensures shared bundles never overwrite your own keys.</p>
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>What happens to my data if I stop paying or want to move off sync.kuropass.com?</summary>
+              <div class="faq-answer">
+                <p>All 9 Rust crates, clients, and <code>kuropass-relay</code> are dual-licensed under MIT OR Apache-2.0. Self-hosting via Docker or the single Rust binary has zero artificial limits or license checks. On managed cloud plans, KuroPass enforces Fail-Open sovereignty: expired accounts never lock local decryption, AutoFill, local AI proxy, or exports — cloud sync simply reverts to Free quotas (30s polling, up to 3 devices, 100 MB).</p>
               </div>
             </details>
           </div>
         </section>
 
+        <!-- SECTION 6: EXPLORE NEXT -->
         <section aria-labelledby="compareNextTitle">
           <div class="highlights-head reveal">
             <h2 id="compareNextTitle" class="section-heading">Explore next</h2>
           </div>
-          <div class="hub-links-grid">
+          <div class="hub-links-grid-4">
             <a href="ai-agent-secrets.html" class="hub-card reveal">
               <h3>AI Agent Secrets &amp; MCP Proxy</h3>
-              <p>Deep dive into how KuroPass prevents LLMs from reading raw API keys while keeping SDKs working at P99 &lt; 2 ms.</p>
-              <span class="text-link">Inspect architecture</span>
+              <p>Inspect the full proxy routing setup for Claude Code, Codex, and Cursor at <code>P99 &lt; 2 ms</code>.</p>
+              <span class="text-link">Inspect agent gateway</span>
+            </a>
+            <a href="security.html" class="hub-card reveal">
+              <h3>Cryptography &amp; Threat Model</h3>
+              <p>Review Argon2id parameters, HKDF domain separation, AAD envelopes, and the interactive policy simulator.</p>
+              <span class="text-link">Read security spec</span>
+            </a>
+            <a href="pricing.html" class="hub-card reveal">
+              <h3>Pricing &amp; Fail-Open Plans</h3>
+              <p>Free 30s sync, unlimited MIT/Apache-2.0 self-hosting, $15/yr Founder lock-in, and Team Delegated Proxy.</p>
+              <span class="text-link">Compare plans</span>
             </a>
             <a href="migrate.html" class="hub-card reveal">
               <h3>Zero-Trace Migration</h3>
-              <p>Import Bitwarden vaults, 1Password/Chrome CSVs, TOTP codes, and <code>.env</code> secrets in minutes.</p>
+              <p>Import Bitwarden JSON/CSV, 1Password/Chrome exports, TOTP 2FA QR codes, <code>.env</code>, and <code>~/.ssh</code> keys.</p>
               <span class="text-link">Start migrating</span>
-            </a>
-            <a href="security.html" class="hub-card reveal">
-              <h3>2SKD Security Whitepaper</h3>
-              <p>Verify Argon2id parameters, HKDF domain separation, AAD envelopes, and the live policy simulator.</p>
-              <span class="text-link">Inspect threat model</span>
             </a>
           </div>
         </section>
@@ -442,6 +1466,7 @@ Agent:    veyl_ph_ handles + 127.0.0.1:4789 RAM proxy</pre>
           <h2 class="footer-group-title" data-i18n="footer.groupTools">Verify &amp; Locale</h2>
           <div class="footer-group-links">
             <a href="privacy.html" data-i18n="footer.privacy">Privacy Policy</a>
+            <a href="terms.html" data-i18n="footer.terms">Terms &amp; Refunds</a>
             <a href="downloads/checksums.txt" data-i18n="footer.checksums">SHA-256 Checksums</a>
             <a href="https://sync.kuropass.com/_veyl/sync/health" data-i18n="footer.health">Relay Health</a>
             <a href="zh/compare.html" hreflang="zh-CN" data-i18n="footer.zhSite">简体中文版</a>
@@ -450,7 +1475,7 @@ Agent:    veyl_ph_ handles + 127.0.0.1:4789 RAM proxy</pre>
       </div>
       <div class="footer-bottom">
         <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
-        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+        <span>Argon2id · KPR1 · XChaCha20-Poly1305</span>
       </div>
     </div>
   </footer>

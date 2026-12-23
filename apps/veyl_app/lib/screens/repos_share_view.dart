@@ -299,7 +299,7 @@ APP_PORT=8080
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text(
-                      '提示：当前尚未连接云中继，请先在「云端零知识同步」中点击「立即同步」。',
+                      '提示：当前尚未开启云端自动同步，请先到「同步与迁移 → 多端同步」开启云端自动同步。',
                       style: TextStyle(color: VeylColors.warnFg, fontSize: 12),
                     ),
                   ),
@@ -458,6 +458,10 @@ APP_PORT=8080
                         List<String>.from(item['env_vars'] as List? ?? const []);
                     final hosts = List<String>.from(
                         item['allowed_hosts'] as List? ?? const []);
+                    final fileNames = List<String>.from(
+                        item['file_names'] as List? ?? const []);
+                    final fileCount =
+                        (item['file_count'] as num?)?.toInt() ?? fileNames.length;
                     final conflict = item['has_higher_trust_conflict'] == true;
                     return Container(
                       margin: const EdgeInsets.only(bottom: 10),
@@ -502,7 +506,7 @@ APP_PORT=8080
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '标题: ${item['title']} · 共 ${item['item_count']} 项 · 允许主机: ${hosts.isEmpty ? "无外部主机" : hosts.join(", ")}',
+                            '标题: ${item['title']} · 共 ${item['item_count']} 项${fileCount > 0 ? ' · $fileCount 个加密文件' : ''} · 允许主机: ${hosts.isEmpty ? "无外部主机" : hosts.join(", ")}',
                             style: TextStyle(fontSize: 12, color: muted),
                           ),
                           if (requiresKey && !unlocked) ...[
@@ -528,20 +532,31 @@ APP_PORT=8080
                               ],
                             ),
                           ],
-                          if (envVars.isNotEmpty) ...[
+                          if (envVars.isNotEmpty || fileNames.isNotEmpty) ...[
                             const SizedBox(height: 6),
                             Wrap(
                               spacing: 6,
                               runSpacing: 6,
-                              children: envVars
-                                  .map((k) => Chip(
-                                        label: Text(
-                                          k,
-                                          style: const TextStyle(fontSize: 11),
-                                        ),
-                                        visualDensity: VisualDensity.compact,
-                                      ))
-                                  .toList(),
+                              children: [
+                                ...envVars.map((k) => Chip(
+                                      label: Text(
+                                        k,
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                    )),
+                                ...fileNames.map((fn) => Chip(
+                                      avatar: const Icon(
+                                        Icons.attach_file,
+                                        size: 14,
+                                      ),
+                                      label: Text(
+                                        fn,
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                    )),
+                              ],
                             ),
                           ],
                           if (conflict && item['warning'] != null) ...[
@@ -614,10 +629,10 @@ APP_PORT=8080
                           children: [
                             Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.folder_special_outlined,
                                   size: 18,
-                                  color: VeylColors.cobalt,
+                                  color: VeylTheme.accentOf(context),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -770,7 +785,7 @@ APP_PORT=8080
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: VeylColors.cobaltSoft,
+                      color: VeylTheme.accentSoftOf(context),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Column(
@@ -778,9 +793,9 @@ APP_PORT=8080
                       children: [
                         Text(
                           '已打包 ${_exportResult!['count']} 条项目凭证 (${_exportResult!['repo_id']})',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: VeylColors.cobalt,
+                            color: VeylTheme.accentOf(context),
                           ),
                         ),
                         if ((_exportResult!['share_key'] as String?)

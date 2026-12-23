@@ -25,9 +25,10 @@ use crate::{
     detect_git_workspace, AccountSharePubkeyBundle, AuditLogRecord, BiometricUnlockBundle,
     ChangePasswordResult, DirectSharePreview, ExportedProtectedShare, FileAttachment,
     GeneratorDraftRecord, InjectMode, ItemPayload, ItemSummary, RawCiphertextBlob,
-    RecoverySetupResult, ResolvedEnvVar, SealedDirectShare, ShareBundle, ShareItemPreview,
-    SharePreviewResult, ShareRole, StorageUsageSnapshot, StoreError, SyncAccountBundle,
-    SyncApplyResult, SyncConflictCopy, SyncExportState, SyncItemRecord, SyncMetaSnapshot,
+    RecoverySetupResult, ResolvedEnvVar, SealedDirectShare, ShareBlobEntry,
+    ShareBundle, ShareItemPreview, SharePreviewResult, ShareRole, StorageUsageSnapshot,
+    StoreError, SyncAccountBundle, SyncApplyResult, SyncBlobRecord, SyncConflictCopy,
+    SyncExportState, SyncItemRecord, SyncMetaSnapshot,
     SyncVaultRecord, TotpItemRecord, TrustedWorkspace, VaultMeta, VaultType, MAX_FILE_BYTES,
     MAX_TOTAL_FILE_BYTES,
 };
@@ -81,6 +82,8 @@ pub struct AcceptShareResult {
     pub title: String,
     #[serde(default)]
     pub share_scope: String,
+    #[serde(default)]
+    pub imported_blobs: usize,
     pub has_higher_trust_conflict: bool,
     pub warning: Option<String>,
 }
@@ -400,156 +403,6 @@ impl VaultStore {
                 row.get(0)
             })?;
         Ok(count.max(0) as usize)
-    }
-
-    pub fn storage_usage(&self) -> Result<StorageUsageSnapshot, StoreError> {
-        self.unlocked.as_ref().ok_or(StoreError::Locked)?;
-        let (used_i64, count_i64): (i64, i64) = self.conn.query_row(
-            "SELECT COALESCE(SUM(size_bytes), 0), COUNT(*) FROM file_blobs WHERE deleted = 0",
-            [],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )?;
-        Ok(StorageUsageSnapshot {
-            used_bytes: used_i64.max(0) as u64,
-            max_total_bytes: MAX_TOTAL_FILE_BYTES,
-            max_file_bytes: MAX_FILE_BYTES,
-            file_count: count_i64.max(0) as usize,
-        })
-    }
-
-    pub fn store_file_blob(
-        &mut self,
-        vault_id: &str,
-        file_name: &str,
-        mime_type: Option<&str>,
-        data: &[u8],
-    ) -> Result<FileAttachment, StoreError> {
-        let safe_name = file_name
-            .rsplit(['/', '\\'])
-            .next()
-            .unwrap_or(file_name)
-            .trim()
-            .to_string();
-        if safe_name.is_empty() {
-            return Err(StoreError::InvalidInput("文件名不能为空".into()));
-        }
-        let size_bytes = data.len() as u64;
-        if size_bytes > MAX_FILE_BYTES {
-            return Err(StoreError::InvalidInput("单个文件大小不能超过 10 MB".into()));
-        }
-        let usage = self.storage_usage()?;
-        if usage.used_bytes.saturating_add(size_bytes) > MAX_TOTAL_FILE_BYTES {
-            return Err(StoreError::InvalidInput(
-                "文件总存储空间将超过 50 MB 上限，请先删除不需要的文件或附件".into(),
-            ));
-        }
-
-        let resolved_mime = mime_type
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(ToString::to_string)
-            .unwrap_or_else(|| infer_mime_type(&safe_name));
-        let sha256_hex = to_hex(&Sha256::digest(data));
-        let blob_id = Uuid::now_v7().to_string();
-        let now = now_unix();
-
-        {
-            let state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
-            let vault = state
-                .vaults
-                .get(vault_id)
-                .ok_or_else(|| StoreError::NotFound(vault_id.to_string()))?;
-            let aad = blob_aad(vault_id, &blob_id, 1);
-            let env = encrypt_aead(&vault.key, data, &aad)?;
-            self.conn.execute(
-                "INSERT INTO file_blobs (blob_id, vault_id, crypto_version, nonce, ciphertext, size_bytes, deleted, dirty, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 1, ?7)",
-                params![
-                    blob_id,
-                    vault_id,
-                    env.crypto_version,
-                    env.nonce.as_slice(),
-                    env.ciphertext,
-                    size_bytes as i64,
-                    now
-                ],
-            )?;
-        }
-
-        let _ = self.append_audit(
-            "app",
-            "file_blob_stored",
-            None,
-            None,
-            None,
-            None,
-            Some(200),
-            &serde_json::json!({ "blob_id": blob_id, "size_bytes": size_bytes }).to_string(),
-        );
-
-        Ok(FileAttachment {
-            blob_id,
-            file_name: safe_name,
-            mime_type: resolved_mime,
-            size_bytes,
-            sha256_hex,
-            created_at: now,
-        })
-    }
-
-    pub fn read_file_blob(&self, blob_id: &str) -> Result<Zeroizing<Vec<u8>>, StoreError> {
-        let state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
-        let row: Option<(String, u16, Vec<u8>, Vec<u8>)> = self
-            .conn
-            .query_row(
-                "SELECT vault_id, crypto_version, nonce, ciphertext FROM file_blobs WHERE blob_id = ?1 AND deleted = 0",
-                params![blob_id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-            )
-            .optional()?;
-        let Some((vault_id, crypto_version, nonce_vec, ciphertext)) = row else {
-            return Err(StoreError::NotFound(format!("file blob {blob_id}")));
-        };
-        let vault = state
-            .vaults
-            .get(&vault_id)
-            .ok_or_else(|| StoreError::NotFound(vault_id.clone()))?;
-        let nonce: [u8; 24] = nonce_vec
-            .try_into()
-            .map_err(|_| veyl_crypto::CryptoError::InvalidKeyMaterial)?;
-        let env = EncryptedEnvelope {
-            crypto_version,
-            nonce,
-            ciphertext,
-        };
-        let aad = blob_aad(&vault_id, blob_id, crypto_version);
-        let pt = decrypt_aead(&vault.key, &env, &aad)?;
-        Ok(pt)
-    }
-
-    pub fn export_file_blob_to_path(
-        &self,
-        blob_id: &str,
-        dest_path: &Path,
-    ) -> Result<usize, StoreError> {
-        let pt = self.read_file_blob(blob_id)?;
-        if let Some(parent) = dest_path.parent() {
-            if !parent.as_os_str().is_empty() {
-                fs::create_dir_all(parent)?;
-            }
-        }
-        fs::write(dest_path, &*pt)?;
-        Ok(pt.len())
-    }
-
-    pub fn delete_file_blob(&mut self, blob_id: &str) -> Result<(), StoreError> {
-        self.unlocked.as_ref().ok_or(StoreError::Locked)?;
-        let now = now_unix();
-        self.conn.execute(
-            "UPDATE file_blobs SET nonce = X'', ciphertext = X'', size_bytes = 0, deleted = 1, dirty = 1, updated_at = ?1 WHERE blob_id = ?2",
-            params![now, blob_id],
-        )?;
-        Ok(())
     }
 
     pub fn lock(&mut self) {
@@ -951,59 +804,80 @@ impl VaultStore {
         item_id_opt: Option<&str>,
         payload: ItemPayload,
     ) -> Result<String, StoreError> {
-        let state = self.unlocked.as_mut().ok_or(StoreError::Locked)?;
-        let vault = state
-            .vaults
-            .get(vault_id)
-            .ok_or_else(|| StoreError::NotFound(vault_id.to_string()))?;
+        let removed_blobs = {
+            let state = self.unlocked.as_mut().ok_or(StoreError::Locked)?;
+            let vault = state
+                .vaults
+                .get(vault_id)
+                .ok_or_else(|| StoreError::NotFound(vault_id.to_string()))?;
 
-        let item_id = item_id_opt
-            .map(ToString::to_string)
-            .unwrap_or_else(|| Uuid::now_v7().to_string());
-        let prev_rev = state
-            .index
-            .get(&item_id)
-            .map(|it| it.revision)
-            .unwrap_or(0);
-        let revision = prev_rev + 1;
-        let pt = Zeroizing::new(serde_json::to_vec(&payload)?);
-        let aad = item_aad(vault_id, &item_id, revision, 1);
-        let env = encrypt_aead(&vault.key, &pt, &aad)?;
-        let now = now_unix();
+            let item_id = item_id_opt
+                .map(ToString::to_string)
+                .unwrap_or_else(|| Uuid::now_v7().to_string());
+            let prev_blob_ids = state
+                .index
+                .get(&item_id)
+                .map(|it| it.payload.blob_ids())
+                .unwrap_or_default();
+            let new_blob_ids = payload.blob_ids();
+            let prev_rev = state
+                .index
+                .get(&item_id)
+                .map(|it| it.revision)
+                .unwrap_or(0);
+            let revision = prev_rev + 1;
+            let pt = Zeroizing::new(serde_json::to_vec(&payload)?);
+            let aad = item_aad(vault_id, &item_id, revision, 1);
+            let env = encrypt_aead(&vault.key, &pt, &aad)?;
+            let now = now_unix();
 
-        self.conn.execute(
-            "INSERT INTO items (item_id, vault_id, revision, crypto_version, nonce, ciphertext, deleted, dirty, local_updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 1, ?7)
-             ON CONFLICT(item_id) DO UPDATE SET
-               revision = excluded.revision,
-               crypto_version = excluded.crypto_version,
-               nonce = excluded.nonce,
-               ciphertext = excluded.ciphertext,
-               deleted = 0,
-               dirty = 1,
-               local_updated_at = excluded.local_updated_at",
-            params![
-                item_id,
-                vault_id,
-                revision,
-                env.crypto_version,
-                env.nonce.as_slice(),
-                env.ciphertext,
-                now
-            ],
-        )?;
+            self.conn.execute(
+                "INSERT INTO items (item_id, vault_id, revision, crypto_version, nonce, ciphertext, deleted, dirty, local_updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 1, ?7)
+                 ON CONFLICT(item_id) DO UPDATE SET
+                   revision = excluded.revision,
+                   crypto_version = excluded.crypto_version,
+                   nonce = excluded.nonce,
+                   ciphertext = excluded.ciphertext,
+                   deleted = 0,
+                   dirty = 1,
+                   local_updated_at = excluded.local_updated_at",
+                params![
+                    item_id,
+                    vault_id,
+                    revision,
+                    env.crypto_version,
+                    env.nonce.as_slice(),
+                    env.ciphertext,
+                    now
+                ],
+            )?;
 
-        state.index.insert(
-            item_id.clone(),
-            IndexedItem {
-                item_id: item_id.clone(),
-                vault_id: vault_id.to_string(),
-                vault_type: vault.vault_type,
-                revision,
-                payload,
-            },
-        );
-        Ok(item_id)
+            state.index.insert(
+                item_id.clone(),
+                IndexedItem {
+                    item_id: item_id.clone(),
+                    vault_id: vault_id.to_string(),
+                    vault_type: vault.vault_type,
+                    revision,
+                    payload,
+                },
+            );
+
+            let orphans: Vec<String> = prev_blob_ids
+                .into_iter()
+                .filter(|bid| {
+                    !new_blob_ids.contains(bid)
+                        && !state.index.values().any(|it| it.payload.blob_ids().contains(bid))
+                })
+                .collect();
+            (item_id, orphans)
+        };
+
+        for bid in removed_blobs.1 {
+            let _ = self.delete_file_blob(&bid);
+        }
+        Ok(removed_blobs.0)
     }
 
     pub fn get_item(&self, item_id: &str) -> Result<ItemPayload, StoreError> {
@@ -1016,14 +890,412 @@ impl VaultStore {
     }
 
     pub fn delete_item(&mut self, item_id: &str) -> Result<(), StoreError> {
-        let state = self.unlocked.as_mut().ok_or(StoreError::Locked)?;
-        if state.index.remove(item_id).is_none() {
-            return Err(StoreError::NotFound(item_id.to_string()));
+        let orphan_blobs = {
+            let state = self.unlocked.as_mut().ok_or(StoreError::Locked)?;
+            let removed = state
+                .index
+                .remove(item_id)
+                .ok_or_else(|| StoreError::NotFound(item_id.to_string()))?;
+            let now = now_unix();
+            self.conn.execute(
+                "UPDATE items SET deleted = 1, dirty = 1, local_updated_at = ?1 WHERE item_id = ?2",
+                params![now, item_id],
+            )?;
+            removed
+                .payload
+                .blob_ids()
+                .into_iter()
+                .filter(|bid| !state.index.values().any(|it| it.payload.blob_ids().contains(bid)))
+                .collect::<Vec<_>>()
+        };
+        for bid in orphan_blobs {
+            let _ = self.delete_file_blob(&bid);
         }
+        Ok(())
+    }
+
+    pub fn storage_usage(&self) -> Result<StorageUsageSnapshot, StoreError> {
+        self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+        let (used_i64, count_i64): (i64, i64) = self.conn.query_row(
+            "SELECT COALESCE(SUM(size_bytes), 0), COUNT(*) FROM file_blobs WHERE deleted = 0",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        Ok(StorageUsageSnapshot {
+            used_bytes: used_i64.max(0) as u64,
+            max_total_bytes: MAX_TOTAL_FILE_BYTES,
+            max_file_bytes: MAX_FILE_BYTES,
+            file_count: count_i64.max(0) as usize,
+        })
+    }
+
+    pub fn store_file_blob(
+        &mut self,
+        vault_id: &str,
+        file_name: &str,
+        mime_type: Option<&str>,
+        data: &[u8],
+    ) -> Result<FileAttachment, StoreError> {
+        let safe_name = file_name
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or(file_name)
+            .trim()
+            .to_string();
+        if safe_name.is_empty() {
+            return Err(StoreError::InvalidInput("文件名不能为空".into()));
+        }
+        let size_bytes = data.len() as u64;
+        if size_bytes > MAX_FILE_BYTES {
+            return Err(StoreError::InvalidInput("单个文件大小不能超过 10 MB".into()));
+        }
+        let usage = self.storage_usage()?;
+        if usage.used_bytes.saturating_add(size_bytes) > MAX_TOTAL_FILE_BYTES {
+            return Err(StoreError::InvalidInput(
+                "文件总存储空间将超过 50 MB 上限，请先删除不需要的文件或附件".into(),
+            ));
+        }
+
+        let resolved_mime = mime_type
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string)
+            .unwrap_or_else(|| infer_mime_type(&safe_name));
+        let sha256_hex = to_hex(&Sha256::digest(data));
+        let blob_id = Uuid::now_v7().to_string();
+        let now = now_unix();
+
+        {
+            let state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+            let vault = state
+                .vaults
+                .get(vault_id)
+                .ok_or_else(|| StoreError::NotFound(vault_id.to_string()))?;
+            let aad = blob_aad(vault_id, &blob_id, 1);
+            let env = encrypt_aead(&vault.key, data, &aad)?;
+            self.conn.execute(
+                "INSERT INTO file_blobs (blob_id, vault_id, crypto_version, nonce, ciphertext, size_bytes, deleted, dirty, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 1, ?7)",
+                params![
+                    blob_id,
+                    vault_id,
+                    env.crypto_version,
+                    env.nonce.as_slice(),
+                    env.ciphertext,
+                    size_bytes as i64,
+                    now
+                ],
+            )?;
+        }
+
+        let _ = self.append_audit(
+            "app",
+            "file_blob_stored",
+            None,
+            None,
+            None,
+            None,
+            Some(200),
+            &serde_json::json!({ "blob_id": blob_id, "size_bytes": size_bytes }).to_string(),
+        );
+
+        Ok(FileAttachment {
+            blob_id,
+            file_name: safe_name,
+            mime_type: resolved_mime,
+            size_bytes,
+            sha256_hex,
+            created_at: now,
+        })
+    }
+
+    pub fn store_file_blob_from_path(
+        &mut self,
+        vault_id: &str,
+        path: &Path,
+        display_name: Option<&str>,
+        mime_type: Option<&str>,
+    ) -> Result<FileAttachment, StoreError> {
+        let meta = fs::metadata(path)?;
+        if meta.len() > MAX_FILE_BYTES {
+            return Err(StoreError::InvalidInput("单个文件大小不能超过 10 MB".into()));
+        }
+        let usage = self.storage_usage()?;
+        if usage.used_bytes.saturating_add(meta.len()) > MAX_TOTAL_FILE_BYTES {
+            return Err(StoreError::InvalidInput(
+                "文件总存储空间将超过 50 MB 上限，请先删除不需要的文件或附件".into(),
+            ));
+        }
+        let raw_name = display_name
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string)
+            .or_else(|| {
+                path.file_name()
+                    .and_then(|n| n.to_str())
+                    .map(ToString::to_string)
+            })
+            .ok_or_else(|| StoreError::InvalidInput("无法识别文件名".into()))?;
+        let data = Zeroizing::new(fs::read(path)?);
+        self.store_file_blob(vault_id, &raw_name, mime_type, &data)
+    }
+
+    pub fn read_file_blob(&self, blob_id: &str) -> Result<Zeroizing<Vec<u8>>, StoreError> {
+        let state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+        let row: Option<(String, u16, Vec<u8>, Vec<u8>)> = self
+            .conn
+            .query_row(
+                "SELECT vault_id, crypto_version, nonce, ciphertext FROM file_blobs WHERE blob_id = ?1 AND deleted = 0",
+                params![blob_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .optional()?;
+        let Some((vault_id, crypto_version, nonce_vec, ciphertext)) = row else {
+            return Err(StoreError::NotFound(format!("file blob {blob_id}")));
+        };
+        let vault = state
+            .vaults
+            .get(&vault_id)
+            .ok_or_else(|| StoreError::NotFound(vault_id.clone()))?;
+        let nonce: [u8; 24] = nonce_vec
+            .try_into()
+            .map_err(|_| veyl_crypto::CryptoError::InvalidKeyMaterial)?;
+        let env = EncryptedEnvelope {
+            crypto_version,
+            nonce,
+            ciphertext,
+        };
+        let aad = blob_aad(&vault_id, blob_id, crypto_version);
+        let pt = decrypt_aead(&vault.key, &env, &aad)?;
+        Ok(pt)
+    }
+
+    pub fn export_file_blob_to_path(
+        &self,
+        blob_id: &str,
+        dest_path: &Path,
+    ) -> Result<usize, StoreError> {
+        let pt = self.read_file_blob(blob_id)?;
+        if let Some(parent) = dest_path.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent)?;
+            }
+        }
+        fs::write(dest_path, &*pt)?;
+        Ok(pt.len())
+    }
+
+    pub fn delete_file_blob(&mut self, blob_id: &str) -> Result<(), StoreError> {
+        self.unlocked.as_ref().ok_or(StoreError::Locked)?;
         let now = now_unix();
         self.conn.execute(
-            "UPDATE items SET deleted = 1, dirty = 1, local_updated_at = ?1 WHERE item_id = ?2",
-            params![now, item_id],
+            "UPDATE file_blobs SET nonce = X'', ciphertext = X'', size_bytes = 0, deleted = 1, dirty = 1, updated_at = ?1 WHERE blob_id = ?2",
+            params![now, blob_id],
+        )?;
+        Ok(())
+    }
+
+    pub fn attach_file_to_item(
+        &mut self,
+        item_id: &str,
+        file_name: &str,
+        mime_type: Option<&str>,
+        data: &[u8],
+    ) -> Result<(FileAttachment, ItemPayload), StoreError> {
+        let (vault_id, mut payload) = {
+            let state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+            let it = state
+                .index
+                .get(item_id)
+                .ok_or_else(|| StoreError::NotFound(item_id.to_string()))?;
+            (it.vault_id.clone(), it.payload.clone())
+        };
+        let att = self.store_file_blob(&vault_id, file_name, mime_type, data)?;
+        payload.attachments_mut().push(att.clone());
+        if let Err(e) = self.put_item(&vault_id, Some(item_id), payload.clone()) {
+            let _ = self.delete_file_blob(&att.blob_id);
+            return Err(e);
+        }
+        Ok((att, payload))
+    }
+
+    pub fn attach_file_to_item_from_path(
+        &mut self,
+        item_id: &str,
+        path: &Path,
+        display_name: Option<&str>,
+        mime_type: Option<&str>,
+    ) -> Result<(FileAttachment, ItemPayload), StoreError> {
+        let (vault_id, mut payload) = {
+            let state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+            let it = state
+                .index
+                .get(item_id)
+                .ok_or_else(|| StoreError::NotFound(item_id.to_string()))?;
+            (it.vault_id.clone(), it.payload.clone())
+        };
+        let att = self.store_file_blob_from_path(&vault_id, path, display_name, mime_type)?;
+        payload.attachments_mut().push(att.clone());
+        if let Err(e) = self.put_item(&vault_id, Some(item_id), payload.clone()) {
+            let _ = self.delete_file_blob(&att.blob_id);
+            return Err(e);
+        }
+        Ok((att, payload))
+    }
+
+    pub fn remove_attachment_from_item(
+        &mut self,
+        item_id: &str,
+        blob_id: &str,
+    ) -> Result<ItemPayload, StoreError> {
+        let (vault_id, mut payload) = {
+            let state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+            let it = state
+                .index
+                .get(item_id)
+                .ok_or_else(|| StoreError::NotFound(item_id.to_string()))?;
+            (it.vault_id.clone(), it.payload.clone())
+        };
+        let before = payload.attachments().len();
+        payload.attachments_mut().retain(|a| a.blob_id != blob_id);
+        if payload.attachments().len() == before {
+            return Err(StoreError::NotFound(format!("attachment {blob_id}")));
+        }
+        self.put_item(&vault_id, Some(item_id), payload.clone())?;
+        Ok(payload)
+    }
+
+    pub fn list_dirty_blobs(&self, include_all: bool) -> Result<Vec<SyncBlobRecord>, StoreError> {
+        self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+        let sql = if include_all {
+            "SELECT blob_id, vault_id, crypto_version, nonce, ciphertext, size_bytes, deleted, updated_at FROM file_blobs"
+        } else {
+            "SELECT blob_id, vault_id, crypto_version, nonce, ciphertext, size_bytes, deleted, updated_at FROM file_blobs WHERE dirty = 1"
+        };
+        let mut stmt = self.conn.prepare(sql)?;
+        let rows = stmt.query_map([], |r| {
+            let nonce: Vec<u8> = r.get(3)?;
+            let ct: Vec<u8> = r.get(4)?;
+            let sz: i64 = r.get(5)?;
+            let del: i64 = r.get(6)?;
+            Ok(SyncBlobRecord {
+                blob_id: r.get(0)?,
+                vault_id: r.get(1)?,
+                crypto_version: r.get(2)?,
+                nonce_b64: STANDARD.encode(nonce),
+                ciphertext_b64: STANDARD.encode(ct),
+                size_bytes: sz.max(0) as u64,
+                deleted: del != 0,
+                updated_at: r.get(7)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    pub fn mark_blob_synced(&self, blob_id: &str) -> Result<(), StoreError> {
+        self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+        self.conn.execute(
+            "UPDATE file_blobs SET dirty = 0 WHERE blob_id = ?1 AND deleted = 0",
+            params![blob_id],
+        )?;
+        self.conn.execute(
+            "DELETE FROM file_blobs WHERE blob_id = ?1 AND deleted = 1",
+            params![blob_id],
+        )?;
+        Ok(())
+    }
+
+    pub fn missing_local_blob_ids(&self) -> Result<Vec<String>, StoreError> {
+        let state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+        let mut needed = BTreeSet::new();
+        for it in state.index.values() {
+            for bid in it.payload.blob_ids() {
+                needed.insert(bid);
+            }
+        }
+        let mut missing = Vec::new();
+        let mut stmt = self
+            .conn
+            .prepare("SELECT 1 FROM file_blobs WHERE blob_id = ?1 AND deleted = 0 LIMIT 1")?;
+        for bid in needed {
+            let exists: Option<i64> = stmt.query_row(params![bid], |r| r.get(0)).optional()?;
+            if exists.is_none() {
+                missing.push(bid);
+            }
+        }
+        Ok(missing)
+    }
+
+    pub fn apply_remote_blob(&self, rec: &SyncBlobRecord) -> Result<(), StoreError> {
+        let state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+        if rec.deleted {
+            self.conn.execute(
+                "INSERT INTO file_blobs (blob_id, vault_id, crypto_version, nonce, ciphertext, size_bytes, deleted, dirty, updated_at)
+                 VALUES (?1, ?2, ?3, X'', X'', 0, 1, 0, ?4)
+                 ON CONFLICT(blob_id) DO UPDATE SET
+                   nonce = X'',
+                   ciphertext = X'',
+                   size_bytes = 0,
+                   deleted = 1,
+                   dirty = 0,
+                   updated_at = excluded.updated_at",
+                params![rec.blob_id, rec.vault_id, rec.crypto_version, rec.updated_at],
+            )?;
+            return Ok(());
+        }
+        if !state.vaults.contains_key(&rec.vault_id) {
+            return Err(StoreError::NotFound(rec.vault_id.clone()));
+        }
+        if rec.size_bytes > MAX_FILE_BYTES {
+            return Err(StoreError::InvalidInput("单个文件大小不能超过 10 MB".into()));
+        }
+        let other_used: i64 = self.conn.query_row(
+            "SELECT COALESCE(SUM(size_bytes), 0) FROM file_blobs WHERE deleted = 0 AND blob_id != ?1",
+            params![rec.blob_id],
+            |r| r.get(0),
+        )?;
+        if (other_used.max(0) as u64).saturating_add(rec.size_bytes) > MAX_TOTAL_FILE_BYTES {
+            return Err(StoreError::InvalidInput(
+                "文件总存储空间将超过 50 MB 上限".into(),
+            ));
+        }
+        let nonce_vec = STANDARD
+            .decode(rec.nonce_b64.trim())
+            .map_err(|_| veyl_crypto::CryptoError::InvalidKeyMaterial)?;
+        if nonce_vec.len() != 24 {
+            return Err(veyl_crypto::CryptoError::InvalidKeyMaterial.into());
+        }
+        let ciphertext = STANDARD
+            .decode(rec.ciphertext_b64.trim())
+            .map_err(|_| veyl_crypto::CryptoError::InvalidKeyMaterial)?;
+        if ciphertext.len() < 16 {
+            return Err(veyl_crypto::CryptoError::InvalidKeyMaterial.into());
+        }
+        self.conn.execute(
+            "INSERT INTO file_blobs (blob_id, vault_id, crypto_version, nonce, ciphertext, size_bytes, deleted, dirty, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0, ?7)
+             ON CONFLICT(blob_id) DO UPDATE SET
+               vault_id = excluded.vault_id,
+               crypto_version = excluded.crypto_version,
+               nonce = excluded.nonce,
+               ciphertext = excluded.ciphertext,
+               size_bytes = excluded.size_bytes,
+               deleted = 0,
+               dirty = 0,
+               updated_at = excluded.updated_at",
+            params![
+                rec.blob_id,
+                rec.vault_id,
+                rec.crypto_version,
+                nonce_vec,
+                ciphertext,
+                rec.size_bytes as i64,
+                rec.updated_at
+            ],
         )?;
         Ok(())
     }
@@ -1238,8 +1510,13 @@ impl VaultStore {
                         .any(|t| t.to_ascii_lowercase().contains(q_str));
                     let matches_project = it
                         .payload
-                        .explicit_project()
+                        .effective_project()
                         .is_some_and(|p| p.to_ascii_lowercase().contains(q_str));
+                    let matches_file = it
+                        .payload
+                        .all_attachments()
+                        .iter()
+                        .any(|a| a.file_name.to_ascii_lowercase().contains(q_str));
                     let matches_extra = match &it.payload {
                         ItemPayload::Login(l) => {
                             l.username.to_ascii_lowercase().contains(q_str)
@@ -1274,6 +1551,7 @@ impl VaultStore {
                         && !matches_repo
                         && !matches_tag
                         && !matches_project
+                        && !matches_file
                         && !matches_extra
                     {
                         continue;
@@ -1295,7 +1573,7 @@ impl VaultStore {
                 revision: it.revision,
                 kind: it.payload.kind_name().to_string(),
                 title: it.payload.title().to_string(),
-                project: it.payload.explicit_project().map(ToString::to_string),
+                project: it.payload.effective_project(),
                 env: it.payload.env().map(ToString::to_string),
                 allowed_hosts: it.payload.allowed_hosts().to_vec(),
                 git_repos: it
@@ -1572,24 +1850,143 @@ impl VaultStore {
 
     fn collect_repo_items(&self, norm_repo: &str) -> Result<Vec<ItemPayload>, StoreError> {
         let state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
-        let items: Vec<ItemPayload> = state
-            .index
-            .values()
-            .filter(|it| {
-                it.payload
-                    .git_repos()
-                    .iter()
-                    .any(|g| g.repo_id.eq_ignore_ascii_case(norm_repo))
+        let derived_project = norm_repo
+            .contains('/')
+            .then(|| {
+                let trimmed = norm_repo.trim().trim_end_matches('/');
+                let trimmed = trimmed.strip_suffix(".git").unwrap_or(trimmed);
+                trimmed.rsplit('/').next().unwrap_or("").trim().to_string()
             })
-            .map(|it| it.payload.clone())
-            .collect();
+            .filter(|s| !s.is_empty());
+
+        let mut seen_ids = BTreeSet::new();
+        let mut items = Vec::new();
+        for (item_id, it) in &state.index {
+            if it
+                .payload
+                .git_repos()
+                .iter()
+                .any(|g| g.repo_id.eq_ignore_ascii_case(norm_repo))
+                && seen_ids.insert(item_id.clone())
+            {
+                items.push(it.payload.clone());
+            }
+        }
+
+        if !items.is_empty() {
+            if let Some(ref proj) = derived_project {
+                for (item_id, it) in &state.index {
+                    if seen_ids.contains(item_id) {
+                        continue;
+                    }
+                    if it.payload.git_repos().is_empty()
+                        && it
+                            .payload
+                            .explicit_project()
+                            .map(|p| p.eq_ignore_ascii_case(proj))
+                            == Some(true)
+                    {
+                        seen_ids.insert(item_id.clone());
+                        items.push(it.payload.clone());
+                    }
+                }
+            }
+        } else {
+            for (item_id, it) in &state.index {
+                if it
+                    .payload
+                    .effective_project()
+                    .as_deref()
+                    .map(|p| p.eq_ignore_ascii_case(norm_repo))
+                    == Some(true)
+                    && seen_ids.insert(item_id.clone())
+                {
+                    items.push(it.payload.clone());
+                }
+            }
+        }
 
         if items.is_empty() {
             return Err(StoreError::NotFound(format!(
-                "no items bound to repository {norm_repo}"
+                "no items bound to repository or project {norm_repo}"
             )));
         }
         Ok(items)
+    }
+
+    fn collect_share_blobs(&self, items: &[ItemPayload]) -> Result<Vec<ShareBlobEntry>, StoreError> {
+        let mut seen = BTreeSet::new();
+        let mut out = Vec::new();
+        let mut total_bytes: u64 = 0;
+
+        for item in items {
+            for att in item.all_attachments() {
+                if !seen.insert(att.blob_id.clone()) {
+                    continue;
+                }
+                let pt = self.read_file_blob(&att.blob_id).map_err(|e| match e {
+                    StoreError::NotFound(_) => StoreError::InvalidShare(format!(
+                        "加密文件 `{}` 尚未下载到本机，请先同步云端后再分享",
+                        att.file_name
+                    )),
+                    other => other,
+                })?;
+                total_bytes = total_bytes.saturating_add(pt.len() as u64);
+                if total_bytes > MAX_TOTAL_FILE_BYTES {
+                    return Err(StoreError::InvalidInput(
+                        "分享包含的加密文件总大小不能超过 50 MB 上限".into(),
+                    ));
+                }
+                out.push(ShareBlobEntry {
+                    blob_id: att.blob_id.clone(),
+                    file_name: att.file_name.clone(),
+                    mime_type: att.mime_type.clone(),
+                    data_b64: STANDARD.encode(pt.as_slice()),
+                });
+            }
+        }
+        Ok(out)
+    }
+
+    fn import_shared_bundle_items_with_ids(
+        &mut self,
+        vault_id: &str,
+        items: Vec<ItemPayload>,
+        blobs: Vec<ShareBlobEntry>,
+    ) -> Result<(usize, usize, Vec<String>), StoreError> {
+        let mut blob_map: HashMap<String, FileAttachment> = HashMap::with_capacity(blobs.len());
+        for entry in blobs {
+            let raw = Zeroizing::new(
+                STANDARD
+                    .decode(entry.data_b64.trim())
+                    .map_err(|_| StoreError::InvalidShare("invalid share file blob data_b64".into()))?,
+            );
+            let new_att = self.store_file_blob(
+                vault_id,
+                &entry.file_name,
+                Some(&entry.mime_type),
+                raw.as_slice(),
+            )?;
+            blob_map.insert(entry.blob_id, new_att);
+        }
+
+        let imported_blobs = blob_map.len();
+        let mut imported_ids = Vec::with_capacity(items.len());
+        for mut item in items {
+            if let ItemPayload::SecureFile(ref mut sf) = item {
+                if let Some(mapped) = blob_map.get(&sf.file.blob_id) {
+                    sf.file = mapped.clone();
+                }
+            }
+            for att in item.attachments_mut().iter_mut() {
+                if let Some(mapped) = blob_map.get(&att.blob_id) {
+                    *att = mapped.clone();
+                }
+            }
+            let new_id = self.put_item(vault_id, None, item)?;
+            imported_ids.push(new_id);
+        }
+        Ok((imported_ids.len(), imported_blobs, imported_ids))
     }
 
     fn has_higher_trust_repo_conflict(
@@ -1656,6 +2053,31 @@ impl VaultStore {
         Err(StoreError::InvalidInput(
             "provide item_ids or repo_id for sharing".into(),
         ))
+    }
+
+    fn summarize_share_files(
+        items: &[ItemPayload],
+        blobs: &[ShareBlobEntry],
+    ) -> (usize, Vec<String>) {
+        let mut blob_ids = BTreeSet::new();
+        let mut file_names = BTreeSet::new();
+        for b in blobs {
+            blob_ids.insert(b.blob_id.clone());
+            if !b.file_name.trim().is_empty() {
+                file_names.insert(b.file_name.clone());
+            }
+        }
+        for item in items {
+            for att in item.all_attachments() {
+                blob_ids.insert(att.blob_id.clone());
+                if !att.file_name.trim().is_empty() {
+                    file_names.insert(att.file_name.clone());
+                }
+            }
+        }
+        let names: Vec<String> = file_names.into_iter().collect();
+        let count = blob_ids.len().max(names.len());
+        (count, names)
     }
 
     fn summarize_share_items(
@@ -1776,6 +2198,7 @@ impl VaultStore {
         let state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
         let (share_scope, norm_repo, default_title, items) =
             self.collect_items_for_share(item_ids, repo_id)?;
+        let blobs = self.collect_share_blobs(&items)?;
         let final_title = title
             .map(str::trim)
             .filter(|s| !s.is_empty())
@@ -1794,6 +2217,7 @@ impl VaultStore {
             expires_at,
             snapshot_immutable: true,
             items,
+            blobs,
         };
         let pt = Zeroizing::new(serde_json::to_vec(&bundle)?);
 
@@ -1925,12 +2349,8 @@ impl VaultStore {
             bundle.expires_at,
         )?;
 
-        let mut imported_item_ids = Vec::with_capacity(bundle.items.len());
-        for item in bundle.items {
-            let new_id = self.put_item(&vault_id, None, item)?;
-            imported_item_ids.push(new_id);
-        }
-        let imported_count = imported_item_ids.len();
+        let (imported_count, imported_blobs, imported_item_ids) =
+            self.import_shared_bundle_items_with_ids(&vault_id, bundle.items, bundle.blobs)?;
 
         let _ = self.append_audit(
             "user",
@@ -1956,6 +2376,7 @@ impl VaultStore {
             repo_id: norm_repo,
             imported_count,
             imported_item_ids,
+            imported_blobs,
             title: bundle.title,
             share_scope: bundle.share_scope,
             has_higher_trust_conflict,
@@ -2053,6 +2474,7 @@ impl VaultStore {
 
         let (share_scope, norm_repo, default_title, items) =
             self.collect_items_for_share(item_ids, repo_id)?;
+        let blobs = self.collect_share_blobs(&items)?;
         let final_title = title
             .map(str::trim)
             .filter(|s| !s.is_empty())
@@ -2073,6 +2495,7 @@ impl VaultStore {
             expires_at,
             snapshot_immutable: true,
             items,
+            blobs,
         };
 
         let share_id = Uuid::now_v7().to_string();
@@ -2294,6 +2717,8 @@ impl VaultStore {
                         items: vec![],
                         env_vars: vec![],
                         allowed_hosts: vec![],
+                        file_count: 0,
+                        file_names: vec![],
                         has_higher_trust_conflict,
                         warning,
                     });
@@ -2305,6 +2730,7 @@ impl VaultStore {
                 let (has_higher_trust_conflict, warning) =
                     self.check_higher_trust_conflict_for_bundle(&norm_repo, &bundle.items)?;
                 let (items, env_vars, allowed_hosts) = Self::summarize_share_items(&bundle.items);
+                let (file_count, file_names) = Self::summarize_share_files(&bundle.items, &bundle.blobs);
 
                 Ok(DirectSharePreview {
                     share_id: share_id.to_string(),
@@ -2321,6 +2747,8 @@ impl VaultStore {
                     items,
                     env_vars,
                     allowed_hosts,
+                    file_count,
+                    file_names,
                     has_higher_trust_conflict,
                     warning,
                 })
@@ -2330,6 +2758,7 @@ impl VaultStore {
                 let (has_higher_trust_conflict, warning) =
                     self.check_higher_trust_conflict_for_bundle(&norm_repo, &bundle.items)?;
                 let (items, env_vars, allowed_hosts) = Self::summarize_share_items(&bundle.items);
+                let (file_count, file_names) = Self::summarize_share_files(&bundle.items, &bundle.blobs);
 
                 Ok(DirectSharePreview {
                     share_id: share_id.to_string(),
@@ -2346,6 +2775,8 @@ impl VaultStore {
                     items,
                     env_vars,
                     allowed_hosts,
+                    file_count,
+                    file_names,
                     has_higher_trust_conflict,
                     warning,
                 })
@@ -2417,12 +2848,8 @@ impl VaultStore {
             bundle.expires_at,
         )?;
 
-        let mut imported_item_ids = Vec::with_capacity(bundle.items.len());
-        for item in bundle.items {
-            let new_id = self.put_item(&vault_id, None, item)?;
-            imported_item_ids.push(new_id);
-        }
-        let imported_count = imported_item_ids.len();
+        let (imported_count, imported_blobs, imported_item_ids) =
+            self.import_shared_bundle_items_with_ids(&vault_id, bundle.items, bundle.blobs)?;
 
         let _ = self.append_audit(
             "user",
@@ -2440,6 +2867,7 @@ impl VaultStore {
                 "repo_id": norm_repo,
                 "vault_id": vault_id,
                 "imported_count": imported_count,
+                "imported_blobs": imported_blobs,
                 "has_higher_trust_conflict": has_higher_trust_conflict,
             })
             .to_string(),
@@ -2452,6 +2880,7 @@ impl VaultStore {
             imported_item_ids,
             title: bundle.title,
             share_scope: bundle.share_scope,
+            imported_blobs,
             has_higher_trust_conflict,
             warning,
         })

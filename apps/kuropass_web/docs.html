@@ -302,7 +302,7 @@ Exfil Guard:    Foreign Host + veyl_ph_ -> 403 Forbidden + Audit Log</pre>
               <tbody>
                 <tr class="reveal">
                   <td class="nowrap-cell"><code>kuropass init --email &lt;addr&gt;</code></td>
-                  <td>Initialize encrypted SQLite vault and generate offline 128-bit <code>VL1-...</code> SecretKey.</td>
+                  <td>Initialize encrypted SQLite vault (Argon2id 64 MiB + XChaCha20-Poly1305) with password-only zero-knowledge keys.</td>
                 </tr>
                 <tr class="reveal">
                   <td class="nowrap-cell"><code>kuropass add-secret</code></td>
@@ -422,7 +422,7 @@ Audit log SHA-256 chain verified (entries intact).</pre>
       </div>
       <div class="footer-bottom">
         <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
-        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+        <span>Argon2id · KPR1 · XChaCha20-Poly1305</span>
       </div>
     </div>
   </footer>

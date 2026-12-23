@@ -329,8 +329,9 @@ class _AuthenticatorViewState extends State<AuthenticatorView> {
                             ? '${item.code.substring(0, 4)} ${item.code.substring(4)}'
                             : item.code;
                     final expiring = item.remainingSec <= 5;
-                    final ringColor =
-                        expiring ? VeylColors.warnFg : VeylColors.cobalt;
+                    final ringColor = expiring
+                        ? VeylTheme.warnFgOf(context)
+                        : VeylTheme.accentOf(context);
                     final sub = [
                       if ((item.account ?? '').isNotEmpty)
                         item.account!

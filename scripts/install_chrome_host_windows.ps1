@@ -1,6 +1,7 @@
 $ErrorActionPreference = "Stop"
 $RepoRoot = Resolve-Path "$PSScriptRoot\.."
 $ExtId = "hieaflimiejemeenlmlnmoaffinlfmnf"
+$StoreExtId = "mgnijabmmeifggloicngnhidmifokfpm"
 $HostName = "com.kuropass.native"
 
 Push-Location $RepoRoot
@@ -16,7 +17,10 @@ $ManifestPath = Join-Path $BinDir "$HostName.json"
     description = "KuroPass zero-plaintext vault & 2FA native messaging bridge"
     path = (Join-Path $BinDir "kuropass-native-host.exe")
     type = "stdio"
-    allowed_origins = @("chrome-extension://$ExtId/")
+    allowed_origins = @(
+        "chrome-extension://$ExtId/",
+        "chrome-extension://$StoreExtId/"
+    )
 } | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 $ManifestPath
 
 foreach ($RegBase in @(

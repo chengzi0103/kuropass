@@ -66,7 +66,7 @@
           "Argon2id (m=64 MiB) + HKDF-SHA256 + XChaCha20-Poly1305 encrypted vault",
           "Passkeys (WebAuthn ES256), live TOTP 2FA codes, and Chrome MV3 AutoFill",
           "Zero-plaintext AI agent proxy (127.0.0.1:4789) and 4 stdio MCP tools",
-          "Optional 2SKD 128-bit VL1 SecretKey and KPR1 offline recovery code",
+          "Password-only Argon2id (64 MiB) key derivation and optional KPR1 offline recovery code",
           "Self-hostable zero-knowledge sync relay (sync.kuropass.com / veyl-relay)"
         ]
       },
@@ -86,7 +86,7 @@
             "name": "How does KuroPass encrypt passwords locally and in the cloud?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Every vault entry is encrypted client-side using XChaCha20-Poly1305 with a 192-bit nonce and contextual AAD binding (vault_id, item_id, revision). Keys derive from Argon2id (64 MiB) plus HKDF-SHA256 and optional 128-bit 2SKD VL1 protection, leaving zero plaintext titles or URIs in local SQLite or on sync relays."
+              "text": "Every vault entry is encrypted client-side using XChaCha20-Poly1305 with a 192-bit nonce and contextual AAD binding (vault_id, item_id, revision). Keys derive from Argon2id (64 MiB) plus HKDF-SHA256 with a hard anti-downgrade KDF floor and optional offline KPR1 recovery, leaving zero plaintext titles or URIs in local SQLite or on sync relays."
             }
           },
           {
@@ -186,14 +186,14 @@
           </svg>
           <h1 class="hero-title" data-i18n="home.hero.title">Zero-plaintext password manager for humans &amp; AI agents</h1>
           <p class="hero-sub" data-i18n="home.hero.sub">
-            Replace plaintext .env files with 2SKD encryption. Humans get native cross-device AutoFill and 2FA; AI agents see placeholder handles only while a local proxy injects keys in RAM.
+            Replace plaintext .env files with zero-plaintext encryption. Humans get native cross-device AutoFill and 2FA; AI agents see placeholder handles only while a local proxy injects keys in RAM.
           </p>
           <div class="hero-actions hero-reveal">
             <a href="downloads.html" class="btn btn-light" data-i18n="home.hero.ctaPrimary">Download KuroPass</a>
             <a href="docs.html" class="btn btn-dark" data-i18n="home.hero.ctaSecondary">Read CLI &amp; MCP docs</a>
           </div>
           <p class="hero-proof" data-i18n="home.hero.proof">
-            Open-core Rust · 2SKD + XChaCha20-Poly1305 · macOS, iOS, Android, Windows &amp; Chrome
+            Open-core Rust · Argon2id + XChaCha20-Poly1305 · macOS, iOS, Android, Windows &amp; Chrome
           </p>
         </div>
 
@@ -360,8 +360,8 @@ Role: delegated_proxy · expires 7d</pre>
                 <polygon points="16,3 27.5,9.5 27.5,22.5 16,29 4.5,22.5 4.5,9.5" fill="rgba(92, 209, 184, 0.14)" stroke="#5CD1B8" stroke-width="1.75" stroke-linejoin="round" />
                 <circle cx="16" cy="16" r="3" fill="#5CD1B8" />
               </svg>
-              <h3 data-i18n="home.pillars.p1.title">2SKD + XChaCha20-Poly1305</h3>
-              <p data-i18n="home.pillars.p1.desc">Every derivation binds your master password and offline 128-bit VL1 key with zero plaintext metadata in SQLite.</p>
+              <h3 data-i18n="home.pillars.p1.title">Argon2id + XChaCha20-Poly1305</h3>
+              <p data-i18n="home.pillars.p1.desc">Password-only zero-knowledge KDF (64 MiB floor), length-prefixed AAD envelopes, offline KPR1 recovery, and zero plaintext metadata in SQLite.</p>
               <a href="security.html" class="text-link" data-i18n="home.pillars.p1.link">Inspect security model</a>
             </article>
 
@@ -450,7 +450,7 @@ Chrome:    479d9ede98... (33 KB MV3)</pre>
             </a>
             <a href="compare.html" class="hub-card reveal">
               <h3 data-i18n="home.guides.c1Title">KuroPass vs 1Password &amp; Bitwarden</h3>
-              <p data-i18n="home.guides.c1Sub">Technical matrix comparing Argon2id + 2SKD cryptography, daemon memory, sync models, and AI agent isolation.</p>
+              <p data-i18n="home.guides.c1Sub">Deep architecture comparison across runtime AI proxy isolation, password-only Argon2id + KPR1, Git worktree TOFU, and Fail-Open self-hosting.</p>
               <span class="text-link" data-i18n="home.guides.c1Link">Read comparison</span>
             </a>
             <a href="ai-agent-secrets.html" class="hub-card reveal">
@@ -478,7 +478,7 @@ Chrome:    479d9ede98... (33 KB MV3)</pre>
             <details class="faq-item">
               <summary>How does KuroPass encrypt passwords locally and in the cloud?</summary>
               <div class="faq-answer">
-                <p>Every vault entry is encrypted client-side using XChaCha20-Poly1305 with a 192-bit nonce and contextual AAD binding (<code>vault_id || item_id || rev</code>). Keys derive from Argon2id (64 MiB) plus HKDF-SHA256 and optional 128-bit 2SKD VL1 protection, leaving zero plaintext titles or URIs on disk or relays.</p>
+                <p>Every vault entry is encrypted client-side using XChaCha20-Poly1305 with a 192-bit nonce and contextual AAD binding (<code>vault_id || item_id || rev</code>). Keys derive from Argon2id (64 MiB) plus HKDF-SHA256 with a hard anti-downgrade KDF floor and optional offline KPR1 recovery, leaving zero plaintext titles or URIs on disk or relays.</p>
               </div>
             </details>
             <details class="faq-item">
@@ -584,7 +584,7 @@ Chrome:    479d9ede98... (33 KB MV3)</pre>
       </div>
       <div class="footer-bottom">
         <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
-        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+        <span>Argon2id · KPR1 · XChaCha20-Poly1305</span>
       </div>
     </div>
   </footer>

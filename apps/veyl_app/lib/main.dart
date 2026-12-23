@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'ffi/veyl_bridge.dart';
+import 'models/vault_models.dart';
 import 'screens/home_shell.dart';
 import 'screens/unlock_screen.dart';
 import 'services/biometric_auth_service.dart';
@@ -24,6 +25,10 @@ class VeylApp extends StatefulWidget {
     this.httpClient,
     this.updateService,
     this.enableAutoUpdateCheck,
+    this.enableEmbeddedDaemon,
+    this.enableAutoSync,
+    this.filePickerOverride,
+    this.savePathOverride,
   });
 
   final VeylBackend? backend;
@@ -33,6 +38,10 @@ class VeylApp extends StatefulWidget {
   final http.Client? httpClient;
   final UpdateService? updateService;
   final bool? enableAutoUpdateCheck;
+  final bool? enableEmbeddedDaemon;
+  final bool? enableAutoSync;
+  final Future<PickedLocalFile?> Function()? filePickerOverride;
+  final Future<String?> Function(String suggestedName)? savePathOverride;
 
   @override
   State<VeylApp> createState() => _VeylAppState();
@@ -55,6 +64,10 @@ class _VeylAppState extends State<VeylApp> with WidgetsBindingObserver {
       httpClient: widget.httpClient,
       updateService: widget.updateService,
       enableAutoUpdateCheck: widget.enableAutoUpdateCheck,
+      enableEmbeddedDaemon: widget.enableEmbeddedDaemon,
+      enableAutoSync: widget.enableAutoSync,
+      filePickerOverride: widget.filePickerOverride,
+      savePathOverride: widget.savePathOverride,
     );
     _controller.initialize().whenComplete(() {
       if (mounted) {

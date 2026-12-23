@@ -7,11 +7,12 @@ pub mod ssh_import;
 pub mod totp;
 
 pub use db::{
-    account_pubkey_proof_message, direct_share_aad, direct_share_sig_message,
+    account_pubkey_proof_message, direct_share_aad, direct_share_sig_message, infer_mime_type,
     verify_account_pubkey_bundle, AcceptShareResult, ConflictResolutionResult, VaultStore,
 };
 pub use dotenv::{
-    import_dotenv_into_vault, parse_and_classify_dotenv, ClassifiedEnv, ImportDotenvResult,
+    import_dotenv_for_project, import_dotenv_into_vault, parse_and_classify_dotenv,
+    parse_and_classify_dotenv_with_project, ClassifiedEnv, ImportDotenvResult,
     ImportedSecretSummary,
 };
 pub use git_detect::{canonicalize_git_url, detect_git_workspace, DetectedGitRepo};

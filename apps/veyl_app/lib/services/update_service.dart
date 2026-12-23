@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
-const String kCurrentAppVersion = '1.0.0';
+import 'build_features.dart';
+export 'build_features.dart' show kCurrentAppVersion;
+
 const String kDefaultUpdateManifestUrl =
     'https://kuropass.com/downloads/latest.json';
 

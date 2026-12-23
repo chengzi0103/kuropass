@@ -42,7 +42,7 @@
             "@type": "HowToStep",
             "position": 1,
             "name": "初始化本地密码库与离线恢复码",
-            "text": "运行 kuropass init --email you@kuropass.com（或在客户端注册），保存好离线 KPR1 恢复码及可选 2SKD VL1 SecretKey。"
+            "text": "运行 kuropass init --email you@kuropass.com（或在客户端注册），妥善保存离线 KPR1 恢复码。"
           },
           {
             "@type": "HowToStep",
@@ -208,7 +208,7 @@ $ kuropass audit-verify</pre>
             <article class="step-card reveal">
               <span class="step-num">1</span>
               <h3>初始化密码库与离线恢复码</h3>
-              <p>执行 <code>kuropass init --email you@kuropass.com</code> 或在桌面/手机 App 内注册，妥善离线保管 <code>KPR1</code> 恢复码与可选 <code>VL1</code> 2SKD 秘钥。</p>
+              <p>执行 <code>kuropass init --email you@kuropass.com</code> 或在桌面/手机 App 内注册，妥善离线保管 <code>KPR1</code> 恢复码。</p>
             </article>
 
             <article class="step-card reveal">
@@ -264,7 +264,7 @@ $ kuropass audit-verify</pre>
             <h2 id="checklistTitleZh">迁移后安全加固检查清单</h2>
             <ul class="check-list">
               <li>确认桌面与移动端已通过 30 秒盲化增量同步保持一致（使用 <code>sync.kuropass.com</code> 或私有部署的 <code>veyl-relay</code>）。</li>
-              <li>把离线 <code>KPR1</code> 恢复码（及自选开启的 <code>VL1</code> SecretKey）保存在离线物理介质，不要留在网盘。</li>
+              <li>把离线 <code>KPR1</code> 恢复码保存在离线物理介质，不要留在网盘。</li>
               <li>在所有活跃 Git 仓库目录执行一次 <code>kuropass trust .</code>，即可清理掉遗留的本地明文 <code>.env</code> 文件。</li>
               <li>确认 Chrome MV3 扩展（<code>Alt+Shift+V</code>）稳定自动填充后，清空浏览器内置的旧版明文/弱同步密码缓存。</li>
             </ul>
@@ -345,7 +345,7 @@ $ kuropass audit-verify</pre>
       </div>
       <div class="footer-bottom">
         <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
-        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+        <span>Argon2id · KPR1 · XChaCha20-Poly1305</span>
       </div>
     </div>
   </footer>

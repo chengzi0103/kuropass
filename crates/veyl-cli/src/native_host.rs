@@ -128,6 +128,7 @@ impl NativeHostState {
                     "item_count": item_count,
                     "db_path": self.db_path.to_string_lossy(),
                     "extension_id": DEFAULT_CHROME_EXTENSION_ID,
+                    "store_extension_id": STORE_CHROME_EXTENSION_ID,
                 }))
             }
             "unlock" => {
@@ -384,15 +385,15 @@ impl NativeHostState {
                             &personal_vault_id,
                             None,
                             ItemPayload::Login(LoginPayload {
-                                attachments: Vec::new(),
-                                project: None,
                                 title: title.clone(),
+                                project: None,
                                 tags: vec!["browser".into()],
                                 username,
                                 password,
                                 uris,
                                 totp: totp_cfg,
                                 notes: None,
+                                attachments: vec![],
                             }),
                         )
                         .map_err(|e| e.to_string())?;
@@ -453,9 +454,8 @@ impl NativeHostState {
                             &vault_id,
                             None,
                             ItemPayload::Login(LoginPayload {
-                                attachments: Vec::new(),
-                                project: None,
                                 title: title.clone(),
+                                project: None,
                                 tags: vec!["2fa".into(), "browser".into()],
                                 username: acct.clone(),
                                 password: String::new(),
@@ -469,6 +469,7 @@ impl NativeHostState {
                                     account: Some(acct).filter(|s| !s.is_empty()),
                                 }),
                                 notes: None,
+                                attachments: vec![],
                             }),
                         )
                         .map_err(|e| e.to_string())?;
@@ -822,5 +823,17 @@ mod tests {
 
         let verify_store = VaultStore::open(&db).unwrap();
         assert!(verify_store.verify_audit_chain().unwrap() >= 3);
+    }
+
+    #[test]
+    fn default_extension_ids_are_valid_and_distinct() {
+        for id in [DEFAULT_CHROME_EXTENSION_ID, STORE_CHROME_EXTENSION_ID] {
+            assert_eq!(id.len(), 32, "extension ID {id} must be 32 chars");
+            assert!(
+                id.bytes().all(|b| matches!(b, b'a'..=b'p')),
+                "extension ID {id} must contain only a..p base16 chars"
+            );
+        }
+        assert_ne!(DEFAULT_CHROME_EXTENSION_ID, STORE_CHROME_EXTENSION_ID);
     }
 }

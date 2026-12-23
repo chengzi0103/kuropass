@@ -2,16 +2,16 @@ pub mod ca;
 pub mod forward;
 
 pub use ca::{default_ca_dir, LocalCa};
-pub use forward::serve_proxy_with_connect;
+pub use forward::{serve_proxy_with_connect, serve_proxy_with_connect_shutdown};
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::body::{Body, Bytes};
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
@@ -27,7 +27,7 @@ use veyl_policy::{
     ActiveGrant, ApprovalChallenge, ApprovalDecision, ApprovalDecisionPayload, ApprovalVerifier,
     DenyReason, PolicyDecision, PolicyEngine, SignedApprovalResponse, StreamingRedactor,
 };
-use veyl_store::{InjectMode, ItemPayload, PolicyRule, VaultStore};
+use veyl_store::{InjectMode, ItemPayload, ItemSummary, PolicyRule, VaultStore, MAX_FILE_BYTES, MAX_TOTAL_FILE_BYTES};
 
 mod url_parse_helper {
     pub fn extract_host(base_url: &str) -> String {
@@ -45,6 +45,7 @@ pub struct ProxyRouteEntry {
     pub route_alias: String,
     pub item_id: String,
     pub title: String,
+    pub project: Option<String>,
     pub env: String,
     pub inject_mode: InjectMode,
     pub header_name: Option<String>,
@@ -84,6 +85,7 @@ pub struct AuthorizeError {
 
 pub struct ProxyState {
     pub store: Option<Arc<Mutex<VaultStore>>>,
+    source: std::sync::RwLock<String>,
     db_path: RwLock<Option<PathBuf>>,
     last_db_mtimes: Mutex<Option<(Option<SystemTime>, Option<SystemTime>)>>,
     pub routes: RwLock<HashMap<String, ProxyRouteEntry>>,
@@ -100,6 +102,7 @@ pub struct ProxyState {
     pub blocked_exfils: AtomicU64,
     pub connect_intercepted: AtomicU64,
     pub passthrough_tunnels: AtomicU64,
+    pub reload_seq: AtomicU64,
     pub audit_events: RwLock<Vec<String>>,
 }
 
@@ -120,6 +123,7 @@ impl ProxyState {
     ) -> Arc<Self> {
         Arc::new(Self {
             store,
+            source: std::sync::RwLock::new("kuropassd".to_string()),
             db_path: RwLock::new(None),
             last_db_mtimes: Mutex::new(None),
             routes: RwLock::new(HashMap::new()),
@@ -136,6 +140,7 @@ impl ProxyState {
             blocked_exfils: AtomicU64::new(0),
             connect_intercepted: AtomicU64::new(0),
             passthrough_tunnels: AtomicU64::new(0),
+            reload_seq: AtomicU64::new(0),
             audit_events: RwLock::new(Vec::new()),
         })
     }
@@ -282,6 +287,7 @@ impl ProxyState {
                                 route_alias: alias,
                                 item_id,
                                 title: sec.title,
+                                project: sec.project.clone(),
                                 env: sec.env,
                                 inject_mode: sec.inject_mode,
                                 header_name: sec.header_name,
@@ -316,6 +322,7 @@ impl ProxyState {
                                 route_alias: alias,
                                 item_id,
                                 title: oauth.title,
+                                project: oauth.project.clone(),
                                 env: "oauth".into(),
                                 inject_mode: InjectMode::Header,
                                 header_name: Some("Authorization".into()),
@@ -555,11 +562,452 @@ impl ProxyState {
                 .into_response()
         })
     }
+
+    /// Sets the runtime source label reported by `/_veyl/health`.
+    pub fn set_source_label(&self, label: impl Into<String>) {
+        if let Ok(mut guard) = self.source.write() {
+            *guard = label.into();
+        }
+    }
+
+    /// Returns the runtime source label reported by `/_veyl/health`.
+    pub fn source_label(&self) -> String {
+        self.source
+            .read()
+            .map(|g| g.clone())
+            .unwrap_or_else(|_| "kuropassd".to_string())
+    }
+
+    /// Clears cached plaintext routes, leases, grants, and fails pending approval requests.
+    pub async fn clear_sensitive_state(&self) {
+        self.routes.write().await.clear();
+        self.placeholders.write().await.clear();
+        self.grants.write().await.clear();
+        let mut pending = self.pending_approvals.write().await;
+        for (_, mut entry) in pending.drain() {
+            if let Some(tx) = entry.tx.take() {
+                let _ = tx.send(Err("vault locked".to_string()));
+            }
+        }
+    }
+
+    /// Returns whether an in-process unlocked `VaultStore` is attached.
+    pub async fn is_store_unlocked(&self) -> bool {
+        let Some(ref store_arc) = self.store else {
+            return false;
+        };
+        store_arc.lock().await.is_unlocked()
+    }
+
+
+    /// Lists policy-protected route metadata without exposing any plaintext secrets.
+    pub async fn list_routes_metadata(
+        &self,
+        env: Option<&str>,
+        project: Option<&str>,
+        query: Option<&str>,
+    ) -> Vec<serde_json::Value> {
+        let env_clean = env.map(str::trim).filter(|s| !s.is_empty());
+        let project_clean = project.map(str::trim).filter(|s| !s.is_empty());
+        let query_lower = query
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_ascii_lowercase);
+
+        let routes = self.routes.read().await;
+        let mut out = Vec::new();
+        for r in routes.values() {
+            if let Some(ef) = env_clean {
+                if !r.env.eq_ignore_ascii_case(ef) {
+                    continue;
+                }
+            }
+            if !matches_project_filter(r.project.as_deref(), project_clean) {
+                continue;
+            }
+            if let Some(ref q) = query_lower {
+                let proj_match = r
+                    .project
+                    .as_deref()
+                    .map(|p| p.to_ascii_lowercase().contains(q))
+                    .unwrap_or(false);
+                if !r.route_alias.to_ascii_lowercase().contains(q)
+                    && !r.title.to_ascii_lowercase().contains(q)
+                    && !proj_match
+                    && !r
+                        .allowed_hosts
+                        .iter()
+                        .any(|h| h.to_ascii_lowercase().contains(q))
+                {
+                    continue;
+                }
+            }
+            out.push(serde_json::json!({
+                "handle": r.route_alias,
+                "item_id": r.item_id,
+                "title": r.title,
+                "project": r.project,
+                "env": r.env,
+                "env_var": r.env_var,
+                "risk_tier": r.risk_tier,
+                "allowed_hosts": r.allowed_hosts,
+                "is_oauth": r.is_oauth,
+                "expires_at": r.expires_at,
+            }));
+        }
+        out.sort_by(|a, b| a["handle"].as_str().cmp(&b["handle"].as_str()));
+        out
+    }
+
+    /// Aggregates unlocked vault items (or route entries when no store is attached) by project.
+    pub async fn list_projects_metadata(&self, query: Option<&str>) -> Vec<serde_json::Value> {
+        let query_lower = query
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_ascii_lowercase);
+
+        #[derive(Default)]
+        struct ProjAgg {
+            is_unassigned: bool,
+            item_count: usize,
+            envs: BTreeSet<String>,
+            kinds: BTreeMap<String, usize>,
+        }
+
+        let mut map: BTreeMap<String, ProjAgg> = BTreeMap::new();
+        let mut used_store = false;
+
+        if let Some(ref store_arc) = self.store {
+            let mut guard = store_arc.lock().await;
+            if guard.is_unlocked() {
+                let _ = guard.reload_in_memory_index();
+                if let Ok(items) = guard.all_unlocked_items() {
+                    used_store = true;
+                    for (_id, _vid, _vt, payload) in items {
+                        let proj_opt = payload.effective_project();
+                        let (key, unassigned) = match proj_opt {
+                            Some(p) => (p, false),
+                            None => ("未归类".to_string(), true),
+                        };
+                        let agg = map.entry(key).or_default();
+                        agg.is_unassigned = unassigned;
+                        agg.item_count += 1;
+                        if let Some(e) = payload.env() {
+                            agg.envs.insert(e.to_string());
+                        }
+                        *agg.kinds.entry(payload.kind_name().to_string()).or_insert(0) += 1;
+                    }
+                }
+            }
+        }
+
+        if !used_store {
+            let routes = self.routes.read().await;
+            for r in routes.values() {
+                let (key, unassigned) = match r.project.as_deref() {
+                    Some(p) => (p.to_string(), false),
+                    None => ("未归类".to_string(), true),
+                };
+                let agg = map.entry(key).or_default();
+                agg.is_unassigned = unassigned;
+                agg.item_count += 1;
+                agg.envs.insert(r.env.clone());
+                let k = if r.is_oauth {
+                    "oauth_credential"
+                } else {
+                    "api_secret"
+                };
+                *agg.kinds.entry(k.to_string()).or_insert(0) += 1;
+            }
+        }
+
+        let mut list: Vec<serde_json::Value> = map
+            .into_iter()
+            .filter(|(name, _)| match &query_lower {
+                Some(q) => name.to_ascii_lowercase().contains(q),
+                None => true,
+            })
+            .map(|(name, agg)| {
+                serde_json::json!({
+                    "project": name,
+                    "is_unassigned": agg.is_unassigned,
+                    "item_count": agg.item_count,
+                    "envs": agg.envs.into_iter().collect::<Vec<_>>(),
+                    "kinds": agg.kinds,
+                })
+            })
+            .collect();
+        list.sort_by(|a, b| {
+            let ua = a["is_unassigned"].as_bool().unwrap_or(false);
+            let ub = b["is_unassigned"].as_bool().unwrap_or(false);
+            ua.cmp(&ub)
+                .then_with(|| a["project"].as_str().cmp(&b["project"].as_str()))
+        });
+        list
+    }
+
+    /// Returns file storage quota and file/attachment metadata without reading plaintext file bytes.
+    pub async fn list_files_metadata(
+        &self,
+        project: Option<&str>,
+        query: Option<&str>,
+    ) -> serde_json::Value {
+        let project_clean = project.map(str::trim).filter(|s| !s.is_empty());
+        let query_lower = query
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_ascii_lowercase);
+
+        let mut usage = serde_json::json!({
+            "used_bytes": 0,
+            "max_total_bytes": MAX_TOTAL_FILE_BYTES,
+            "max_file_bytes": MAX_FILE_BYTES,
+            "file_count": 0,
+        });
+        let mut files = Vec::new();
+
+        if let Some(ref store_arc) = self.store {
+            let mut guard = store_arc.lock().await;
+            if guard.is_unlocked() {
+                let _ = guard.reload_in_memory_index();
+                if let Ok(u) = guard.storage_usage() {
+                    if let Ok(v) = serde_json::to_value(u) {
+                        usage = v;
+                    }
+                }
+                if let Ok(items) = guard.all_unlocked_items() {
+                    for (item_id, _vid, _vt, payload) in items {
+                        let all_atts = payload.all_attachments();
+                        if !matches!(payload, ItemPayload::SecureFile(_)) && all_atts.is_empty() {
+                            continue;
+                        }
+                        let eff_proj = payload.effective_project();
+                        if !matches_project_filter(eff_proj.as_deref(), project_clean) {
+                            continue;
+                        }
+                        if let Some(ref q) = query_lower {
+                            let title_hit = payload.title().to_ascii_lowercase().contains(q);
+                            let proj_hit = eff_proj
+                                .as_deref()
+                                .map(|p| p.to_ascii_lowercase().contains(q))
+                                .unwrap_or(false);
+                            let att_hit = all_atts.iter().any(|a| {
+                                a.file_name.to_ascii_lowercase().contains(q)
+                                    || a.mime_type.to_ascii_lowercase().contains(q)
+                            });
+                            if !title_hit && !proj_hit && !att_hit {
+                                continue;
+                            }
+                        }
+                        let (file_name, file_size, mime_type) = match &payload {
+                            ItemPayload::SecureFile(sf) => (
+                                Some(sf.file.file_name.clone()),
+                                Some(sf.file.size_bytes),
+                                Some(sf.file.mime_type.clone()),
+                            ),
+                            _ => (None, None, None),
+                        };
+                        files.push(serde_json::json!({
+                            "item_id": item_id,
+                            "title": payload.title(),
+                            "kind": payload.kind_name(),
+                            "project": eff_proj,
+                            "env": payload.env(),
+                            "file_name": file_name,
+                            "file_size": file_size,
+                            "mime_type": mime_type,
+                            "attachment_count": all_atts.len(),
+                            "attachments": all_atts,
+                        }));
+                    }
+                }
+            }
+        }
+        files.sort_by(|a, b| a["title"].as_str().cmp(&b["title"].as_str()));
+        serde_json::json!({
+            "usage": usage,
+            "files": files,
+        })
+    }
+
+    /// Lists decrypted item metadata summaries without exposing plaintext passwords, API keys, or file bytes.
+    pub async fn list_items_metadata(
+        &self,
+        query: Option<&str>,
+        project: Option<&str>,
+        kind: Option<&str>,
+        env: Option<&str>,
+    ) -> Vec<ItemSummary> {
+        let Some(ref store_arc) = self.store else {
+            return Vec::new();
+        };
+        let query_clean = query.map(str::trim).filter(|s| !s.is_empty());
+        let project_clean = project.map(str::trim).filter(|s| !s.is_empty());
+        let kind_clean = kind.map(str::trim).filter(|s| !s.is_empty());
+        let env_clean = env.map(str::trim).filter(|s| !s.is_empty());
+
+        let mut guard = store_arc.lock().await;
+        if !guard.is_unlocked() {
+            return Vec::new();
+        }
+        let _ = guard.reload_in_memory_index();
+        let Ok(items) = guard.list_summaries(query_clean, env_clean) else {
+            return Vec::new();
+        };
+        items
+            .into_iter()
+            .filter(|it| matches_project_filter(it.project.as_deref(), project_clean))
+            .filter(|it| match kind_clean {
+                Some(k) => it.kind.eq_ignore_ascii_case(k),
+                None => true,
+            })
+            .collect()
+    }
+
+    /// Executes a policy-checked, auto-injected HTTPS request with live approval support and response redaction.
+    pub async fn execute_policy_http_request(
+        self: &Arc<Self>,
+        handle: &str,
+        method_str: &str,
+        url_str: &str,
+        headers: Option<&serde_json::Map<String, serde_json::Value>>,
+        body_str: Option<&str>,
+        reason: Option<&str>,
+        requester_process: &str,
+    ) -> Result<serde_json::Value, (u16, String)> {
+        let parsed_url =
+            reqwest::Url::parse(url_str).map_err(|e| (400, format!("invalid url `{url_str}`: {e}")))?;
+        let host = parsed_url
+            .host_str()
+            .map(str::to_ascii_lowercase)
+            .ok_or_else(|| (400, "url missing host".to_string()))?;
+
+        let mut entry = {
+            let routes = self.routes.read().await;
+            routes.get(handle).cloned()
+        };
+        if entry.is_none() {
+            self.sync_from_store().await;
+            entry = self.routes.read().await.get(handle).cloned();
+        }
+        let mut entry = entry.ok_or_else(|| (404, format!("unknown handle `{handle}`")))?;
+
+        self.total_requests.fetch_add(1, Ordering::Relaxed);
+        let body_json: Option<serde_json::Value> =
+            body_str.and_then(|s| serde_json::from_str(s).ok());
+
+        self.authorize_request_detailed(
+            &entry,
+            requester_process,
+            method_str,
+            &host,
+            parsed_url.path(),
+            body_json.as_ref(),
+            reason,
+        )
+        .await
+        .map_err(|err| (err.status.as_u16(), err.message))?;
+
+        if entry.is_oauth {
+            if let Some(exp) = entry.expires_at {
+                if exp <= now_unix() + 30 {
+                    refresh_oauth_entry(self, &mut entry)
+                        .await
+                        .map_err(|e| (502, format!("oauth refresh failed: {e}")))?;
+                }
+            }
+        }
+
+        let req_method = reqwest::Method::from_bytes(method_str.as_bytes())
+            .map_err(|e| (400, format!("invalid HTTP method `{method_str}`: {e}")))?;
+        let mut builder = self.http_client.request(req_method, url_str);
+        if let Some(hdrs) = headers {
+            for (k, v) in hdrs {
+                let lower = k.to_ascii_lowercase();
+                if matches!(
+                    lower.as_str(),
+                    "host" | "content-length" | "connection" | "authorization" | "x-api-key"
+                ) {
+                    continue;
+                }
+                if let Some(vs) = v.as_str() {
+                    builder = builder.header(k, vs);
+                }
+            }
+        }
+        match entry.inject_mode {
+            InjectMode::Header | InjectMode::Env => {
+                let hn = entry.header_name.as_deref().unwrap_or("Authorization");
+                let hp = entry.header_prefix.as_deref().unwrap_or("");
+                builder = builder.header(hn, format!("{hp}{}", entry.secret_value));
+            }
+            InjectMode::Query => {
+                let qp = entry.header_name.as_deref().unwrap_or("api_key");
+                builder = builder.query(&[(qp, entry.secret_value.as_str())]);
+            }
+            InjectMode::Basic => {
+                builder = builder.header("Authorization", format!("Basic {}", entry.secret_value));
+            }
+        }
+        if let Some(b) = body_str {
+            builder = builder.body(b.to_string());
+        }
+
+        let resp = builder
+            .send()
+            .await
+            .map_err(|e| (502, format!("request failed: {e}")))?;
+        let status = resp.status().as_u16();
+        let raw_bytes = resp.bytes().await.unwrap_or_default();
+
+        let mut seeds = vec![(handle.to_string(), entry.secret_value.clone())];
+        if let Some(ref rt) = entry.refresh_token {
+            seeds.push((format!("{handle}_refresh"), rt.clone()));
+        }
+        let mut redactor = StreamingRedactor::new(&seeds);
+        let mut clean = redactor.push(&raw_bytes);
+        clean.extend_from_slice(&redactor.finish());
+        let body_text = String::from_utf8_lossy(&clean).to_string();
+
+        self.record_audit(
+            requester_process,
+            "mcp_http_allow",
+            Some(&entry.item_id),
+            Some(&host),
+            Some(method_str),
+            Some(parsed_url.path()),
+            Some(i64::from(status)),
+            "ok",
+        )
+        .await;
+
+        Ok(serde_json::json!({
+            "status": status,
+            "body": body_text,
+        }))
+    }
+}
+
+fn matches_project_filter(item_project: Option<&str>, filter: Option<&str>) -> bool {
+    let Some(f) = filter.map(str::trim).filter(|s| !s.is_empty()) else {
+        return true;
+    };
+    if f.eq_ignore_ascii_case("unassigned") || f == "未归类" {
+        return item_project.is_none();
+    }
+    item_project
+        .map(|p| p.eq_ignore_ascii_case(f))
+        .unwrap_or(false)
 }
 
 pub fn build_router(state: Arc<ProxyState>) -> Router {
     Router::new()
         .route("/_veyl/health", get(health_handler))
+        .route("/_veyl/routes", get(list_routes_handler))
+        .route("/_veyl/items", get(list_items_handler))
+        .route("/_veyl/projects", get(list_projects_handler))
+        .route("/_veyl/files", get(list_files_handler))
+        .route("/_veyl/mcp/http", post(mcp_http_handler))
         .route("/_veyl/leases", post(mint_lease_handler))
         .route("/_veyl/reload", post(reload_routes_handler))
         .route("/_veyl/approvals", get(list_approvals_handler))
@@ -570,6 +1018,140 @@ pub fn build_router(state: Arc<ProxyState>) -> Router {
         .route("/proxy/*rest", any(exfil_catchall_handler))
         .with_state(state)
 }
+
+fn require_local_dev(state: &ProxyState, label: &str) -> Result<(), Response> {
+    if state.allow_local_dev_approval {
+        Ok(())
+    } else {
+        Err((
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "error": format!("{label} disabled") })),
+        )
+            .into_response())
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct RoutesQuery {
+    env: Option<String>,
+    project: Option<String>,
+    query: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ItemsQuery {
+    query: Option<String>,
+    project: Option<String>,
+    kind: Option<String>,
+    env: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ProjectsQuery {
+    query: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct FilesQuery {
+    project: Option<String>,
+    query: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct McpHttpReq {
+    handle: String,
+    method: String,
+    url: String,
+    headers: Option<serde_json::Map<String, serde_json::Value>>,
+    body: Option<String>,
+    reason: Option<String>,
+}
+
+async fn list_routes_handler(
+    State(state): State<Arc<ProxyState>>,
+    Query(q): Query<RoutesQuery>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "local route listing") {
+        return r;
+    }
+    let routes = state
+        .list_routes_metadata(q.env.as_deref(), q.project.as_deref(), q.query.as_deref())
+        .await;
+    Json(serde_json::json!({ "routes": routes })).into_response()
+}
+
+async fn list_items_handler(
+    State(state): State<Arc<ProxyState>>,
+    Query(q): Query<ItemsQuery>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "local item listing") {
+        return r;
+    }
+    let items = state
+        .list_items_metadata(
+            q.query.as_deref(),
+            q.project.as_deref(),
+            q.kind.as_deref(),
+            q.env.as_deref(),
+        )
+        .await;
+    Json(serde_json::json!({ "items": items })).into_response()
+}
+
+async fn list_projects_handler(
+    State(state): State<Arc<ProxyState>>,
+    Query(q): Query<ProjectsQuery>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "local project listing") {
+        return r;
+    }
+    let projects = state.list_projects_metadata(q.query.as_deref()).await;
+    Json(serde_json::json!({ "projects": projects })).into_response()
+}
+
+async fn list_files_handler(
+    State(state): State<Arc<ProxyState>>,
+    Query(q): Query<FilesQuery>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "local file listing") {
+        return r;
+    }
+    Json(
+        state
+            .list_files_metadata(q.project.as_deref(), q.query.as_deref())
+            .await,
+    )
+    .into_response()
+}
+
+async fn mcp_http_handler(
+    State(state): State<Arc<ProxyState>>,
+    Json(req): Json<McpHttpReq>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "local mcp http forwarding") {
+        return r;
+    }
+    match state
+        .execute_policy_http_request(
+            &req.handle,
+            &req.method,
+            &req.url,
+            req.headers.as_ref(),
+            req.body.as_deref(),
+            req.reason.as_deref(),
+            "kuropass-mcp",
+        )
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err((code, msg)) => (
+            StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            Json(serde_json::json!({ "error": msg })),
+        )
+            .into_response(),
+    }
+}
+
 
 #[derive(Debug, Deserialize)]
 struct MintLeaseReq {
@@ -680,6 +1262,8 @@ async fn health_handler(State(state): State<Arc<ProxyState>>) -> impl IntoRespon
     Json(serde_json::json!({
         "status": "ok",
         "version": env!("CARGO_PKG_VERSION"),
+        "source": state.source_label(),
+        "reload_seq": state.reload_seq.load(Ordering::Relaxed),
         "unlocked": unlocked,
         "routes_count": routes_count,
         "pending_approvals": pending_approvals,
@@ -1339,6 +1923,7 @@ mod tests {
                 route_alias: "stripe_live".into(),
                 item_id: "item-stripe".into(),
                 title: "Stripe Live".into(),
+                project: None,
                 env: "prod".into(),
                 inject_mode: InjectMode::Header,
                 header_name: Some("Authorization".into()),
@@ -1431,6 +2016,7 @@ mod tests {
                 route_alias: "stripe_guard".into(),
                 item_id: "item-stripe".into(),
                 title: "Stripe Guard".into(),
+                project: None,
                 env: "prod".into(),
                 inject_mode: InjectMode::Header,
                 header_name: Some("Authorization".into()),
@@ -1466,6 +2052,7 @@ mod tests {
                 route_alias: "gh_oauth".into(),
                 item_id: "item-gh".into(),
                 title: "GitHub OAuth".into(),
+                project: None,
                 env: "oauth".into(),
                 inject_mode: InjectMode::Header,
                 header_name: Some("Authorization".into()),
@@ -1530,6 +2117,7 @@ mod tests {
                 route_alias: "fast".into(),
                 item_id: "item-fast".into(),
                 title: "Fast".into(),
+                project: None,
                 env: "dev".into(),
                 inject_mode: InjectMode::Header,
                 header_name: Some("Authorization".into()),
@@ -1599,6 +2187,7 @@ mod tests {
                 route_alias: "openai_dev".into(),
                 item_id: "item-openai-1".into(),
                 title: "OpenAI (OPENAI_API_KEY)".into(),
+                project: None,
                 env: "dev".into(),
                 inject_mode: InjectMode::Header,
                 header_name: Some("Authorization".into()),
@@ -1658,6 +2247,7 @@ mod tests {
                 route_alias: "openai_openai_api_key".into(),
                 item_id: "item-lease-42".into(),
                 title: "OpenAI (OPENAI_API_KEY)".into(),
+                project: None,
                 env: "dev".into(),
                 inject_mode: InjectMode::Header,
                 header_name: Some("Authorization".into()),

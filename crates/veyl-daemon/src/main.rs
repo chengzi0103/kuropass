@@ -55,6 +55,10 @@ struct Args {
     /// Bind 0.0.0.0:4789 so iPhone/iPad/Android on the same LAN can approve live challenges
     #[arg(long)]
     lan: bool,
+
+    /// Interactively prompt for missing master password and SecretKey without shell-history exposure
+    #[arg(long)]
+    prompt: bool,
 }
 
 #[cfg_attr(not(unix), allow(dead_code))]
@@ -73,9 +77,31 @@ async fn main() -> Result<()> {
 
     let mut store = VaultStore::open(&db_path)?;
     if store.is_initialized()? {
-        if let Some(pw) = &args.password {
+        let mut pw_opt = args.password.clone();
+        if args.prompt && pw_opt.is_none() {
+            let entered = rpassword::prompt_password("Master Password: ")?;
+            if entered.is_empty() {
+                anyhow::bail!("master password is required when using --prompt");
+            }
+            pw_opt = Some(entered);
+        }
+        if let Some(pw) = &pw_opt {
             store.unlock(pw)?;
             println!("kuropassd unlocked vault at {}", db_path.display());
+            if let Ok(meta) = store.get_sync_meta() {
+                if let Some(relay) = meta
+                    .relay_url
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    println!("kuropassd cloud sync relay: {relay}");
+                }
+            }
+        } else {
+            eprintln!(
+                "kuropassd started locked (pass --prompt or KUROPASS_MASTER_PASSWORD to unlock routes)"
+            );
         }
     }
     let store_arc = Arc::new(Mutex::new(store));
@@ -157,7 +183,7 @@ async fn main() -> Result<()> {
     let relay_state = RelayState::new(relay_store);
 
     let listener = TcpListener::bind(&bind_addr).await?;
-    println!("kuropassd listening on http://{bind_addr} (reverse proxy + HTTPS CONNECT + sync relay)");
+    println!("kuropassd listening on http://{bind_addr} (local proxy + HTTPS CONNECT + optional LAN sync)");
     let app = build_router(proxy_state.clone()).merge(sync_router(relay_state));
     veyl_proxy::serve_proxy_with_connect(listener, proxy_state, app).await?;
     Ok(())

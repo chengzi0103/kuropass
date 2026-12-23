@@ -4,6 +4,7 @@
   "short_name": "KuroPass",
   "version": "1.0.0",
   "description": "连接本地 KuroPass 零明文保险库，支持网页账密与 2FA 自动填充、登录捕获及密码生成（kuropass.com 全端同步共享）。",
+  "homepage_url": "https://kuropass.com",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkZNGksOkPerELY/Eax7jNZxyMChtcVw1FoMb8vxuXBRiGVLFTgihS0P3r1ueZf7bz83nkiv8bs7/BqUuNtrjNluMaq6Mcj0OtpUcS3CVAMFJwSODBXXCh0QbSdzqIPQ1nggN17Jv5Yvjg6T8Th7atqvXfr5cxKxk+H/RDepPyglseB7Bp3oRT6a57oT5oW7UO78ywpYpM5o8Yf/uXIrRyd0ImtpNsclgKXi3QBVt5HHSPd7wfaD6u+DdvPiu0/uUM1ZktTKTcDH0FBV1AsyunRTT5mpC3CDP2fqyk+ShmyhLJ2Io00sslzECYIHDrzkyZSvDxyV0Fhcfn24WLsYWiwIDAQAB",
   "icons": {
     "16": "icons/icon16.png",

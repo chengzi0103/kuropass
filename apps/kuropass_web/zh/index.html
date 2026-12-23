@@ -26,7 +26,7 @@
   <meta property="og:image:alt" content="KuroPass 开源 Rust 零明文密码管理器" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="KuroPass — 开源 Rust 零明文密码管理器与 AI Agent 密钥库" />
-  <meta name="twitter:description" content="以 2SKD 与内存级出站代理取代明文暴露的 .env，兼顾人类全端自动填充与 AI Agent 防外泄保护。" />
+  <meta name="twitter:description" content="以零明文加密与内存级出站代理取代明文暴露的 .env，兼顾人类全端自动填充与 AI Agent 防外泄保护。" />
   <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="stylesheet" href="/styles.css?v=11" />
@@ -67,7 +67,7 @@
           "Argon2id (64 MiB) + HKDF-SHA256 + XChaCha20-Poly1305 本地密文库",
           "Passkey 通行密钥、实时 TOTP 双因素验证码与 Chrome MV3 自动填充",
           "AI Agent 零明文出站网关 (127.0.0.1:4789) 与 4 个受控 MCP 工具",
-          "可选 2SKD 128-bit VL1 SecretKey 双因子保护与 KPR1 离线恢复码",
+          "纯主密码 Argon2id (64 MiB) 零知识派生与可选 KPR1 离线恢复码",
           "公开 sync.kuropass.com 30 秒零知识同步，亦支持单二进制自建 veyl-relay"
         ]
       },
@@ -194,7 +194,7 @@
             <a href="/zh/compare.html" class="btn btn-dark">对比 1Password 与 Bitwarden</a>
           </div>
           <p class="hero-proof">
-            Open-Core Rust · 2SKD + XChaCha20-Poly1305 · macOS、iOS、Android、Windows 与 Chrome
+            Open-Core Rust · Argon2id + XChaCha20-Poly1305 · macOS、iOS、Android、Windows 与 Chrome
           </p>
         </div>
 
@@ -453,7 +453,7 @@ Role: delegated_proxy · expires 7d</pre>
       </div>
       <div class="footer-bottom">
         <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
-        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+        <span>Argon2id · KPR1 · XChaCha20-Poly1305</span>
       </div>
     </div>
   </footer>

@@ -207,7 +207,7 @@ $ kuropass audit-verify</pre>
             <article class="step-card reveal">
               <span class="step-num">1</span>
               <h3>Initialize your vault &amp; recovery code</h3>
-              <p>Create your account locally with <code>kuropass init --email you@kuropass.com</code> or inside the desktop/mobile app, and save your offline <code>KPR1</code> recovery code (or optional <code>VL1</code> 2SKD SecretKey).</p>
+              <p>Create your account locally with <code>kuropass init --email you@kuropass.com</code> or inside the desktop/mobile app, and save your offline <code>KPR1</code> recovery code.</p>
             </article>
 
             <article class="step-card reveal">
@@ -263,7 +263,7 @@ $ kuropass audit-verify</pre>
             <h2 id="checklistTitle">Post-migration hardening checklist</h2>
             <ul class="check-list">
               <li>Confirm all devices sync automatically over 30-second zero-knowledge cursors (<code>sync.kuropass.com</code> or self-hosted <code>veyl-relay</code>).</li>
-              <li>Store your offline <code>KPR1</code> recovery code (and <code>VL1</code> SecretKey if opted in) outside cloud storage.</li>
+              <li>Store your offline <code>KPR1</code> recovery code outside cloud storage.</li>
               <li>Run <code>kuropass trust .</code> inside active Git repositories so shell hooks replace leftover plaintext <code>.env</code> files cleanly.</li>
               <li>Delete any legacy browser-saved passwords once Chrome MV3 AutoFill (<code>Alt+Shift+V</code>) is verified active.</li>
             </ul>
@@ -344,7 +344,7 @@ $ kuropass audit-verify</pre>
       </div>
       <div class="footer-bottom">
         <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
-        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+        <span>Argon2id · KPR1 · XChaCha20-Poly1305</span>
       </div>
     </div>
   </footer>

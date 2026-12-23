@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import '../services/build_features.dart';
 import '../state/vault_controller.dart';
 import '../theme/veyl_theme.dart';
 import '../widgets/accept_share_sheet.dart';
 import 'agent_approvals_view.dart';
 import 'authenticator_view.dart';
-import 'inspector_view.dart';
 import 'sync_migration_view.dart';
 import 'tools_view.dart';
 import 'vault_view.dart';
@@ -84,13 +84,17 @@ class _HomeShellState extends State<HomeShell> {
     final pendingCount = ctrl.pendingApprovals.length;
     final border = VeylTheme.borderOf(context);
     final surface = VeylTheme.surfaceOf(context);
+    final accent = VeylTheme.accentOf(context);
+    final accentSoft = VeylTheme.accentSoftOf(context);
+    final successFg = VeylTheme.successFgOf(context);
+    final successBg = VeylTheme.successBgOf(context);
 
     final pages = [
       VaultView(controller: ctrl),
       AuthenticatorView(controller: ctrl),
       SyncMigrationView(controller: ctrl),
       AgentApprovalsView(controller: ctrl),
-      _InspectorAndToolsView(controller: ctrl),
+      ToolsView(controller: ctrl),
     ];
 
     final navDestinations = [
@@ -98,7 +102,7 @@ class _HomeShellState extends State<HomeShell> {
       (Icons.phonelink_lock_outlined, Icons.phonelink_lock, '2FA'),
       (Icons.sync_outlined, Icons.sync, '同步与迁移'),
       (Icons.gpp_good_outlined, Icons.gpp_good, 'Agent 审批'),
-      (Icons.tune_outlined, Icons.tune, '审计与工具'),
+      (Icons.settings_outlined, Icons.settings, '设置'),
     ];
 
     final themeIcon = themeModeIcon(widget.themeMode);
@@ -108,7 +112,7 @@ class _HomeShellState extends State<HomeShell> {
         titleSpacing: 12,
         title: Row(
           children: [
-            const Icon(Icons.shield_outlined, color: VeylColors.cobalt, size: 20),
+            Icon(Icons.shield_outlined, color: accent, size: 20),
             const SizedBox(width: 6),
             const Flexible(
               child: Text(
@@ -121,25 +125,65 @@ class _HomeShellState extends State<HomeShell> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: ctrl.daemonHealth.online
-                    ? VeylColors.successBg
-                    : VeylColors.cobaltSoft,
+                color: ctrl.daemonHealth.online ? successBg : accentSoft,
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Text(
-                ctrl.daemonHealth.online ? '守护在线' : '本地保险库',
+                ctrl.daemonHealth.online
+                    ? (ctrl.daemonHealth.isEmbedded ? '内置 MCP 在线' : '守护在线')
+                    : '已解锁',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: ctrl.daemonHealth.online
-                      ? VeylColors.successFg
-                      : VeylColors.cobalt,
+                  color: ctrl.daemonHealth.online ? successFg : accent,
                 ),
               ),
             ),
+            if (width >= 520 && (ctrl.syncStatus.relayUrl?.isNotEmpty ?? false)) ...[
+              const SizedBox(width: 6),
+              InkWell(
+                borderRadius: BorderRadius.circular(99),
+                onTap: ctrl.syncing ? null : () => ctrl.syncNow(),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: accentSoft,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        ctrl.syncing ? Icons.sync : Icons.cloud_done_outlined,
+                        size: 12,
+                        color: accent,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        ctrl.syncing ? '同步中...' : '云端同步',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
         actions: [
+          if (width < 520 && (ctrl.syncStatus.relayUrl?.isNotEmpty ?? false))
+            IconButton(
+              tooltip: ctrl.syncing ? '同步中...' : '后台自动同步已开启（点击刷新）',
+              onPressed: ctrl.syncing ? null : () => ctrl.syncNow(),
+              icon: Icon(
+                ctrl.syncing ? Icons.sync : Icons.cloud_done_outlined,
+                size: 20,
+              ),
+            ),
           IconButton(
             tooltip: '切换亮色/暗色主题',
             onPressed: widget.onToggleTheme,
@@ -248,7 +292,7 @@ class _HomeShellState extends State<HomeShell> {
                           ],
                         ),
                       ),
-                    if (ctrl.hasAvailableUpdate)
+                    if (kEnableSelfUpdate && ctrl.hasAvailableUpdate)
                       Container(
                         key: const Key('update_available_banner'),
                         width: double.infinity,
@@ -377,44 +421,5 @@ class _HomeShellState extends State<HomeShell> {
       ThemeMode.light => Icons.dark_mode_outlined,
       ThemeMode.system => Icons.brightness_auto_outlined,
     };
-  }
-}
-
-class _InspectorAndToolsView extends StatefulWidget {
-  const _InspectorAndToolsView({required this.controller});
-  final VaultController controller;
-
-  @override
-  State<_InspectorAndToolsView> createState() => _InspectorAndToolsViewState();
-}
-
-class _InspectorAndToolsViewState extends State<_InspectorAndToolsView> {
-  int _tab = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-          child: SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('零明文审计透视')),
-                ButtonSegment(value: 1, label: Text('密码生成器与设置')),
-              ],
-              selected: {_tab},
-              onSelectionChanged: (s) => setState(() => _tab = s.first),
-            ),
-          ),
-        ),
-        Expanded(
-          child: _tab == 0
-              ? InspectorView(controller: widget.controller)
-              : ToolsView(controller: widget.controller),
-        ),
-      ],
-    );
   }
 }

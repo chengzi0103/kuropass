@@ -340,7 +340,7 @@ class _ResetAccountFormState extends State<_ResetAccountForm> {
                   length: 6,
                   defaultPinTheme: pinTheme,
                   focusedPinTheme: pinTheme.copyDecorationWith(
-                    border: Border.all(color: VeylColors.cobalt, width: 1.5),
+                    border: Border.all(color: VeylTheme.accentOf(context), width: 1.5),
                   ),
                   onChanged: (_) => setState(() {}),
                 ),

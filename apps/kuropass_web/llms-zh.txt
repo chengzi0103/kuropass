@@ -16,7 +16,7 @@
 | 核心维度 | 工程实现与实测指标 |
 | :--- | :--- |
 | **本地零明文存储** | 采用 **XChaCha20-Poly1305**（192 位随机 Nonce），并将 `vault_id \|\| item_id \|\| revision \|\| v1` 写入 **AAD 防回滚绑定**；本地 SQLite（`~/.kuropass/kuropass.db`）不保存任何可读条目名称、网址、环境变量或策略规则明文。 |
-| **密钥派生与双秘材（2SKD）** | `Argon2id`（`v0x13`, `m=64 MiB`, `t=3`, `p=4`）+ `HKDF-SHA256` 域分离（本地 `AUK` 绝不出端，云端仅校验 `Argon2id(ServerAuthKey)`）。默认账号凭主密码直接解锁；按需可开启离线 128 位 Crockford Base32 `VL1` SecretKey，配 `KPR1` 离线恢复码。 |
+| **纯主密码零知识派生与离线恢复** | `Argon2id`（`v0x13`, `m=64 MiB`, `t=3`, `p=4`）+ `HKDF-SHA256` 域分离（本地 `auk-mp` 绝不出端，云端仅校验 `Argon2id(server-auth-mp)`），客户端强校防降级参数下限；所有设备凭主密码直接解锁，并配可选 128 位 `KPR1` 离线恢复码（7 位 CRC 校验）。 |
 | **AI Agent 零明文代理** | 运行 `kuropass run -- claude` 或 `kuropass mcp`（提供 `veyl_list_handles`、`veyl_http_request`、`veyl_request_lease`、`veyl_status` 4 个 stdio 工具）。大模型与子进程只看到随机 `veyl_ph_` 占位句柄，本地代理 `127.0.0.1:4789` 仅在命中 `allowed_hosts` 白名单时于内存中注入真实密钥（`P99 < 2 ms`），非法域名外传直接返回 `HTTP 403`。 |
 | **生物识别租约与流式脱敏** | 命中 `veyl-policy` 高危写规则（如超额退款请求）时，代理通过 `X25519` 端到端加密挑战唤起手机 **Face ID** 或 **Mac Touch ID** 签发限时限次 `Ed25519` 租约；`Aho-Corasick` 尾部缓冲实时清除 `stdout/stderr` 中原始、Base64 及 URL 编码密钥泄漏。 |
 | **Git Worktree 毫秒绑定** | `eval "$(kuropass hook zsh)"` 纯 Rust 解析 `.git/config` 与 worktree，耗时 `< 0.5 ms`（0 次子进程创建），必须经过一次性 `kuropass trust .` TOFU 指纹钉扎后才加载，彻底替代明文 `.env` 并防止恶意代码压缩包攻击。 |
@@ -31,7 +31,7 @@
 - [首页（简体中文）](https://kuropass.com/zh/): 开源 Rust 零明文密码管理器与 AI Agent 密钥库总览。
 - [零明文密钥管理完全指南（中文）](https://kuropass.com/zh/secrets-management.html): 覆盖 API Key、`.env` 替代、GitHub Token、SSH 私钥与 AI 代理防护，深度对比 **KuroPass vs Doppler vs Infisical vs HashiCorp Vault vs SOPS/age**。
 - [AI Agent 密钥管理与 MCP 零明文网关（中文）](https://kuropass.com/zh/ai-agent-secrets.html): Claude Code、Codex、Cursor 无明文占位句柄隔离与 Face ID 写操作租约。
-- [密码管理器横向对比（中文）](https://kuropass.com/zh/compare.html): 12 项工程维度客观对比 KuroPass、1Password、Bitwarden 与 KeePassXC。
+- [密码管理器横向对比（中文）](https://kuropass.com/zh/compare.html): 5 组运行时推演、6 个 Rust 子系统拆解与 18 项可筛选维度，深度对比 KuroPass、1Password、Bitwarden、KeePassXC 与 Doppler / Infisical。
 - [定价与商业方案（中文）](https://kuropass.com/zh/pricing.html): Free（`¥0`）、500 席创始永久锁价年付（`¥58/年`）、Pro（`¥88/年`）与 Team（年付 `¥24/活跃席/月`，每席附赠 2 个只读/外包席）完整权益表。
 - [零残留密码与 .env 迁移指南（中文）](https://kuropass.com/zh/migrate.html): `0700` 沙箱一键导入 Bitwarden、1Password、Chrome CSV、Google 验证器 `otpauth-migration://`、`.env` 与 `~/.ssh`。
 - [常见问题 FAQ（中文）](https://kuropass.com/zh/faq.html): 16 条覆盖密码学、离线恢复、AI 防外泄与安装包 SHA-256 校验的标准解答。

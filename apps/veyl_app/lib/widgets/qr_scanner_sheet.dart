@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../services/build_features.dart';
 import '../state/vault_controller.dart';
 import '../theme/veyl_theme.dart';
 
@@ -144,7 +145,7 @@ class _QrScannerBodyState extends State<_QrScannerBody> {
         children: [
           Row(
             children: [
-              const Icon(Icons.qr_code_scanner, color: VeylColors.cobalt),
+              Icon(Icons.qr_code_scanner, color: VeylTheme.accentOf(context)),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -208,9 +209,7 @@ class _QrScannerBodyState extends State<_QrScannerBody> {
                 icon: const Icon(Icons.image_outlined, size: 18),
                 label: const Text('从图片识别二维码'),
               ),
-              if (!kIsWeb &&
-                  Platform.isMacOS &&
-                  !widget.controller.isSandboxedMacAppStore)
+              if (kEnableScreenSnip && !kIsWeb && Platform.isMacOS)
                 FilledButton.tonalIcon(
                   onPressed: _busy ? null : _snipMacScreen,
                   icon: const Icon(Icons.crop_free, size: 18),

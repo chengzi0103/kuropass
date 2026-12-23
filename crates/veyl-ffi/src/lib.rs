@@ -1,11 +1,11 @@
 mod classifier;
+mod embedded_daemon;
 mod qr_decode;
 mod totp;
 
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 use std::path::Path;
-use std::sync::Mutex;
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -17,14 +17,23 @@ use veyl_crypto::{
     derive_account_keys, derive_recovery_keys, evaluate_password_strength, generate_share_key,
     inspect_share_drop_version, validate_email, validate_master_password, KdfParams, RecoveryCode,
 };
+#[cfg(feature = "local-ssh")]
+use veyl_store::ssh_import;
 use veyl_store::{
-    bitwarden, ssh_import, AccountSharePubkeyBundle, ItemPayload, SyncAccountBundle,
+    bitwarden, AccountSharePubkeyBundle, ItemPayload, SyncAccountBundle, SyncBlobRecord,
     SyncItemRecord, SyncVaultRecord, VaultStore,
 };
 
 pub struct VeylHandle {
-    store: Mutex<VaultStore>,
+    store: embedded_daemon::SharedStore,
+    embedded_daemon: embedded_daemon::EmbeddedDaemonController,
     db_path: String,
+}
+
+impl Drop for VeylHandle {
+    fn drop(&mut self) {
+        let _ = self.embedded_daemon.stop();
+    }
 }
 
 #[derive(Deserialize)]
@@ -50,7 +59,8 @@ pub extern "C" fn veyl_open(db_path: *const c_char) -> *mut VeylHandle {
         }
     };
     let handle = Box::new(VeylHandle {
-        store: Mutex::new(store),
+        store: embedded_daemon::new_shared_store(store),
+        embedded_daemon: embedded_daemon::EmbeddedDaemonController::new(),
         db_path: path_str.to_string(),
     });
     Box::into_raw(handle)
@@ -98,13 +108,68 @@ pub extern "C" fn veyl_close(handle: *mut VeylHandle) {
 }
 
 fn dispatch_command(h: &VeylHandle, req: FfiRequest) -> Result<Value, String> {
-    let mut store = h
-        .store
-        .lock()
-        .map_err(|_| "vault mutex poisoned".to_string())?;
     let args = req.args;
-
     match req.cmd.as_str() {
+        "embedded_daemon_start" => {
+            let bind_addr = args["bind_addr"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("127.0.0.1:4789");
+            let ca_dir = args["ca_dir"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(Path::new);
+            return h
+                .embedded_daemon
+                .start(h.store.clone(), bind_addr, ca_dir);
+        }
+        "embedded_daemon_stop" => return Ok(h.embedded_daemon.stop()),
+        "embedded_daemon_status" => return Ok(h.embedded_daemon.status()),
+        _ => {}
+    }
+
+    let cmd_name = req.cmd.clone();
+    let result = {
+        let mut store = embedded_daemon::lock_store(&h.store);
+        dispatch_store_command(h, &mut store, &cmd_name, args)
+    };
+
+    if result.is_ok() {
+        match cmd_name.as_str() {
+            "lock" | "reset_local_vault" => {
+                let _ = h.embedded_daemon.stop();
+            }
+            "put_item"
+            | "delete_item"
+            | "import_env"
+            | "import_bitwarden"
+            | "accept_share_inline"
+            | "accept_direct_share"
+            | "attach_file"
+            | "remove_attachment"
+            | "store_file_blob"
+            | "delete_file_blob"
+            | "sync_apply_pull"
+            | "sync_apply_blob"
+            | "sync_import_account" => {
+                let _ = h.embedded_daemon.sync_routes();
+            }
+            _ => {}
+        }
+    }
+
+    result
+}
+
+fn dispatch_store_command(
+    h: &VeylHandle,
+    store: &mut VaultStore,
+    cmd: &str,
+    args: Value,
+) -> Result<Value, String> {
+    match cmd {
         "status" => {
             let initialized = store.is_initialized().map_err(|e| e.to_string())?;
             let unlocked = store.is_unlocked();
@@ -381,6 +446,10 @@ fn dispatch_command(h: &VeylHandle, req: FfiRequest) -> Result<Value, String> {
             let query = args["query"].as_str();
             let env_f = args["env"].as_str();
             let kind_f = args["kind"].as_str();
+            let project_f = args["project"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
             let mut items = store.list_summaries(query, env_f).map_err(|e| e.to_string())?;
             if let Some(k) = kind_f {
                 match k {
@@ -391,6 +460,18 @@ fn dispatch_command(h: &VeylHandle, req: FfiRequest) -> Result<Value, String> {
                         it.kind == "login" && !it.tags.iter().any(|t| t == "ssh-host")
                     }),
                     other => items.retain(|it| it.kind == other),
+                }
+            }
+            if let Some(proj) = project_f {
+                if proj == "__unassigned__" {
+                    items.retain(|it| it.project.is_none());
+                } else {
+                    items.retain(|it| {
+                        it.project
+                            .as_deref()
+                            .map(|p| p.eq_ignore_ascii_case(proj))
+                            == Some(true)
+                    });
                 }
             }
             Ok(json!({ "items": items }))
@@ -442,15 +523,20 @@ fn dispatch_command(h: &VeylHandle, req: FfiRequest) -> Result<Value, String> {
             let content = req_str(&args, "content")?;
             let env_name = args["env"].as_str().unwrap_or("dev");
             let repo_id = args["repo_id"].as_str();
+            let project = args["project"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
             let vault_id = store
                 .default_personal_vault_id()
                 .map_err(|e| e.to_string())?;
-            let result = veyl_store::import_dotenv_into_vault(
-                &mut store,
+            let result = veyl_store::import_dotenv_for_project(
+                store,
                 &vault_id,
                 &content,
                 env_name,
                 repo_id,
+                project,
                 "imported-env",
             )
             .map_err(|e| e.to_string())?;
@@ -765,6 +851,7 @@ fn dispatch_command(h: &VeylHandle, req: FfiRequest) -> Result<Value, String> {
                 "imported_count": count,
             }))
         }
+        #[cfg(feature = "local-ssh")]
         "preview_local_ssh" => {
             let dir = if let Some(raw) = args["ssh_dir"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
                 std::path::PathBuf::from(raw)
@@ -778,6 +865,7 @@ fn dispatch_command(h: &VeylHandle, req: FfiRequest) -> Result<Value, String> {
             )?;
             Ok(serde_json::to_value(preview).map_err(|e| e.to_string())?)
         }
+        #[cfg(feature = "local-ssh")]
         "import_local_ssh" => {
             let dir = if let Some(raw) = args["ssh_dir"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
                 std::path::PathBuf::from(raw)
@@ -785,7 +873,7 @@ fn dispatch_command(h: &VeylHandle, req: FfiRequest) -> Result<Value, String> {
                 ssh_import::default_ssh_dir()
                     .ok_or_else(|| "无法解析当前用户 ~/.ssh 目录路径".to_string())?
             };
-            let res = ssh_import::import_local_ssh_into_vault(&mut store, &dir)?;
+            let res = ssh_import::import_local_ssh_into_vault(store, &dir)?;
             Ok(serde_json::to_value(res).map_err(|e| e.to_string())?)
         }
         "sync_status" => {
@@ -949,28 +1037,127 @@ fn dispatch_command(h: &VeylHandle, req: FfiRequest) -> Result<Value, String> {
         }
         "storage_usage" => {
             let usage = store.storage_usage().map_err(|e| e.to_string())?;
-            Ok(serde_json::to_value(usage).map_err(|e| e.to_string())?)
+            serde_json::to_value(usage).map_err(|e| e.to_string())
+        }
+        "store_file_blob" => {
+            let vault_id = store
+                .default_personal_vault_id()
+                .map_err(|e| e.to_string())?;
+            let mime_type = args["mime_type"].as_str();
+            let att = if let Some(path) = args["path"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                store
+                    .store_file_blob_from_path(
+                        &vault_id,
+                        Path::new(path),
+                        args["file_name"].as_str(),
+                        mime_type,
+                    )
+                    .map_err(|e| e.to_string())?
+            } else {
+                let file_name = req_str(&args, "file_name")?;
+                let data_b64 = req_str(&args, "data_b64")?;
+                let data = STANDARD
+                    .decode(data_b64.trim())
+                    .map_err(|e| format!("invalid data_b64: {e}"))?;
+                store
+                    .store_file_blob(&vault_id, &file_name, mime_type, &data)
+                    .map_err(|e| e.to_string())?
+            };
+            Ok(json!({ "attachment": att }))
+        }
+        "delete_file_blob" => {
+            let blob_id = req_str(&args, "blob_id")?;
+            store
+                .delete_file_blob(&blob_id)
+                .map_err(|e| e.to_string())?;
+            Ok(json!({ "deleted": true }))
+        }
+        "attach_file" => {
+            let item_id = req_str(&args, "item_id")?;
+            let mime_type = args["mime_type"].as_str();
+            let (att, payload) = if let Some(path) =
+                args["path"].as_str().map(str::trim).filter(|s| !s.is_empty())
+            {
+                store
+                    .attach_file_to_item_from_path(
+                        &item_id,
+                        Path::new(path),
+                        args["file_name"].as_str(),
+                        mime_type,
+                    )
+                    .map_err(|e| e.to_string())?
+            } else {
+                let file_name = req_str(&args, "file_name")?;
+                let data_b64 = req_str(&args, "data_b64")?;
+                let data = STANDARD
+                    .decode(data_b64.trim())
+                    .map_err(|e| format!("invalid data_b64: {e}"))?;
+                store
+                    .attach_file_to_item(&item_id, &file_name, mime_type, &data)
+                    .map_err(|e| e.to_string())?
+            };
+            Ok(json!({ "attachment": att, "payload": payload }))
+        }
+        "remove_attachment" => {
+            let item_id = req_str(&args, "item_id")?;
+            let blob_id = req_str(&args, "blob_id")?;
+            let payload = store
+                .remove_attachment_from_item(&item_id, &blob_id)
+                .map_err(|e| e.to_string())?;
+            Ok(json!({ "payload": payload }))
         }
         "read_file_blob" => {
             let blob_id = req_str(&args, "blob_id")?;
+            let max_preview = args["max_preview_bytes"].as_u64().map(|v| v as usize);
             let pt = store.read_file_blob(&blob_id).map_err(|e| e.to_string())?;
+            let size_bytes = pt.len();
+            let (slice, truncated) = match max_preview {
+                Some(lim) if size_bytes > lim => (&pt[..lim], true),
+                _ => (&pt[..], false),
+            };
             Ok(json!({
-                "blob_id": blob_id,
-                "data_b64": STANDARD.encode(&*pt),
-                "size_bytes": pt.len(),
+                "data_b64": STANDARD.encode(slice),
+                "size_bytes": size_bytes,
+                "truncated": truncated,
             }))
         }
         "export_file_blob" => {
             let blob_id = req_str(&args, "blob_id")?;
             let dest_path = req_str(&args, "dest_path")?;
-            let n = store
+            let exported_bytes = store
                 .export_file_blob_to_path(&blob_id, Path::new(&dest_path))
                 .map_err(|e| e.to_string())?;
             Ok(json!({
-                "blob_id": blob_id,
+                "exported_bytes": exported_bytes,
+                "size_bytes": exported_bytes,
                 "dest_path": dest_path,
-                "size_bytes": n,
             }))
+        }
+        "sync_dirty_blobs" => {
+            let include_all = args["include_all"].as_bool().unwrap_or(false);
+            let blobs = store
+                .list_dirty_blobs(include_all)
+                .map_err(|e| e.to_string())?;
+            Ok(json!({ "blobs": blobs }))
+        }
+        "sync_mark_blob_synced" => {
+            let blob_id = req_str(&args, "blob_id")?;
+            store
+                .mark_blob_synced(&blob_id)
+                .map_err(|e| e.to_string())?;
+            Ok(json!({ "marked": true }))
+        }
+        "sync_missing_blobs" => {
+            let blob_ids = store
+                .missing_local_blob_ids()
+                .map_err(|e| e.to_string())?;
+            Ok(json!({ "blob_ids": blob_ids }))
+        }
+        "sync_apply_blob" => {
+            let rec: SyncBlobRecord = serde_json::from_value(args["blob"].clone())
+                .map_err(|e| format!("invalid blob record: {e}"))?;
+            store.apply_remote_blob(&rec).map_err(|e| e.to_string())?;
+            Ok(json!({ "applied": true }))
         }
         other => Err(format!("unknown FFI command `{other}`")),
     }
@@ -1158,6 +1345,7 @@ mod tests {
         assert_eq!(parsed_pair["ok"], true);
         assert_eq!(parsed_pair["data"]["email"], "chenzi@veyl.sh");
         assert_eq!(parsed_pair["data"]["relay_url"], "http://192.168.1.10:4789");
+        assert!(parsed_pair["data"].get("secret_key").is_none());
 
         veyl_close(handle);
     }
@@ -1205,7 +1393,7 @@ mod tests {
         );
         assert_eq!(bad_prep["ok"], false);
 
-        // Two-phase prepare + commit succeeds
+        // Two-phase prepare + commit succeeds without SecretKey
         let prep = call_ffi(
             handle,
             json!({
@@ -1506,7 +1694,349 @@ mod tests {
 
         veyl_close(handle);
     }
+    #[test]
+    fn ffi_secure_file_attachments_quota_and_export_roundtrip() {
+        let dir = TempDir::new().unwrap();
+        let db = dir.path().join("veyl_ffi_files.db");
+        let c_db = CString::new(db.to_string_lossy().as_ref()).unwrap();
+        let handle = veyl_open(c_db.as_ptr());
+        assert!(!handle.is_null());
 
+        assert_eq!(
+            call_ffi(
+                handle,
+                json!({ "cmd": "init_account", "args": { "email": "files@kuropass.com", "master_password": "FilesFfiPass#2026!" } })
+            )["ok"],
+            true
+        );
+
+        let src_path = dir.path().join("kubeconfig.yaml");
+        let kube_bytes = b"apiVersion: v1\nkind: Config\nclusters: []\n";
+        std::fs::write(&src_path, kube_bytes).unwrap();
+
+        let stored = call_ffi(
+            handle,
+            json!({
+                "cmd": "store_file_blob",
+                "args": { "path": src_path.to_string_lossy() }
+            }),
+        );
+        assert_eq!(stored["ok"], true);
+        let att = stored["data"]["attachment"].clone();
+        let blob_id = att["blob_id"].as_str().unwrap().to_string();
+        assert_eq!(att["file_name"], "kubeconfig.yaml");
+
+        let put_file = call_ffi(
+            handle,
+            json!({
+                "cmd": "put_item",
+                "args": {
+                    "payload": {
+                        "kind": "secure_file",
+                        "title": "Prod Kubeconfig",
+                        "project": "outuo-global",
+                        "env": "prod",
+                        "tags": ["k8s"],
+                        "file": att,
+                        "notes": "EU cluster"
+                    }
+                }
+            }),
+        );
+        assert_eq!(put_file["ok"], true);
+        let file_item_id = put_file["data"]["item_id"].as_str().unwrap().to_string();
+
+        // Read preview + export roundtrip
+        let read_res = call_ffi(
+            handle,
+            json!({ "cmd": "read_file_blob", "args": { "blob_id": blob_id, "max_preview_bytes": 14 } }),
+        );
+        assert_eq!(read_res["ok"], true);
+        assert_eq!(read_res["data"]["truncated"], true);
+        assert_eq!(read_res["data"]["size_bytes"], kube_bytes.len());
+
+        let export_path = dir.path().join("exported/kubeconfig.yaml");
+        let exp_res = call_ffi(
+            handle,
+            json!({
+                "cmd": "export_file_blob",
+                "args": { "blob_id": blob_id, "dest_path": export_path.to_string_lossy() }
+            }),
+        );
+        assert_eq!(exp_res["ok"], true);
+        assert_eq!(std::fs::read(&export_path).unwrap(), kube_bytes);
+
+        // Attach file to a login item & then remove it
+        let put_login = call_ffi(
+            handle,
+            json!({
+                "cmd": "put_item",
+                "args": {
+                    "payload": {
+                        "kind": "login",
+                        "title": "AWS Root",
+                        "tags": [],
+                        "username": "root",
+                        "password": "pw",
+                        "uris": []
+                    }
+                }
+            }),
+        );
+        let login_id = put_login["data"]["item_id"].as_str().unwrap().to_string();
+        let attach_res = call_ffi(
+            handle,
+            json!({
+                "cmd": "attach_file",
+                "args": {
+                    "item_id": login_id,
+                    "file_name": "backup.txt",
+                    "data_b64": STANDARD.encode(b"backup-code-123"),
+                }
+            }),
+        );
+        assert_eq!(attach_res["ok"], true);
+        let att2_id = attach_res["data"]["attachment"]["blob_id"].as_str().unwrap().to_string();
+
+        let usage = call_ffi(handle, json!({ "cmd": "storage_usage" }));
+        assert_eq!(usage["ok"], true);
+        assert_eq!(usage["data"]["file_count"], 2);
+        assert_eq!(
+            usage["data"]["used_bytes"].as_u64().unwrap(),
+            (kube_bytes.len() + b"backup-code-123".len()) as u64
+        );
+
+        let list = call_ffi(handle, json!({ "cmd": "list_items", "args": {} }));
+        assert_eq!(list["ok"], true);
+        let items = list["data"]["items"].as_array().unwrap();
+        let file_sum = items.iter().find(|i| i["item_id"] == file_item_id).unwrap();
+        assert_eq!(file_sum["kind"], "secure_file");
+        assert_eq!(file_sum["file_name"], "kubeconfig.yaml");
+        assert_eq!(file_sum["attachment_count"], 1);
+
+        let rm_res = call_ffi(
+            handle,
+            json!({ "cmd": "remove_attachment", "args": { "item_id": login_id, "blob_id": att2_id } }),
+        );
+        assert_eq!(rm_res["ok"], true);
+
+        let dirty = call_ffi(handle, json!({ "cmd": "sync_dirty_blobs", "args": {} }));
+        assert_eq!(dirty["ok"], true);
+        assert_eq!(dirty["data"]["blobs"].as_array().unwrap().len(), 2);
+
+        veyl_close(handle);
+    }
+
+    #[cfg(all(feature = "embedded-daemon", not(any(target_os = "ios", target_os = "android"))))]
+    #[test]
+    fn ffi_embedded_daemon_lifecycle_routes_and_external_detection() {
+        let dir = TempDir::new().unwrap();
+        let db = dir.path().join("veyl_ffi_embedded.db");
+        let ca_dir = dir.path().join("ca");
+        let c_db = CString::new(db.to_string_lossy().as_ref()).unwrap();
+        let handle = veyl_open(c_db.as_ptr());
+        assert!(!handle.is_null());
+
+        let init = call_ffi(
+            handle,
+            json!({
+                "cmd": "init_account",
+                "args": { "email": "embedded@kuropass.com", "master_password": "EmbedPass#2026!" }
+            }),
+        );
+        assert_eq!(init["ok"], true);
+
+        let locked = call_ffi(handle, json!({ "cmd": "lock" }));
+        assert_eq!(locked["ok"], true);
+
+        // Starting while locked must fail cleanly.
+        let fail_start = call_ffi(
+            handle,
+            json!({
+                "cmd": "embedded_daemon_start",
+                "args": { "bind_addr": "127.0.0.1:0", "ca_dir": ca_dir.to_string_lossy() }
+            }),
+        );
+        assert_eq!(fail_start["ok"], false);
+
+        let unlock = call_ffi(
+            handle,
+            json!({
+                "cmd": "unlock",
+                "args": { "master_password": "EmbedPass#2026!" }
+            }),
+        );
+        assert_eq!(unlock["ok"], true);
+
+        let start = call_ffi(
+            handle,
+            json!({
+                "cmd": "embedded_daemon_start",
+                "args": { "bind_addr": "127.0.0.1:0", "ca_dir": ca_dir.to_string_lossy() }
+            }),
+        );
+        assert_eq!(start["ok"], true, "start failed: {start}");
+        assert_eq!(start["data"]["mode"], "embedded");
+        assert_eq!(start["data"]["source"], "kuropass-app");
+        let url = start["data"]["url"].as_str().unwrap().to_string();
+        let bind_addr = start["data"]["bind_addr"].as_str().unwrap().to_string();
+
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let health: Value = rt
+            .block_on(async {
+                client
+                    .get(format!("{url}/_veyl/health"))
+                    .send()
+                    .await
+                    .unwrap()
+                    .json()
+                    .await
+                    .unwrap()
+            });
+        assert_eq!(health["unlocked"], true);
+        assert_eq!(health["source"], "kuropass-app");
+        assert_eq!(health["routes_count"], 0);
+
+        // Add API secret + Secure File via FFI -> live routes, projects & files update without secrets.
+        let put_api = call_ffi(
+            handle,
+            json!({
+                "cmd": "put_item",
+                "args": {
+                    "payload": {
+                        "kind": "api_secret",
+                        "title": "Embedded OpenAI",
+                        "project": "outuo",
+                        "env": "prod",
+                        "tags": [],
+                        "value": "sk-live-EMBEDDED-SECRET-NEVER-LEAK",
+                        "env_var": "OPENAI_API_KEY",
+                        "inject_mode": "header",
+                        "header_name": "Authorization",
+                        "header_prefix": "Bearer ",
+                        "allowed_hosts": ["api.openai.com"],
+                        "risk_tier": "medium",
+                        "git_repos": [],
+                        "rules": []
+                    }
+                }
+            }),
+        );
+        assert_eq!(put_api["ok"], true);
+
+        let stored_blob = call_ffi(
+            handle,
+            json!({
+                "cmd": "store_file_blob",
+                "args": {
+                    "file_name": "prod.env",
+                    "mime_type": "text/plain",
+                    "data_b64": STANDARD.encode(b"SECRET_ENV=TOP_SECRET_FILE_DATA")
+                }
+            }),
+        );
+        assert_eq!(stored_blob["ok"], true);
+        let put_file = call_ffi(
+            handle,
+            json!({
+                "cmd": "put_item",
+                "args": {
+                    "payload": {
+                        "kind": "secure_file",
+                        "title": "Prod Env File",
+                        "project": "outuo",
+                        "env": "prod",
+                        "tags": [],
+                        "file": stored_blob["data"]["attachment"],
+                        "notes": "prod secrets",
+                        "attachments": []
+                    }
+                }
+            }),
+        );
+        assert_eq!(put_file["ok"], true);
+
+        let routes_txt = rt.block_on(async {
+            client
+                .get(format!("{url}/_veyl/routes?project=outuo"))
+                .send()
+                .await
+                .unwrap()
+                .text()
+                .await
+                .unwrap()
+        });
+        assert!(!routes_txt.contains("sk-live-EMBEDDED-SECRET-NEVER-LEAK"));
+        let routes_v: Value = serde_json::from_str(&routes_txt).unwrap();
+        assert_eq!(routes_v["routes"].as_array().unwrap().len(), 1);
+        assert_eq!(routes_v["routes"][0]["project"], "outuo");
+
+        let projects: Value = rt.block_on(async {
+            client
+                .get(format!("{url}/_veyl/projects"))
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap()
+        });
+        assert_eq!(projects["projects"][0]["project"], "outuo");
+        assert_eq!(projects["projects"][0]["item_count"], 2);
+
+        let files_txt = rt.block_on(async {
+            client
+                .get(format!("{url}/_veyl/files?project=outuo"))
+                .send()
+                .await
+                .unwrap()
+                .text()
+                .await
+                .unwrap()
+        });
+        assert!(!files_txt.contains("TOP_SECRET_FILE_DATA"));
+        let files_v: Value = serde_json::from_str(&files_txt).unwrap();
+        assert_eq!(files_v["files"].as_array().unwrap().len(), 1);
+
+        // External detection: another unlocked handle trying the same bind_addr sees mode: "external".
+        let db2 = dir.path().join("veyl_ffi_other.db");
+        let c_db2 = CString::new(db2.to_string_lossy().as_ref()).unwrap();
+        let handle2 = veyl_open(c_db2.as_ptr());
+        assert_eq!(
+            call_ffi(
+                handle2,
+                json!({
+                    "cmd": "init_account",
+                    "args": { "email": "other@kuropass.com", "master_password": "OtherPass#2026!" }
+                }),
+            )["ok"],
+            true
+        );
+        let ext_res = call_ffi(
+            handle2,
+            json!({
+                "cmd": "embedded_daemon_start",
+                "args": { "bind_addr": bind_addr, "ca_dir": ca_dir.to_string_lossy() }
+            }),
+        );
+        assert_eq!(ext_res["ok"], true);
+        assert_eq!(ext_res["data"]["mode"], "external");
+        assert_eq!(ext_res["data"]["external_unlocked"], true);
+        veyl_close(handle2);
+
+        // Locking stops the embedded server and closes the port immediately.
+        assert_eq!(call_ffi(handle, json!({ "cmd": "lock" }))["ok"], true);
+        let st = call_ffi(handle, json!({ "cmd": "embedded_daemon_status" }));
+        assert_eq!(st["data"]["running"], false);
+        assert!(rt
+            .block_on(async { client.get(format!("{url}/_veyl/health")).send().await })
+            .is_err());
+
+        veyl_close(handle);
+    }
+
+    #[cfg(feature = "local-ssh")]
     #[test]
     fn ffi_local_ssh_preview_and_idempotent_import() {
         let dir = TempDir::new().unwrap();

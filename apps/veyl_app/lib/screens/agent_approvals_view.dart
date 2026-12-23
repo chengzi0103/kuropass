@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import '../services/build_features.dart';
 import '../state/vault_controller.dart';
 import '../theme/veyl_theme.dart';
 
@@ -65,8 +67,12 @@ class _AgentApprovalsViewState extends State<AgentApprovalsView> {
                     Expanded(
                       child: Text(
                         health.online
-                            ? 'kuropassd 守护进程在线'
-                            : '未检测到本地/局域网 kuropassd 守护进程',
+                            ? (health.isEmbedded
+                                ? '内置 MCP & 代理服务在线（随 App 自动运行）'
+                                : (health.unlocked
+                                    ? '外部 kuropassd 守护进程在线'
+                                    : '外部 kuropassd 在线（未解锁）'))
+                            : '未检测到本地/局域网 MCP 守护进程',
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 15,
@@ -124,10 +130,50 @@ class _AgentApprovalsViewState extends State<AgentApprovalsView> {
                     ),
                   ],
                 ),
+                if (ctrl.embeddedDaemonMode == 'external_locked') ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: VeylColors.warnBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: VeylColors.warnFg.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: const Text(
+                      '端口已被外部未解锁的 kuropassd 占用；关闭终端里的 kuropassd 后，KuroPass App 将自动接管内置 MCP 服务。',
+                      style: TextStyle(fontSize: 12, color: VeylColors.warnFg),
+                    ),
+                  ),
+                ],
+                if (ctrl.embeddedDaemonError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '内置 MCP 启动提示: ${ctrl.embeddedDaemonError}',
+                    style: const TextStyle(fontSize: 12, color: VeylColors.dangerFg),
+                  ),
+                ],
+                if (kEnableEmbeddedDaemon &&
+                    !health.online &&
+                    (Platform.isMacOS || Platform.isWindows || Platform.isLinux) &&
+                    ctrl.status.unlocked) ...[
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.icon(
+                      onPressed: () => ctrl.ensureEmbeddedDaemonStarted(),
+                      icon: const Icon(Icons.play_circle_outline, size: 18),
+                      label: const Text('启动内置 MCP 服务'),
+                    ),
+                  ),
+                ],
                 if (!health.online) ...[
                   const SizedBox(height: 12),
                   Text(
-                    '终端启动 `kuropassd`（手机跨端需加 `--lan`）即可开启实时守护审批',
+                    kEnableEmbeddedDaemon
+                        ? '桌面端解锁 KuroPass App 即自动启动内置 MCP 服务；手机跨端审批需在桌面终端使用 `kuropassd --lan`'
+                        : '终端启动 `kuropassd`（手机跨端需加 `--lan`）即可开启实时守护审批',
                     style: TextStyle(fontSize: 12, color: muted),
                   ),
                 ],
@@ -230,10 +276,14 @@ class _StatPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = VeylTheme.accentOf(context);
+    final accentSoft = VeylTheme.accentSoftOf(context);
+    final dangerFg = VeylTheme.dangerFgOf(context);
+    final dangerBg = VeylTheme.dangerBgOf(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: danger ? VeylColors.dangerBg : VeylColors.cobaltSoft,
+        color: danger ? dangerBg : accentSoft,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
@@ -241,7 +291,7 @@ class _StatPill extends StatelessWidget {
         style: TextStyle(
           fontSize: 12.5,
           fontWeight: FontWeight.w600,
-          color: danger ? VeylColors.dangerFg : VeylColors.cobalt,
+          color: danger ? dangerFg : accent,
         ),
       ),
     );

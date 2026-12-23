@@ -115,10 +115,10 @@
           },
           {
             "@type": "Question",
-            "name": "Why are purchases settled on kuropass.com instead of inside the iOS or macOS App?",
+            "name": "What is the difference between optional managed cloud hosting and self-hosting?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Web-first billing avoids 15%–30% app store surcharges so those savings stay in lower annual prices ($15–$24/yr) and regional PPP pricing, while native clients automatically sync signed entitlement passports."
+              "text": "KuroPass is MIT / Apache-2.0 open-core software: local vaults and self-hosted veyl-relay nodes are completely free with no limits. Optional managed cloud plans on sync.kuropass.com cover hosted relay operations, WSS push sync, disaster snapshots, and Team vaults with transparent annual and regional PPP pricing."
             }
           }
         ]
@@ -336,7 +336,7 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
               </ul>
               <div class="pricing-card-foot">
                 <a href="#early-access" class="btn btn-light btn-block" data-select-plan="founder">Reserve Founder ($15/yr)</a>
-                <p class="pricing-foot-note">Web checkout · Zero App Store markup · <a href="terms.html#refund" class="text-link">14-day refund</a></p>
+                <p class="pricing-foot-note">Managed cloud hosting · Regional PPP pricing · <a href="terms.html#refund" class="text-link">14-day refund</a></p>
               </div>
             </article>
 
@@ -492,6 +492,13 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
                   <td>Self-scripted</td>
                 </tr>
                 <tr>
+                  <td>Storage Engine, Backup &amp; Restore Drills</td>
+                  <td>SQLite 3 WAL · 6h hot backup (14d) + weekly empty-dir restore drill</td>
+                  <td class="compare-col-kuro"><strong>SQLite 3 WAL (PG+R2 scale path) · 6h backup + AES-256 key bundle + weekly restore drill + 30d ZK logs</strong></td>
+                  <td><strong>SQLite 3 WAL (PG+R2 scale path) · 6h backup + AES-256 key bundle + weekly restore drill + 30d ZK logs</strong></td>
+                  <td>Embedded SQLite 3 WAL · Self-managed backups</td>
+                </tr>
+                <tr>
                   <td><strong>4. Team &amp; Push</strong> · Blind APNs / FCM Phone Face ID Push</td>
                   <td>Local biometric / self-config</td>
                   <td class="compare-col-kuro"><strong>Official Managed Push Gateway</strong></td>
@@ -543,9 +550,9 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
             </article>
 
             <article class="surface-card reveal">
-              <h3>Transparent PPP &amp; Web Billing</h3>
+              <h3>Transparent Annual &amp; PPP Pricing</h3>
               <p>
-                Every plan is billed directly on <code>kuropass.com</code> without 15%–30% app store surcharges, letting us keep Pro at <code>$24/yr</code> (<code>$15/yr</code> Founder) and offer honest regional PPP pricing in CNY.
+                Optional managed cloud hosting is billed directly on <code>kuropass.com</code> with transparent annual pricing (<code>$24/yr</code>, <code>$15/yr</code> Founder) and regional PPP pricing in CNY.
               </p>
             </article>
           </div>
@@ -643,9 +650,9 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
             </details>
 
             <details class="faq-item">
-              <summary>Why buy via kuropass.com instead of In-App Purchases?</summary>
+              <summary>What does optional managed cloud hosting cover compared to free local or self-hosted usage?</summary>
               <div class="faq-answer">
-                <p>Settling directly on the web avoids 15%–30% app store platform fees, enabling lower annual prices (<code>$15–$24/yr</code>) and transparent China PPP pricing (<code>¥58–¥88/年</code>). Your native macOS, iOS, Android, Windows, and Chrome clients automatically verify your signed entitlement passport once signed in.</p>
+                <p>Local encrypted vaults and self-hosted <code>veyl-relay</code> nodes are free forever with no device limits. Optional managed plans on <code>sync.kuropass.com</code> cover hosted relay bandwidth, WSS real-time sync, automated disaster snapshots, Team shared vaults, and regional PPP annual pricing (<code>$15–$24/yr</code> or <code>¥58–¥88/年</code>).</p>
               </div>
             </details>
           </div>

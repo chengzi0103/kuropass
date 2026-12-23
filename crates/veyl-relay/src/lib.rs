@@ -7,7 +7,7 @@ use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, Request as AxumRe
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -22,7 +22,7 @@ use uuid::Uuid;
 use veyl_crypto::{verify_ed25519, SecretBytes32};
 use veyl_store::{
     direct_share_sig_message, verify_account_pubkey_bundle, AccountSharePubkeyBundle,
-    SyncAccountBundle, SyncItemRecord, SyncVaultRecord,
+    SyncAccountBundle, SyncItemRecord, SyncVaultRecord, MAX_FILE_BYTES, MAX_TOTAL_FILE_BYTES,
 };
 
 pub mod entitlement;
@@ -156,6 +156,19 @@ impl RelayStore {
                 created_at         INTEGER NOT NULL,
                 expires_at         INTEGER NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS relay_file_blobs (
+                account_id          TEXT NOT NULL REFERENCES relay_accounts(account_id) ON DELETE CASCADE,
+                blob_id             TEXT NOT NULL,
+                vault_id            TEXT NOT NULL,
+                crypto_version      INTEGER NOT NULL DEFAULT 1,
+                nonce_b64           TEXT NOT NULL,
+                ciphertext_b64      TEXT NOT NULL,
+                size_bytes          INTEGER NOT NULL,
+                updated_at          INTEGER NOT NULL,
+                PRIMARY KEY(account_id, blob_id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_relay_file_blobs_acct ON relay_file_blobs(account_id);
 
             CREATE TABLE IF NOT EXISTS relay_devices (
                 device_id          TEXT NOT NULL,
@@ -963,6 +976,7 @@ async fn sync_health(State(state): State<Arc<RelayState>>) -> impl IntoResponse 
         "supports_account_reset": state.mailer.is_enabled(),
         "supports_shares": true,
         "max_share_payload_bytes": MAX_SHARE_PAYLOAD_B64_BYTES,
+        "supports_file_blobs": true,
     });
     let extra = state.quota_policy.health_extensions().await;
     if let Value::Object(ref mut map) = body {
@@ -1291,6 +1305,7 @@ async fn auth_reset_account(
             "DELETE FROM relay_account_keys WHERE account_id = ?1 OR email = ?2",
             params![account_id, email_norm],
         )?;
+        tx.execute("DELETE FROM relay_file_blobs WHERE account_id = ?1", params![account_id])?;
         tx.execute("DELETE FROM relay_items WHERE account_id = ?1", params![account_id])?;
         tx.execute("DELETE FROM relay_vaults WHERE account_id = ?1", params![account_id])?;
         tx.execute("DELETE FROM relay_accounts WHERE account_id = ?1", params![account_id])?;
@@ -2886,7 +2901,7 @@ pub async fn cors_middleware(req: AxumRequest, next: Next) -> Response {
     );
     headers.insert(
         header::ACCESS_CONTROL_ALLOW_METHODS,
-        HeaderValue::from_static("GET, POST, OPTIONS"),
+        HeaderValue::from_static("GET, POST, PUT, DELETE, OPTIONS"),
     );
     headers.insert(
         header::ACCESS_CONTROL_ALLOW_HEADERS,
@@ -2896,6 +2911,184 @@ pub async fn cors_middleware(req: AxumRequest, next: Next) -> Response {
     );
     resp
 }
+
+#[derive(Debug, Deserialize)]
+struct PutBlobRequest {
+    vault_id: String,
+    crypto_version: u16,
+    nonce_b64: String,
+    ciphertext_b64: String,
+    size_bytes: u64,
+    #[serde(default)]
+    updated_at: Option<i64>,
+}
+
+async fn sync_put_blob(
+    State(state): State<Arc<RelayState>>,
+    headers: HeaderMap,
+    AxumPath(blob_id): AxumPath<String>,
+    Json(req): Json<PutBlobRequest>,
+) -> Response {
+    let (account_id, token) = match extract_auth_headers(&headers) {
+        Ok(pair) => pair,
+        Err((st, m)) => return err_resp(st, m),
+    };
+    if let Err((st, m)) = authenticate_account(&state, &account_id, &token).await {
+        return err_resp(st, m);
+    }
+    let clean_blob_id = blob_id.trim().to_string();
+    if clean_blob_id.is_empty() || req.vault_id.trim().is_empty() {
+        return err_resp(StatusCode::BAD_REQUEST, "invalid blob_id or vault_id".into());
+    }
+    if req.size_bytes > MAX_FILE_BYTES {
+        return err_resp(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "单个文件大小不能超过 10 MB".into(),
+        );
+    }
+    let nonce_bytes = match STANDARD.decode(req.nonce_b64.trim()) {
+        Ok(b) if b.len() == 24 => b,
+        _ => return err_resp(StatusCode::BAD_REQUEST, "invalid nonce_b64".into()),
+    };
+    let _ = nonce_bytes;
+    let ciphertext_bytes = match STANDARD.decode(req.ciphertext_b64.trim()) {
+        Ok(b) if b.len() >= 16 && b.len() <= (MAX_FILE_BYTES as usize) + 1024 => b,
+        Ok(b) if b.len() > (MAX_FILE_BYTES as usize) + 1024 => {
+            return err_resp(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "单个文件密文超过 10 MB 上限".into(),
+            );
+        }
+        _ => return err_resp(StatusCode::BAD_REQUEST, "invalid ciphertext_b64".into()),
+    };
+    let _ = ciphertext_bytes;
+
+    let store = state.store.lock().await;
+    let used_other: i64 = match store.conn.query_row(
+        "SELECT COALESCE(SUM(size_bytes), 0) FROM relay_file_blobs WHERE account_id = ?1 AND blob_id != ?2",
+        params![account_id, clean_blob_id],
+        |r| r.get(0),
+    ) {
+        Ok(v) => v,
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    };
+    let used_total = (used_other.max(0) as u64).saturating_add(req.size_bytes);
+    if used_total > MAX_TOTAL_FILE_BYTES {
+        return err_resp(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "云端文件总存储空间将超过 50 MB 上限".into(),
+        );
+    }
+    let ts = req.updated_at.unwrap_or_else(now_unix);
+    if let Err(e) = store.conn.execute(
+        "INSERT INTO relay_file_blobs (account_id, blob_id, vault_id, crypto_version, nonce_b64, ciphertext_b64, size_bytes, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+         ON CONFLICT(account_id, blob_id) DO UPDATE SET
+           vault_id = excluded.vault_id,
+           crypto_version = excluded.crypto_version,
+           nonce_b64 = excluded.nonce_b64,
+           ciphertext_b64 = excluded.ciphertext_b64,
+           size_bytes = excluded.size_bytes,
+           updated_at = excluded.updated_at",
+        params![
+            account_id,
+            clean_blob_id,
+            req.vault_id.trim(),
+            req.crypto_version,
+            req.nonce_b64.trim(),
+            req.ciphertext_b64.trim(),
+            req.size_bytes as i64,
+            ts
+        ],
+    ) {
+        return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+    }
+
+    Json(json!({
+        "ok": true,
+        "blob_id": clean_blob_id,
+        "size_bytes": req.size_bytes,
+        "used_bytes": used_total,
+    }))
+    .into_response()
+}
+
+async fn sync_get_blob(
+    State(state): State<Arc<RelayState>>,
+    headers: HeaderMap,
+    AxumPath(blob_id): AxumPath<String>,
+) -> Response {
+    let (account_id, token) = match extract_auth_headers(&headers) {
+        Ok(pair) => pair,
+        Err((st, m)) => return err_resp(st, m),
+    };
+    if let Err((st, m)) = authenticate_account(&state, &account_id, &token).await {
+        return err_resp(st, m);
+    }
+    let clean_blob_id = blob_id.trim();
+    let store = state.store.lock().await;
+    let row: Option<(String, u16, String, String, i64, i64)> = match store
+        .conn
+        .query_row(
+            "SELECT vault_id, crypto_version, nonce_b64, ciphertext_b64, size_bytes, updated_at
+             FROM relay_file_blobs WHERE account_id = ?1 AND blob_id = ?2",
+            params![account_id, clean_blob_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+        )
+        .optional()
+    {
+        Ok(r) => r,
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    };
+    let Some((vault_id, crypto_version, nonce_b64, ciphertext_b64, size_bytes, updated_at)) = row
+    else {
+        return err_resp(StatusCode::NOT_FOUND, "blob not found".into());
+    };
+
+    Json(json!({
+        "ok": true,
+        "blob": {
+            "blob_id": clean_blob_id,
+            "vault_id": vault_id,
+            "crypto_version": crypto_version,
+            "nonce_b64": nonce_b64,
+            "ciphertext_b64": ciphertext_b64,
+            "size_bytes": size_bytes.max(0) as u64,
+            "deleted": false,
+            "updated_at": updated_at,
+        }
+    }))
+    .into_response()
+}
+
+async fn sync_delete_blob(
+    State(state): State<Arc<RelayState>>,
+    headers: HeaderMap,
+    AxumPath(blob_id): AxumPath<String>,
+) -> Response {
+    let (account_id, token) = match extract_auth_headers(&headers) {
+        Ok(pair) => pair,
+        Err((st, m)) => return err_resp(st, m),
+    };
+    if let Err((st, m)) = authenticate_account(&state, &account_id, &token).await {
+        return err_resp(st, m);
+    }
+    let clean_blob_id = blob_id.trim();
+    let store = state.store.lock().await;
+    if let Err(e) = store.conn.execute(
+        "DELETE FROM relay_file_blobs WHERE account_id = ?1 AND blob_id = ?2",
+        params![account_id, clean_blob_id],
+    ) {
+        return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+    }
+    Json(json!({
+        "ok": true,
+        "blob_id": clean_blob_id,
+        "deleted": true,
+    }))
+    .into_response()
+}
+
 
 pub fn sync_router(state: Arc<RelayState>) -> Router {
     Router::new()
@@ -2916,6 +3109,13 @@ pub fn sync_router(state: Arc<RelayState>) -> Router {
             post(sync_push).layer(DefaultBodyLimit::max(MAX_SYNC_PUSH_BODY_BYTES)),
         )
         .route("/_veyl/sync/pull", get(sync_pull))
+        .route(
+            "/_veyl/sync/blobs/:blob_id",
+            put(sync_put_blob)
+                .get(sync_get_blob)
+                .delete(sync_delete_blob)
+                .layer(DefaultBodyLimit::max(16 * 1024 * 1024)),
+        )
         .route("/_veyl/sync/notify-test", post(sync_notify_test))
         .route("/_veyl/devices", get(devices_list))
         .route("/_veyl/devices/:device_id/revoke", post(devices_revoke))
@@ -5696,5 +5896,277 @@ mod tests {
         assert_eq!(list_json["devices"].as_array().unwrap().len(), 10);
         assert!(list_json["max_devices"].is_null());
         assert!(list_json["max_storage_bytes"].is_null());
+    }
+
+    #[tokio::test]
+    async fn relay_file_blob_e2ee_sync_and_quota_enforcement() {
+        use veyl_store::{SecureFilePayload, SyncBlobRecord};
+
+        let relay_store = RelayStore::open_in_memory().unwrap();
+        let state = RelayState::new(relay_store);
+        let app = sync_router(state.clone());
+
+        let mut dev_a = VaultStore::open_in_memory().unwrap();
+        let pw = "BlobSyncPass#2026!";
+        dev_a
+            .init_account("blobs@kuropass.com", pw, "Mac", "macos")
+            .unwrap();
+        let v_a = dev_a.default_personal_vault_id().unwrap();
+
+        let secret_file = b"-----BEGIN RSA PRIVATE KEY-----\nTOP_SECRET_RELAY_NEVER_SEES\n";
+        let att = dev_a
+            .store_file_blob(&v_a, "server.key", None, secret_file)
+            .unwrap();
+        dev_a
+            .put_item(
+                &v_a,
+                None,
+                ItemPayload::SecureFile(SecureFilePayload {
+                    title: "Prod Server Key".into(),
+                    project: Some("outuo-global".into()),
+                    env: Some("prod".into()),
+                    tags: vec![],
+                    file: att.clone(),
+                    notes: None,
+                    attachments: vec![],
+                }),
+            )
+            .unwrap();
+
+        let exp_a = dev_a.export_sync_state(true).unwrap();
+        let boot_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/_veyl/sync/bootstrap")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "bundle": exp_a.bundle,
+                            "auth_token_b64": exp_a.auth_token_b64,
+                            "vaults": exp_a.vaults,
+                            "items": exp_a.items,
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(boot_resp.status(), StatusCode::OK);
+
+        // Push encrypted blob to relay
+        let dirty_blobs = dev_a.list_dirty_blobs(false).unwrap();
+        assert_eq!(dirty_blobs.len(), 1);
+        let b0 = &dirty_blobs[0];
+        let put_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri(format!("/_veyl/sync/blobs/{}", b0.blob_id))
+                    .header("content-type", "application/json")
+                    .header("x-veyl-account", &exp_a.account_id)
+                    .header("x-veyl-auth", &exp_a.auth_token_b64)
+                    .body(Body::from(
+                        json!({
+                            "vault_id": b0.vault_id,
+                            "crypto_version": b0.crypto_version,
+                            "nonce_b64": b0.nonce_b64,
+                            "ciphertext_b64": b0.ciphertext_b64,
+                            "size_bytes": b0.size_bytes,
+                            "updated_at": b0.updated_at,
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(put_resp.status(), StatusCode::OK);
+        dev_a.mark_blob_synced(&b0.blob_id).unwrap();
+
+        // Zero-knowledge assertion: relay DB has zero plaintext content or filename
+        {
+            let guard = state.store.lock().await;
+            let raw_ct: String = guard
+                .raw_connection()
+                .query_row(
+                    "SELECT ciphertext_b64 FROM relay_file_blobs WHERE blob_id = ?1",
+                    params![b0.blob_id],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert!(!raw_ct.contains("TOP_SECRET_RELAY_NEVER_SEES"));
+        }
+
+        // Device B logs in, imports account + items, detects missing blob, downloads & decrypts it
+        let pre_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/_veyl/sync/prelogin")
+                    .header("content-type", "application/json")
+                    .body(Body::from(json!({ "email": "blobs@kuropass.com" }).to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let pre_json: Value =
+            serde_json::from_slice(&to_bytes(pre_resp.into_body(), 1_000_000).await.unwrap())
+                .unwrap();
+        let salt_arr: [u8; 32] = STANDARD
+            .decode(pre_json["account_salt_b64"].as_str().unwrap())
+            .unwrap()
+            .try_into()
+            .unwrap();
+        let kdf_p: KdfParams =
+            serde_json::from_str(pre_json["kdf_params_json"].as_str().unwrap()).unwrap();
+        let derived_b =
+            derive_account_keys(pw, "blobs@kuropass.com", &salt_arr, &kdf_p, None)
+                .unwrap();
+        let auth_b = STANDARD.encode(derived_b.server_auth_key.0);
+
+        let login_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/_veyl/sync/login")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({ "email": "blobs@kuropass.com", "auth_token_b64": auth_b })
+                            .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let login_json: Value =
+            serde_json::from_slice(&to_bytes(login_resp.into_body(), 1_000_000).await.unwrap())
+                .unwrap();
+        let bundle_b: SyncAccountBundle =
+            serde_json::from_value(login_json["account"].clone()).unwrap();
+        let vaults_b: Vec<SyncVaultRecord> =
+            serde_json::from_value(login_json["vaults"].clone()).unwrap();
+        let items_b: Vec<SyncItemRecord> =
+            serde_json::from_value(login_json["items"].clone()).unwrap();
+        let cursor_b = login_json["cursor"].as_i64().unwrap();
+
+        let mut dev_b = VaultStore::open_in_memory().unwrap();
+        dev_b
+            .import_remote_account_bundle(
+                &bundle_b,
+                &vaults_b,
+                &items_b,
+                cursor_b,
+                pw,
+                "iPhone",
+                "ios",
+                None,
+            )
+            .unwrap();
+        let missing = dev_b.missing_local_blob_ids().unwrap();
+        assert_eq!(missing, vec![att.blob_id.clone()]);
+
+        let get_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri(format!("/_veyl/sync/blobs/{}", att.blob_id))
+                    .header("x-veyl-account", &exp_a.account_id)
+                    .header("x-veyl-auth", &auth_b)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(get_resp.status(), StatusCode::OK);
+        let get_json: Value =
+            serde_json::from_slice(&to_bytes(get_resp.into_body(), 2_000_000).await.unwrap())
+                .unwrap();
+        let remote_blob: SyncBlobRecord =
+            serde_json::from_value(get_json["blob"].clone()).unwrap();
+        dev_b.apply_remote_blob(&remote_blob).unwrap();
+        assert_eq!(&*dev_b.read_file_blob(&att.blob_id).unwrap(), secret_file);
+
+        // Relay enforces > 10 MB per-file and > 50 MB total quota (413)
+        let over_file = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri("/_veyl/sync/blobs/over-10mb")
+                    .header("content-type", "application/json")
+                    .header("x-veyl-account", &exp_a.account_id)
+                    .header("x-veyl-auth", &auth_b)
+                    .body(Body::from(
+                        json!({
+                            "vault_id": v_a,
+                            "crypto_version": 1,
+                            "nonce_b64": b0.nonce_b64,
+                            "ciphertext_b64": b0.ciphertext_b64,
+                            "size_bytes": MAX_FILE_BYTES + 1,
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(over_file.status(), StatusCode::PAYLOAD_TOO_LARGE);
+
+        for i in 0..5 {
+            let chunk = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method("PUT")
+                        .uri(format!("/_veyl/sync/blobs/quota-{i}"))
+                        .header("content-type", "application/json")
+                        .header("x-veyl-account", &exp_a.account_id)
+                        .header("x-veyl-auth", &auth_b)
+                        .body(Body::from(
+                            json!({
+                                "vault_id": v_a,
+                                "crypto_version": 1,
+                                "nonce_b64": b0.nonce_b64,
+                                "ciphertext_b64": b0.ciphertext_b64,
+                                "size_bytes": MAX_FILE_BYTES - 1024,
+                            })
+                            .to_string(),
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(chunk.status(), StatusCode::OK);
+        }
+        let over_total = app
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri("/_veyl/sync/blobs/quota-overflow")
+                    .header("content-type", "application/json")
+                    .header("x-veyl-account", &exp_a.account_id)
+                    .header("x-veyl-auth", &auth_b)
+                    .body(Body::from(
+                        json!({
+                            "vault_id": v_a,
+                            "crypto_version": 1,
+                            "nonce_b64": b0.nonce_b64,
+                            "ciphertext_b64": b0.ciphertext_b64,
+                            "size_bytes": 8192,
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(over_total.status(), StatusCode::PAYLOAD_TOO_LARGE);
     }
 }

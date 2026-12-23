@@ -3,6 +3,21 @@
   const el = (id) => document.getElementById(id);
 
   const toastEl = el("toast");
+  const menuToggleBtn = el("menuToggleBtn");
+  const mobileDrawer = el("mobileDrawer");
+  if (menuToggleBtn && mobileDrawer) {
+    menuToggleBtn.addEventListener("click", () => {
+      const open = mobileDrawer.classList.toggle("hidden") === false;
+      menuToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    mobileDrawer.querySelectorAll("a").forEach((a) => {
+      a.addEventListener("click", () => {
+        mobileDrawer.classList.add("hidden");
+        menuToggleBtn.setAttribute("aria-expanded", "false");
+      });
+    });
+  }
+
   let toastTimer = null;
   function showToast(msg) {
     if (!toastEl) return;
@@ -78,6 +93,7 @@
       if (pillText) pillText.textContent = "同步节点在线";
       if (capStatus) {
         capStatus.textContent = `节点在线 (${data.service || "kuropass-relay"})`;
+        capStatus.classList.remove("warn");
         capStatus.classList.add("ok");
       }
       if (capOtp) {
@@ -129,6 +145,7 @@
       if (capStatus) {
         capStatus.textContent = "无法连接当前同步节点";
         capStatus.classList.remove("ok");
+        capStatus.classList.add("warn");
       }
       if (capOtp) capOtp.classList.add("hidden");
       if (capReset) capReset.classList.add("hidden");

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
@@ -9,8 +11,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../ffi/veyl_bridge.dart';
 import '../models/vault_models.dart';
-import '../services/app_store_config.dart';
 import '../services/biometric_auth_service.dart';
+import '../services/build_features.dart';
 import '../services/deep_link_service.dart';
 import '../services/share_link_parser.dart';
 import '../services/update_service.dart';
@@ -28,10 +30,11 @@ class VaultController extends ChangeNotifier {
   final http.Client _httpClient;
   final bool _ownsHttpClient;
   final Duration _autoSyncInterval;
+  final bool _autoManageEmbeddedDaemon;
   final bool _enableAutoSync;
-  late final UpdateService _updateService;
-  final bool isAppStoreBuild;
-  final bool isSandboxedMacAppStore;
+  final Future<PickedLocalFile?> Function()? filePickerOverride;
+  final Future<String?> Function(String suggestedName)? savePathOverride;
+  late final UpdateService? _updateService;
   final bool _enableAutoUpdateCheck;
   bool _disposed = false;
 
@@ -45,9 +48,8 @@ class VaultController extends ChangeNotifier {
   List<ItemSummary> items = [];
   Map<String, dynamic>? selectedItemPayload;
   String? selectedItemId;
+  StorageUsage storageUsage = const StorageUsage();
 
-  List<AuditEntry> auditEntries = [];
-  List<RawCiphertextBlob> rawBlobs = [];
   List<GeneratorDraft> drafts = [];
   List<TotpItemEntry> totpItems = [];
   List<Map<String, dynamic>> directShareInbox = [];
@@ -55,11 +57,11 @@ class VaultController extends ChangeNotifier {
   SyncStatusInfo syncStatus = const SyncStatusInfo();
   bool syncing = false;
   String? syncError;
-  bool? auditValid;
-  int? auditVerifiedCount;
 
   DaemonHealth daemonHealth = const DaemonHealth(online: false);
   List<ApprovalChallenge> pendingApprovals = [];
+  String embeddedDaemonMode = 'stopped';
+  String? embeddedDaemonError;
 
   String daemonUrl = 'http://127.0.0.1:4789';
   String? newlyCreatedRecoveryCode;
@@ -74,6 +76,8 @@ class VaultController extends ChangeNotifier {
   Timer? _clipboardTimer;
   StreamSubscription<String>? _deepLinkSub;
   String? pendingShareInput;
+  DateTime? _lastTakeoverAttemptAt;
+  int _lastSeenReloadSeq = 0;
   String? _lastCopiedValue;
   bool _appInForeground = true;
   bool _hasPublishedPubkeyThisSession = false;
@@ -85,14 +89,19 @@ class VaultController extends ChangeNotifier {
   bool updateBannerDismissed = false;
   String? updateError;
 
-  String get currentAppVersion => _updateService.currentVersion;
+  String get currentAppVersion => kEnableSelfUpdate
+      ? (_updateService?.currentVersion ?? kCurrentAppVersion)
+      : kCurrentAppVersion;
   bool get hasAvailableUpdate =>
-      !isAppStoreBuild &&
+      kEnableSelfUpdate &&
       updateInfo?.hasUpdate == true &&
       !updateBannerDismissed;
 
   Duration get autoSyncInterval => _autoSyncInterval;
   bool get isAutoSyncActive => _autoSyncTimer?.isActive ?? false;
+
+  static bool get _isDesktopPlatform =>
+      Platform.isMacOS || Platform.isWindows || Platform.isLinux;
 
   VaultController({
     VeylBackend? backend,
@@ -101,15 +110,13 @@ class VaultController extends ChangeNotifier {
     String? initialDeepLink,
     http.Client? httpClient,
     Duration autoSyncInterval = kDefaultAutoSyncInterval,
+    bool? enableEmbeddedDaemon,
     bool? enableAutoSync,
+    this.filePickerOverride,
+    this.savePathOverride,
     UpdateService? updateService,
     bool? enableAutoUpdateCheck,
-    bool? isAppStoreBuild,
-    bool? isSandboxedMacAppStore,
   })  : _injectedBackend = backend,
-        isAppStoreBuild = isAppStoreBuild ?? kIsAppStoreRuntime,
-        isSandboxedMacAppStore =
-            isSandboxedMacAppStore ?? kIsSandboxedMacAppStore,
         _biometricAuth = biometricAuth ??
             (backend != null
                 ? FakeBiometricAuthService(supported: false)
@@ -123,11 +130,14 @@ class VaultController extends ChangeNotifier {
         _httpClient = httpClient ?? http.Client(),
         _ownsHttpClient = httpClient == null,
         _autoSyncInterval = autoSyncInterval,
+        _autoManageEmbeddedDaemon = enableEmbeddedDaemon ??
+            (kEnableEmbeddedDaemon && backend == null && _isDesktopPlatform),
         _enableAutoSync = enableAutoSync ?? (backend == null),
-        _enableAutoUpdateCheck = (isAppStoreBuild ?? kIsAppStoreRuntime)
-            ? false
-            : (enableAutoUpdateCheck ?? (backend == null)) {
-    _updateService = updateService ?? UpdateService(httpClient: _httpClient);
+        _enableAutoUpdateCheck =
+            kEnableSelfUpdate && (enableAutoUpdateCheck ?? (backend == null)) {
+    _updateService = kEnableSelfUpdate
+        ? (updateService ?? UpdateService(httpClient: _httpClient))
+        : null;
   }
 
   bool get canUseBiometricUnlock =>
@@ -147,14 +157,12 @@ class VaultController extends ChangeNotifier {
       }
       await refreshBiometricState();
       await refreshStatus();
-      _startDaemonPolling();
-      await refreshDaemon();
       final initialLink = await _deepLinkService.init();
       if (initialLink != null && initialLink.isNotEmpty) {
         handleIncomingDeepLink(initialLink);
       }
       _deepLinkSub = _deepLinkService.links.listen(handleIncomingDeepLink);
-      if (_enableAutoUpdateCheck) {
+      if (kEnableSelfUpdate && _enableAutoUpdateCheck) {
         unawaited(checkForUpdates(silent: true));
       }
     } catch (e) {
@@ -225,7 +233,7 @@ class VaultController extends ChangeNotifier {
 
   Future<bool> unlockWithBiometrics() async {
     final b = _backend;
-    if (b == null) return false;
+    if (b == null || busy) return false;
     busy = true;
     lastError = null;
     notifyListeners();
@@ -258,8 +266,7 @@ class VaultController extends ChangeNotifier {
         throw Exception('主密码或安全模式已变更，请使用主密码重新解锁以刷新生物识别');
       }
       await refreshStatus();
-      _syncAutoSyncTimer();
-      _maybeBackgroundSync();
+      await _onVaultUnlocked();
       return true;
     } catch (e) {
       lastError = e.toString().replaceFirst('Exception: ', '');
@@ -272,7 +279,7 @@ class VaultController extends ChangeNotifier {
 
   Future<Directory> _resolveStorageDir() async {
     Directory? dir;
-    if (Platform.isMacOS && !isSandboxedMacAppStore) {
+    if (Platform.isMacOS && !kStoreDistribution) {
       final home = Platform.environment['HOME'];
       if (home != null && home.isNotEmpty) {
         dir = Directory('$home/.kuropass');
@@ -340,17 +347,104 @@ class VaultController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  bool _isLocalDaemonUrl(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null) return false;
+    final host = uri.host.toLowerCase();
+    return host == '127.0.0.1' || host == 'localhost' || host == '::1';
+  }
+
+  String _resolveLocalBindAddr() {
+    final uri = Uri.tryParse(daemonUrl.trim());
+    if (uri != null && _isLocalDaemonUrl(daemonUrl)) {
+      final port = uri.hasPort ? uri.port : 4789;
+      return '127.0.0.1:$port';
+    }
+    return '127.0.0.1:4789';
+  }
+
+  Future<void> ensureEmbeddedDaemonStarted({bool silent = false}) async {
+    final b = _backend;
+    if (b == null || !status.unlocked || !_autoManageEmbeddedDaemon) return;
+    _lastTakeoverAttemptAt = DateTime.now();
+    try {
+      final res = await b.call('embedded_daemon_start', {
+        'bind_addr': _resolveLocalBindAddr(),
+      });
+      embeddedDaemonMode = res['mode'] as String? ?? 'embedded';
+      embeddedDaemonError = null;
+      final resUrl = res['url'] as String?;
+      if (resUrl != null && resUrl.isNotEmpty && _isLocalDaemonUrl(daemonUrl)) {
+        daemonUrl = resUrl;
+      }
+      await refreshDaemon(allowAutoStart: false);
+    } catch (e) {
+      embeddedDaemonError = e.toString().replaceFirst('Exception: ', '');
+      if (!silent) {
+        lastError = embeddedDaemonError;
+        showToast('内置 MCP 启动失败: $embeddedDaemonError');
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> _stopEmbeddedDaemon() async {
+    _autoSyncTimer?.cancel();
+    _autoSyncTimer = null;
+    final b = _backend;
+    if (b == null || !_autoManageEmbeddedDaemon) return;
+    try {
+      await b.call('embedded_daemon_stop');
+    } catch (_) {}
+    embeddedDaemonMode = 'stopped';
+    embeddedDaemonError = null;
+  }
+
+  void _notifyExternalDaemonReload() {
+    if (embeddedDaemonMode != 'external') return;
+    unawaited(
+      _httpClient
+          .post(Uri.parse('$daemonUrl/_veyl/reload'))
+          .timeout(const Duration(seconds: 1))
+          .then((_) {}, onError: (_) {}),
+    );
+  }
+
+  Future<void> _onVaultUnlocked() async {
+    await ensureEmbeddedDaemonStarted(silent: true);
+    _syncAutoSyncTimer();
+    _maybeBackgroundSync();
+  }
+
+  Future<void> onAppResumed() async {
+    if (!status.unlocked) return;
+    final last = lastAutoSyncAt;
+    if (last == null || DateTime.now().difference(last) >= const Duration(seconds: 10)) {
+      _maybeBackgroundSync();
+    }
+    await refreshDaemon();
+  }
   void _startDaemonPolling() {
-    _daemonTimer?.cancel();
+    if (_daemonTimer?.isActive ?? false) return;
     _daemonTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       refreshDaemon();
     });
+  }
+
+  void _stopDaemonPolling() {
+    _daemonTimer?.cancel();
+    _daemonTimer = null;
   }
 
   Future<void> setDaemonUrl(String url) async {
     daemonUrl = url.trim().replaceAll(RegExp(r'/+$'), '');
     await _savePrefs();
     await refreshDaemon();
+    if (daemonHealth.online) {
+      _startDaemonPolling();
+    } else {
+      _stopDaemonPolling();
+    }
     notifyListeners();
   }
 
@@ -395,7 +489,7 @@ class VaultController extends ChangeNotifier {
       if (enableBiometricAfterUnlock && biometricCapability.supported) {
         await enableBiometricUnlock(skipPrompt: true);
       }
-      _syncAutoSyncTimer();
+      await _onVaultUnlocked();
       return true;
     } catch (e) {
       lastError = _friendlyError(e);
@@ -425,8 +519,7 @@ class VaultController extends ChangeNotifier {
       } else {
         await _refreshBiometricBundleIfEnabled();
       }
-      _syncAutoSyncTimer();
-      _maybeBackgroundSync();
+      await _onVaultUnlocked();
       return true;
     } catch (e) {
       lastError = _friendlyError(e, action: 'unlock');
@@ -445,15 +538,17 @@ class VaultController extends ChangeNotifier {
     _hasPublishedPubkeyThisSession = false;
     activeQuery = '';
     activeKindFilter = null;
+    await _stopEmbeddedDaemon();
     await b.call('lock');
+    _lastSeenReloadSeq = 0;
     items = [];
     selectedItemId = null;
     selectedItemPayload = null;
-    auditEntries = [];
-    rawBlobs = [];
     drafts = [];
     totpItems = [];
+    storageUsage = const StorageUsage();
     await refreshStatus();
+    await refreshDaemon(allowAutoStart: false);
   }
 
   void dismissNewRecoveryCodeBanner() {
@@ -514,7 +609,174 @@ class VaultController extends ChangeNotifier {
         selectedItemPayload = null;
       }
     }
+    await refreshStorageUsage();
     notifyListeners();
+  }
+
+  Future<void> refreshStorageUsage() async {
+    final b = _backend;
+    if (b == null || !status.unlocked) return;
+    try {
+      final res = await b.call('storage_usage');
+      storageUsage = StorageUsage.fromJson(res);
+    } catch (_) {}
+  }
+
+  Future<PickedLocalFile?> pickLocalFile() async {
+    if (filePickerOverride != null) {
+      return filePickerOverride!();
+    }
+    final xf = await openFile();
+    if (xf == null) return null;
+    if (xf.path.isNotEmpty) {
+      final f = File(xf.path);
+      if (f.existsSync()) {
+        final sz = await f.length();
+        return PickedLocalFile(
+          fileName: xf.name,
+          path: xf.path,
+          sizeBytes: sz,
+        );
+      }
+    }
+    final bytes = await xf.readAsBytes();
+    return PickedLocalFile(
+      fileName: xf.name,
+      bytes: bytes,
+      sizeBytes: bytes.length,
+    );
+  }
+
+  Future<String?> resolveExportPath(String suggestedName) async {
+    final cleanName = suggestedName.replaceAll(RegExp(r'[/\\]'), '_').trim();
+    final finalName = cleanName.isEmpty ? 'exported.bin' : cleanName;
+    if (savePathOverride != null) {
+      return savePathOverride!(finalName);
+    }
+    if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
+      final loc = await getSaveLocation(suggestedName: finalName);
+      return loc?.path;
+    }
+    final dir = await getApplicationDocumentsDirectory();
+    final expDir = Directory('${dir.path}${Platform.pathSeparator}exports');
+    if (!expDir.existsSync()) {
+      expDir.createSync(recursive: true);
+    }
+    return '${expDir.path}${Platform.pathSeparator}$finalName';
+  }
+
+  Map<String, dynamic> _buildFileUploadArgs(PickedLocalFile file) {
+    if (file.path != null && file.path!.isNotEmpty) {
+      return {
+        'path': file.path,
+        'file_name': file.fileName,
+        if (file.mimeType != null) 'mime_type': file.mimeType,
+      };
+    }
+    return {
+      'file_name': file.fileName,
+      'data_b64': base64Encode(file.bytes ?? const []),
+      if (file.mimeType != null) 'mime_type': file.mimeType,
+    };
+  }
+
+  Future<FileAttachmentInfo> storeFileBlob(PickedLocalFile file) async {
+    if (file.sizeBytes > storageUsage.maxFileBytes) {
+      throw Exception('单个文件大小不能超过 10 MB');
+    }
+    if (storageUsage.usedBytes + file.sizeBytes > storageUsage.maxTotalBytes) {
+      throw Exception('文件总存储空间将超过 50 MB 上限，请先删除不需要的文件或附件');
+    }
+    final res = await _backend!.call('store_file_blob', _buildFileUploadArgs(file));
+    await refreshStorageUsage();
+    notifyListeners();
+    return FileAttachmentInfo.fromJson(
+      Map<String, dynamic>.from(res['attachment'] as Map),
+    );
+  }
+
+  Future<void> deleteFileBlob(String blobId) async {
+    await _backend!.call('delete_file_blob', {'blob_id': blobId});
+    await refreshStorageUsage();
+    notifyListeners();
+  }
+
+  Future<FileAttachmentInfo> attachFileToItem(
+    String itemId,
+    PickedLocalFile file,
+  ) async {
+    if (file.sizeBytes > storageUsage.maxFileBytes) {
+      throw Exception('单个文件大小不能超过 10 MB');
+    }
+    if (storageUsage.usedBytes + file.sizeBytes > storageUsage.maxTotalBytes) {
+      throw Exception('文件总存储空间将超过 50 MB 上限，请先删除不需要的文件或附件');
+    }
+    final res = await _backend!.call('attach_file', {
+      'item_id': itemId,
+      ..._buildFileUploadArgs(file),
+    });
+    await refreshItems();
+    showToast('已加密添加附件 ${file.fileName}');
+    _maybeBackgroundSync();
+    _notifyExternalDaemonReload();
+    return FileAttachmentInfo.fromJson(
+      Map<String, dynamic>.from(res['attachment'] as Map),
+    );
+  }
+
+  Future<void> removeAttachmentFromItem(String itemId, String blobId) async {
+    await _backend!.call('remove_attachment', {
+      'item_id': itemId,
+      'blob_id': blobId,
+    });
+    await refreshItems();
+    showToast('已移除加密附件并释放存储空间');
+    _maybeBackgroundSync();
+    _notifyExternalDaemonReload();
+  }
+
+  Future<({Uint8List bytes, int sizeBytes, bool truncated})> readFileBlobBytes(
+    String blobId, {
+    int? maxPreviewBytes,
+  }) async {
+    final res = await _backend!.call('read_file_blob', {
+      'blob_id': blobId,
+      'max_preview_bytes': ?maxPreviewBytes,
+    });
+    final bytes = base64Decode(res['data_b64'] as String? ?? '');
+    return (
+      bytes: bytes,
+      sizeBytes: (res['size_bytes'] as num?)?.toInt() ?? bytes.length,
+      truncated: res['truncated'] as bool? ?? false,
+    );
+  }
+
+  Future<String?> exportFileBlob(FileAttachmentInfo attachment) async {
+    final dest = await resolveExportPath(attachment.fileName);
+    if (dest == null || dest.trim().isEmpty) return null;
+    await _backend!.call('export_file_blob', {
+      'blob_id': attachment.blobId,
+      'dest_path': dest,
+    });
+    showToast('已解密导出至 $dest');
+    return dest;
+  }
+
+  List<ProjectGroup> get projectGroups => ProjectGroup.groupItems(items);
+
+  List<String> get projectNames => projectGroups
+      .where((g) => !g.isUnassigned)
+      .map((g) => g.displayName)
+      .toList();
+
+  Map<String, String> get projectPrimaryRepos {
+    final map = <String, String>{};
+    for (final g in projectGroups) {
+      if (!g.isUnassigned && g.primaryRepo != null) {
+        map[g.key] = g.primaryRepo!;
+      }
+    }
+    return map;
   }
 
   Future<void> selectItem(String itemId) async {
@@ -538,6 +800,7 @@ class VaultController extends ChangeNotifier {
     await selectItem(id);
     showToast('已加密保存并写入审计链');
     _maybeBackgroundSync();
+    _notifyExternalDaemonReload();
     return id;
   }
 
@@ -551,27 +814,25 @@ class VaultController extends ChangeNotifier {
     await refreshTotpItems();
     showToast('已删除条目');
     _maybeBackgroundSync();
+    _notifyExternalDaemonReload();
   }
 
-  Future<int> exportFileBlob(String blobId, String destPath) async {
-    final b = _backend!;
-    final res = await b.call('export_file_blob', {
-      'blob_id': blobId,
-      'dest_path': destPath,
-    });
-    showToast('已解密并导出文件');
-    return (res['size_bytes'] as num?)?.toInt() ?? 0;
-  }
-
-  Future<Map<String, dynamic>> importEnv(String content, {String? repoId, String env = 'dev'}) async {
+  Future<Map<String, dynamic>> importEnv(
+    String content, {
+    String? repoId,
+    String? project,
+    String env = 'dev',
+  }) async {
     final res = await _backend!.call('import_env', {
       'content': content,
       'env': env,
       if (repoId != null && repoId.trim().isNotEmpty) 'repo_id': repoId.trim(),
+      if (project != null && project.trim().isNotEmpty) 'project': project.trim(),
     });
     await refreshItems();
     showToast('导入 ${res['api_secrets']} 个 API 密钥，${res['bundle_entries']} 个环境变量');
     _maybeBackgroundSync();
+    _notifyExternalDaemonReload();
     return res;
   }
 
@@ -643,7 +904,8 @@ class VaultController extends ChangeNotifier {
     });
     await refreshItems();
     await refreshTotpItems();
-    await refreshInspectorAndDrafts();
+    await refreshDrafts();
+    await refreshStorageUsage();
     final importedIds = (res['imported_item_ids'] as List? ?? const [])
         .map((e) => e.toString())
         .toList();
@@ -652,6 +914,7 @@ class VaultController extends ChangeNotifier {
       await selectItem(importedIds.first);
     }
     _maybeBackgroundSync();
+    _notifyExternalDaemonReload();
     return res;
   }
 
@@ -1073,9 +1336,16 @@ class VaultController extends ChangeNotifier {
         .toList();
     await refreshItems();
     await refreshTotpItems();
-    await refreshInspectorAndDrafts();
-    showToast('已接收 ${res['imported_count']} 条项目凭证到 SharedIn');
+    await refreshDrafts();
+    await refreshStorageUsage();
+    final blobs = (res['imported_blobs'] as num?)?.toInt() ?? 0;
+    showToast(
+      blobs > 0
+          ? '已接收 ${res['imported_count']} 条项目凭证（含 $blobs 个加密文件）到 SharedIn'
+          : '已接收 ${res['imported_count']} 条项目凭证到 SharedIn',
+    );
     _maybeBackgroundSync();
+    _notifyExternalDaemonReload();
     return res;
   }
 
@@ -1116,7 +1386,7 @@ class VaultController extends ChangeNotifier {
       'save_draft': true,
       'device': _deviceLabel(),
     });
-    await refreshInspectorAndDrafts();
+    await refreshDrafts();
     return res['password'] as String;
   }
 
@@ -1192,11 +1462,8 @@ class VaultController extends ChangeNotifier {
   }
 
   Future<List<String>> captureMacScreenAndDecodeQr() async {
-    if (!Platform.isMacOS) {
-      throw Exception('仅 macOS 支持框选屏幕二维码');
-    }
-    if (isSandboxedMacAppStore) {
-      throw Exception('App Store 沙箱版请使用摄像头扫码或从图片识别二维码');
+    if (!kEnableScreenSnip || !Platform.isMacOS) {
+      throw UnsupportedError('当前版本不支持屏幕框选，请使用摄像头扫码或从图片识别二维码');
     }
     final tmpPath =
         '${Directory.systemTemp.path}/kuropass_qr_snip_${DateTime.now().millisecondsSinceEpoch}.png';
@@ -1240,6 +1507,7 @@ class VaultController extends ChangeNotifier {
       await refreshTotpItems();
       showToast('已从 Bitwarden 迁移 ${preview.totalItems} 条凭证（含 ${preview.totpCount} 条 2FA）');
       _maybeBackgroundSync();
+      _notifyExternalDaemonReload();
       return preview;
     } finally {
       busy = false;
@@ -1248,6 +1516,9 @@ class VaultController extends ChangeNotifier {
   }
 
   Future<SshScanPreview> previewLocalSsh({String? sshDir}) async {
+    if (!kEnableLocalSshImport) {
+      throw UnsupportedError('当前版本不支持自动扫描本机 ~/.ssh 目录，请手动添加或导入 SSH 密钥');
+    }
     final res = await _backend!.call('preview_local_ssh', {
       if (sshDir != null && sshDir.trim().isNotEmpty) 'ssh_dir': sshDir.trim(),
     });
@@ -1258,6 +1529,9 @@ class VaultController extends ChangeNotifier {
     String? sshDir,
     bool syncAfter = true,
   }) async {
+    if (!kEnableLocalSshImport) {
+      throw UnsupportedError('当前版本不支持自动扫描本机 ~/.ssh 目录，请手动添加或导入 SSH 密钥');
+    }
     busy = true;
     notifyListeners();
     SshImportResult result;
@@ -1324,6 +1598,7 @@ class VaultController extends ChangeNotifier {
         _appInForeground = true;
         _syncAutoSyncTimer();
         _maybeBackgroundSync();
+        unawaited(refreshDaemon());
         break;
       case AppLifecycleState.inactive:
       case AppLifecycleState.paused:
@@ -1341,6 +1616,7 @@ class VaultController extends ChangeNotifier {
     if (!_enableAutoSync && _injectedBackend != null) return;
     final relay = syncStatus.relayUrl;
     if (relay == null || relay.isEmpty || syncing || !status.unlocked) return;
+    lastAutoSyncAt = DateTime.now();
     unawaited(syncNow(silent: true));
   }
 
@@ -1510,6 +1786,7 @@ class VaultController extends ChangeNotifier {
         });
       }
 
+      await _syncBlobsWithRelay(b, relay, accountId, authToken);
       await refreshSyncStatus();
       if (changed || !silent) {
         await refreshItems();
@@ -1524,6 +1801,7 @@ class VaultController extends ChangeNotifier {
       syncError = null;
       lastAutoSyncAt = DateTime.now();
       _syncAutoSyncTimer();
+      _notifyExternalDaemonReload();
       if (!silent) {
         showToast('零知识同步完成 · 游标 #${syncStatus.cursor}');
       }
@@ -1535,6 +1813,87 @@ class VaultController extends ChangeNotifier {
     } finally {
       syncing = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> _syncBlobsWithRelay(
+    VeylBackend b,
+    String relay,
+    String accountId,
+    String authToken,
+  ) async {
+    try {
+      final dirtyRes = await b.call('sync_dirty_blobs', {'include_all': false});
+      final dirtyBlobs = (dirtyRes['blobs'] as List? ?? const []);
+      for (final raw in dirtyBlobs) {
+        final blob = Map<String, dynamic>.from(raw as Map);
+        final blobId = blob['blob_id'] as String;
+        if (blob['deleted'] == true) {
+          final delResp = await _httpClient
+              .delete(
+                Uri.parse('$relay/_veyl/sync/blobs/$blobId'),
+                headers: {
+                  'X-Veyl-Account': accountId,
+                  'X-Veyl-Auth': authToken,
+                },
+              )
+              .timeout(const Duration(seconds: 15));
+          if (delResp.statusCode == 200) {
+            await b.call('sync_mark_blob_synced', {'blob_id': blobId});
+          } else if (delResp.statusCode == 404) {
+            return;
+          }
+        } else {
+          final putResp = await _httpClient
+              .put(
+                Uri.parse('$relay/_veyl/sync/blobs/$blobId'),
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-Veyl-Account': accountId,
+                  'X-Veyl-Auth': authToken,
+                },
+                body: jsonEncode({
+                  'vault_id': blob['vault_id'],
+                  'crypto_version': blob['crypto_version'],
+                  'nonce_b64': blob['nonce_b64'],
+                  'ciphertext_b64': blob['ciphertext_b64'],
+                  'size_bytes': blob['size_bytes'],
+                  'updated_at': blob['updated_at'],
+                }),
+              )
+              .timeout(const Duration(seconds: 60));
+          if (putResp.statusCode == 200) {
+            await b.call('sync_mark_blob_synced', {'blob_id': blobId});
+          } else if (putResp.statusCode == 404) {
+            return;
+          } else if (putResp.statusCode == 413) {
+            throw Exception('云端文件存储已达 50 MB 上限');
+          }
+        }
+      }
+
+      final missingRes = await b.call('sync_missing_blobs');
+      final missingIds = List<String>.from(missingRes['blob_ids'] as List? ?? const []);
+      for (final blobId in missingIds) {
+        final getResp = await _httpClient
+            .get(
+              Uri.parse('$relay/_veyl/sync/blobs/$blobId'),
+              headers: {
+                'X-Veyl-Account': accountId,
+                'X-Veyl-Auth': authToken,
+              },
+            )
+            .timeout(const Duration(seconds: 60));
+        if (getResp.statusCode == 200) {
+          final body = jsonDecode(getResp.body) as Map<String, dynamic>;
+          final remoteBlob = body['blob'];
+          if (remoteBlob is Map) {
+            await b.call('sync_apply_blob', {'blob': remoteBlob});
+          }
+        }
+      }
+    } catch (e) {
+      if (e.toString().contains('50 MB')) rethrow;
     }
   }
 
@@ -1564,12 +1923,12 @@ class VaultController extends ChangeNotifier {
         throw Exception('未在同步服务器找到该账户 (${preResp.statusCode})');
       }
       final pre = jsonDecode(preResp.body) as Map<String, dynamic>;
-
+      final kdfJson = pre['kdf_params_json'] as String? ?? '{}';
       final authRes = await b.call('sync_derive_login_auth', {
         'email': cleanEmail,
         'master_password': masterPassword,
         'account_salt_b64': pre['account_salt_b64'],
-        'kdf_params_json': pre['kdf_params_json'],
+        'kdf_params_json': kdfJson,
       });
 
       final deviceId = (authRes['device_id'] as String?)?.trim();
@@ -1610,15 +1969,14 @@ class VaultController extends ChangeNotifier {
         'platform': Platform.operatingSystem,
         'relay_url': cleanRelay,
       });
-
       await refreshStatus();
       if (enableBiometricAfterUnlock && biometricCapability.supported) {
         await enableBiometricUnlock(skipPrompt: true);
       }
       await publishSharePubkey(silent: true);
       _hasPublishedPubkeyThisSession = true;
-      _syncAutoSyncTimer();
       showToast('已零知识同步并解密 ${impRes['imported_count']} 条凭证');
+      await _onVaultUnlocked();
       return true;
     } catch (e) {
       lastError = _friendlyError(e, action: 'unlock');
@@ -1677,13 +2035,13 @@ class VaultController extends ChangeNotifier {
         final code = decoded['code']?.toString() ?? '';
         switch (code) {
           case 'DEVICE_LIMIT_EXCEEDED':
-            return '免费版最多绑定 3 台设备，请在网页端（kuropass.com/account.html#billing）解绑旧设备或升级 Pro';
+            return '该同步节点已达设备数量上限，请先解绑闲置设备或切换其他同步节点';
           case 'STORAGE_QUOTA_EXCEEDED':
-            return '免费版云端密文空间已达 100 MB 上限，可删除旧条目或升级 Pro（1 GB）';
+            return '该同步节点密文存储空间已达上限，请清理旧条目或切换其他同步节点';
           case 'SHARE_PAYLOAD_TOO_LARGE':
           case 'SHARE_TTL_EXCEEDED':
           case 'SHARE_CLAIMS_EXCEEDED':
-            return '当前分享超出免费版限额，请缩减内容或升级 Pro';
+            return '当前分享参数超出同步节点限制，请缩减内容或调整有效期后重试';
         }
         final err = decoded['error']?.toString() ?? '';
         if (err.isNotEmpty) return '$fallback: $err';
@@ -1851,8 +2209,8 @@ class VaultController extends ChangeNotifier {
       }
       await publishSharePubkey(silent: true);
       _hasPublishedPubkeyThisSession = true;
-      _syncAutoSyncTimer();
       showToast('账号注册成功并已启用云端零知识同步');
+      await _onVaultUnlocked();
       return true;
     } catch (e) {
       if (localInitialized) {
@@ -1989,7 +2347,7 @@ class VaultController extends ChangeNotifier {
         'new_password': newPassword,
       });
 
-      final relay = syncStatus.relayUrl;
+      final relay = syncStatus.relayUrl?.trim().replaceAll(RegExp(r'/+$'), '');
       if (relay != null && relay.isNotEmpty) {
         final resp = await _httpClient
             .post(
@@ -2334,20 +2692,21 @@ class VaultController extends ChangeNotifier {
         }
       }
 
+      await _stopEmbeddedDaemon();
       await b.call('reset_local_vault', {'confirm': true});
       await _biometricAuth.deleteUnlockBundle();
       biometricEnabled = false;
       newlyCreatedRecoveryCode = null;
+      _lastSeenReloadSeq = 0;
       items = [];
       selectedItemId = null;
       selectedItemPayload = null;
-      auditEntries = [];
-      rawBlobs = [];
       drafts = [];
       totpItems = [];
       directShareInbox = [];
       syncError = null;
       await refreshStatus();
+      await refreshDaemon(allowAutoStart: false);
       showToast('账号已重置，可重新注册');
       return true;
     } catch (e) {
@@ -2376,8 +2735,9 @@ class VaultController extends ChangeNotifier {
   }
 
   Future<String?> buildSyncPairingUri(String relayUrl) async {
-    if (_backend == null) return null;
-    final res = await _backend!.call('sync_build_pairing_uri', {
+    final b = _backend;
+    if (b == null) return null;
+    final res = await b.call('sync_build_pairing_uri', {
       'relay_url': relayUrl.trim(),
     });
     return res['uri'] as String?;
@@ -2387,38 +2747,13 @@ class VaultController extends ChangeNotifier {
     return _backend!.call('sync_parse_pairing_uri', {'uri': uri});
   }
 
-  Future<void> refreshInspectorAndDrafts() async {
+  Future<void> refreshDrafts() async {
     final b = _backend;
     if (b == null || !status.unlocked) return;
-    final a = await b.call('list_audit', {'limit': 50});
-    auditEntries = (a['entries'] as List? ?? const [])
-        .map((e) => AuditEntry.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
-
-    final raw = await b.call('inspect_raw_blobs', {'limit': 25});
-    rawBlobs = (raw['blobs'] as List? ?? const [])
-        .map((e) => RawCiphertextBlob.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
-
     final dr = await b.call('list_generator_drafts', {'limit': 15});
     drafts = (dr['drafts'] as List? ?? const [])
         .map((e) => GeneratorDraft.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
-    notifyListeners();
-  }
-
-  Future<void> verifyAuditChain() async {
-    final b = _backend;
-    if (b == null) return;
-    try {
-      final res = await b.call('verify_audit');
-      auditValid = res['valid'] as bool? ?? false;
-      auditVerifiedCount = (res['count'] as num?)?.toInt() ?? 0;
-      showToast('SHA-256 审计哈希链校验通过（$auditVerifiedCount 条完好）');
-    } catch (e) {
-      auditValid = false;
-      lastError = e.toString();
-    }
     notifyListeners();
   }
 
@@ -2439,6 +2774,7 @@ class VaultController extends ChangeNotifier {
     await putItem({
       'kind': 'api_secret',
       'title': 'Stripe Live Production',
+      'project': 'my-app',
       'env': 'prod',
       'tags': ['billing', 'agent-controlled'],
       'value': 'sk_live_51DemoZeroPlaintext998877',
@@ -2468,6 +2804,7 @@ class VaultController extends ChangeNotifier {
     await putItem({
       'kind': 'api_secret',
       'title': 'OpenAI Dev Sandbox',
+      'project': 'my-app',
       'env': 'dev',
       'tags': ['ai', 'agent'],
       'value': 'sk-proj-DemoOpenAIDevKey2026',
@@ -2501,13 +2838,19 @@ class VaultController extends ChangeNotifier {
     showToast('已导入 4 条真实演示凭证');
   }
 
-  Future<void> refreshDaemon() async {
+  Future<void> refreshDaemon({bool allowAutoStart = true}) async {
     try {
       final hResp = await _httpClient
           .get(Uri.parse('$daemonUrl/_veyl/health'))
           .timeout(const Duration(seconds: 2));
       if (hResp.statusCode == 200) {
         daemonHealth = DaemonHealth.fromJson(jsonDecode(hResp.body) as Map<String, dynamic>);
+        if (daemonHealth.isEmbedded) {
+          embeddedDaemonMode = 'embedded';
+          embeddedDaemonError = null;
+        } else {
+          embeddedDaemonMode = daemonHealth.unlocked ? 'external' : 'external_locked';
+        }
         final aResp = await _httpClient
             .get(Uri.parse('$daemonUrl/_veyl/approvals'))
             .timeout(const Duration(seconds: 2));
@@ -2517,11 +2860,35 @@ class VaultController extends ChangeNotifier {
               .map((e) => ApprovalChallenge.fromJson(Map<String, dynamic>.from(e as Map)))
               .toList();
         }
+        _startDaemonPolling();
+        if (status.unlocked && daemonHealth.reloadSeq > _lastSeenReloadSeq) {
+          _lastSeenReloadSeq = daemonHealth.reloadSeq;
+          try {
+            await refreshItems();
+            await refreshTotpItems();
+          } catch (_) {}
+        }
       } else {
         daemonHealth = const DaemonHealth(online: false);
+        pendingApprovals = [];
+        _stopDaemonPolling();
       }
     } catch (_) {
       daemonHealth = const DaemonHealth(online: false);
+      pendingApprovals = [];
+      _stopDaemonPolling();
+    }
+
+    if (allowAutoStart &&
+        !daemonHealth.online &&
+        status.unlocked &&
+        _autoManageEmbeddedDaemon &&
+        _isLocalDaemonUrl(daemonUrl)) {
+      final lastTry = _lastTakeoverAttemptAt;
+      if (lastTry == null || DateTime.now().difference(lastTry) >= const Duration(seconds: 15)) {
+        await ensureEmbeddedDaemonStarted(silent: true);
+        return;
+      }
     }
     notifyListeners();
   }
@@ -2570,14 +2937,16 @@ class VaultController extends ChangeNotifier {
   }
 
   Future<UpdateReleaseInfo?> checkForUpdates({bool silent = false}) async {
-    if (isAppStoreBuild || checkingUpdate || _disposed) return updateInfo;
+    if (!kEnableSelfUpdate || checkingUpdate || _disposed) return null;
+    final service = _updateService;
+    if (service == null) return null;
     checkingUpdate = true;
     if (!silent) {
       updateError = null;
       notifyListeners();
     }
     try {
-      final info = await _updateService.checkForUpdate();
+      final info = await service.checkForUpdate();
       if (_disposed) return info;
       updateInfo = info;
       updateError = null;
@@ -2647,6 +3016,7 @@ class VaultController extends ChangeNotifier {
     if (_ownsDeepLinkService) {
       _deepLinkService.dispose();
     }
+    unawaited(_stopEmbeddedDaemon());
     if (_ownsHttpClient) {
       _httpClient.close();
     }

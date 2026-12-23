@@ -150,7 +150,7 @@
             <article class="surface-card reveal">
               <h2 id="pairingTitle" class="section-heading section-heading-sm">QR Pairing &amp; #Fragment Isolation</h2>
               <p>
-                Cross-device QR pairing encodes the relay URL, account email, and <code>#VL1-...</code> SecretKey fragment. Per RFC 3986, URI fragments stay strictly on-device and are never sent over HTTP.
+                Cross-device QR pairing encodes the relay URL and account email while keeping your master password and local key material strictly offline. Per RFC 3986, URI <code>#fragments</code> stay strictly on-device and are never sent over HTTP.
               </p>
               <div data-ui class="ui-bento-inner">
                 <div class="ui-head">
@@ -160,7 +160,7 @@
                 <pre class="ui-code">kuropasssync://pair?
   relay=https%3A%2F%2Fsync.kuropass.com
   &amp;email=you%40kuropass.com
-  #VL1-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX
+  #master-password-stays-offline
 # URI #fragments remain local to client devices
 # Signed Device Registry verifies Ed25519 keys</pre>
                 <div class="ui-head">
@@ -184,7 +184,7 @@
 Vaults:  encrypted_meta + wrapped_vault_key
 Items:   24B nonce + XChaCha20-Poly1305 AEAD blob
 Grants:  hashed placeholder + Ed25519 approval sig
-Hidden:  MasterPassword, VL1 Key, AUK &amp; titles
+Hidden:  MasterPassword, KPR1, AUK &amp; titles
 Offline: Non-destructive conflict copy retained</pre>
                 <div class="ui-head">
                   <span class="ui-sub">Ed25519 Device Registry</span>
@@ -293,12 +293,51 @@ curl -s http://127.0.0.1:8787/_veyl/sync/health</pre>
               <ul class="check-list">
                 <li><strong>Zero Artificial Limits:</strong> Unlimited devices, unlimited vaults, and 64 MiB native share drops capped only by your own disk.</li>
                 <li><strong>Zero License Checks:</strong> Pure open-source Rust binary with identical Wire protocol compatibility across all KuroPass clients.</li>
-                <li><strong>Own Your Ops:</strong> Bring your own domain, SQLite/PostgreSQL storage, backup scripts, and optional Apple <code>.p8</code> push certs.</li>
+                <li><strong>Own Your Ops:</strong> Embedded SQLite 3 (WAL) single binary with zero external DB required; manage your own backups using the reference <code>deploy/backup_cloud_db.sh</code> and <code>deploy/restore_cloud_db.sh</code> scripts.</li>
               </ul>
               <div class="surface-actions">
                 <a href="docs.html" class="btn btn-dark">Read Sync Setup</a>
               </div>
             </article>
+          </div>
+
+          <div class="compare-table-wrap reveal mt-22">
+            <table class="compare-table">
+              <thead>
+                <tr>
+                  <th>Storage, Backup &amp; Logging Boundary</th>
+                  <th class="compare-col-kuro">Managed Cloud (<code>sync.kuropass.com</code>)</th>
+                  <th>Self-Hosted <code>veyl-relay</code> (MIT / Apache-2.0)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Storage Engine</td>
+                  <td class="compare-col-kuro"><strong>SQLite 3 (WAL) live today; PostgreSQL + R2 scale path for Team/Enterprise</strong></td>
+                  <td>Embedded SQLite 3 (WAL), single binary with zero external DB</td>
+                </tr>
+                <tr>
+                  <td>Backup Cadence &amp; RPO</td>
+                  <td class="compare-col-kuro"><strong>Automated 6-hour WAL online backups (14-day retention, RPO ≤ 6h)</strong></td>
+                  <td>User-managed (reference <code>deploy/backup_cloud_db.sh</code> included)</td>
+                </tr>
+                <tr>
+                  <td>Key &amp; Offsite Backup</td>
+                  <td class="compare-col-kuro"><strong>AES-256 encrypted signing-key/config bundles on host (dedicated R2/S3 offsite hook supported)</strong></td>
+                  <td>User-managed storage &amp; replication</td>
+                </tr>
+                <tr>
+                  <td>Restore Drills (DR)</td>
+                  <td class="compare-col-kuro"><strong>Automated weekly bare-metal restore drill (<code>restore_cloud_db.sh --simulate-empty</code>)</strong></td>
+                  <td>User-managed (reference <code>deploy/restore_cloud_db.sh</code> included)</td>
+                </tr>
+                <tr>
+                  <td>Zero-Knowledge Server Logs</td>
+                  <td class="compare-col-kuro"><strong>Dedicated 30-day query-stripped access/error logs (0 plaintext, query, or #fragment)</strong></td>
+                  <td>Standard output (<code>journald</code> / Docker logs) only</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </section>
       </div>
@@ -349,7 +388,7 @@ curl -s http://127.0.0.1:8787/_veyl/sync/health</pre>
       </div>
       <div class="footer-bottom">
         <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
-        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+        <span>Argon2id · KPR1 · XChaCha20-Poly1305</span>
       </div>
     </div>
   </footer>

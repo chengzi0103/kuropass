@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../models/vault_models.dart';
+import '../services/build_features.dart';
 import '../state/vault_controller.dart';
 import '../theme/veyl_theme.dart';
 import 'repos_share_view.dart';
@@ -24,6 +25,7 @@ class _SyncMigrationViewState extends State<SyncMigrationView> {
 
   late final TextEditingController _relayCtrl;
   String? _pairingUri;
+  bool _showAdvancedRelay = false;
 
   final _bwContentCtrl = TextEditingController();
   final _bwPasswordCtrl = TextEditingController();
@@ -36,8 +38,8 @@ class _SyncMigrationViewState extends State<SyncMigrationView> {
   String? _sshError;
 
   bool get _isDesktop =>
-      (Platform.isMacOS || Platform.isLinux || Platform.isWindows) &&
-      !widget.controller.isSandboxedMacAppStore;
+      kEnableLocalSshImport &&
+      (Platform.isMacOS || Platform.isLinux || Platform.isWindows);
 
   @override
   void initState() {
@@ -45,7 +47,7 @@ class _SyncMigrationViewState extends State<SyncMigrationView> {
     _relayCtrl = TextEditingController(
       text: widget.controller.syncStatus.relayUrl ?? kDefaultRelayUrl,
     );
-    if (_isDesktop) {
+    if (kEnableLocalSshImport && _isDesktop) {
       Future.microtask(_scanLocalSsh);
     }
   }
@@ -236,6 +238,16 @@ class _SyncMigrationViewState extends State<SyncMigrationView> {
     return '${dt.month}/${dt.day} ${p2(dt.hour)}:${p2(dt.minute)}:${p2(dt.second)}';
   }
 
+  String _relayHostLabel(String raw) {
+    final clean = raw.trim();
+    if (clean.isEmpty) return '-';
+    final uri = Uri.tryParse(clean);
+    if (uri != null && uri.host.isNotEmpty) {
+      return '${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
+    }
+    return clean;
+  }
+
   @override
   Widget build(BuildContext context) {
     final ctrl = widget.controller;
@@ -281,6 +293,7 @@ class _SyncMigrationViewState extends State<SyncMigrationView> {
     Color muted,
   ) {
     final s = ctrl.syncStatus;
+    final hasRelay = s.relayUrl != null && s.relayUrl!.trim().isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -295,75 +308,209 @@ class _SyncMigrationViewState extends State<SyncMigrationView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                '零知识端到端多端同步 (macOS / iOS / Android / Windows)',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '默认官方中继 https://sync.kuropass.com（也可切换自建 kuropass-relay 或局域网 kuropassd --lan），仅存储 XChaCha20 密文信封与盲化游标，无任何明文主密码。',
-                style: TextStyle(fontSize: 12.5, color: muted),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _relayCtrl,
-                decoration: const InputDecoration(
-                  labelText: '同步中继服务地址 (Relay URL)',
-                  hintText: kDefaultRelayUrl,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () =>
-                        setState(() => _relayCtrl.text = kDefaultRelayUrl),
-                    icon: const Icon(Icons.cloud_outlined, size: 17),
-                    label: const Text('使用官方云中继'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _detectLanIp,
-                    icon: const Icon(Icons.wifi_tethering, size: 17),
-                    label: const Text('使用本机局域网 IP'),
-                  ),
-                  FilledButton.icon(
-                    onPressed: ctrl.syncing
-                        ? null
-                        : () => ctrl.syncNow(overrideRelayUrl: _relayCtrl.text),
-                    icon: ctrl.syncing
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+              if (hasRelay) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: VeylTheme.successBgOf(context),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: ctrl.syncing
+                          ? const Padding(
+                              padding: EdgeInsets.all(10),
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(
+                              Icons.cloud_done_outlined,
+                              color: VeylTheme.successFgOf(context),
+                              size: 20,
                             ),
-                          )
-                        : const Icon(Icons.sync, size: 18),
-                    label: Text(ctrl.syncing ? '正在同步...' : '立即零知识同步'),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '后台自动同步已开启',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '增删改凭证、切回前台及每 45 秒自动静默加密同步，无需手动点同步',
+                            style: TextStyle(fontSize: 12.5, color: muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    TextButton.icon(
+                      key: const Key('sync_manual_refresh_btn'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: ctrl.syncing ? null : () => ctrl.syncNow(),
+                      icon: const Icon(Icons.refresh, size: 16),
+                      label: Text(
+                        ctrl.syncing ? '同步中...' : '立即检查',
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    _MetaChip('账户: ${s.email ?? ctrl.status.email ?? "-"}'),
+                    _MetaChip('节点: ${_relayHostLabel(s.relayUrl!)}'),
+                    _MetaChip('上次同步: ${_formatTs(s.lastSyncAt)}'),
+                    if (s.dirtyCount > 0) _MetaChip('待同步变更: ${s.dirtyCount}'),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const Key('sync_toggle_advanced_relay_btn'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => setState(
+                      () => _showAdvancedRelay = !_showAdvancedRelay,
+                    ),
+                    icon: Icon(
+                      _showAdvancedRelay
+                          ? Icons.expand_less
+                          : Icons.tune_outlined,
+                      size: 16,
+                      color: muted,
+                    ),
+                    label: Text(
+                      '自定义同步节点 / 局域网中继',
+                      style: TextStyle(fontSize: 12, color: muted),
+                    ),
+                  ),
+                ),
+                if (_showAdvancedRelay) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    key: const Key('sync_relay_field'),
+                    controller: _relayCtrl,
+                    decoration: const InputDecoration(
+                      labelText: '同步中继服务地址 (Relay URL)',
+                      hintText: kDefaultRelayUrl,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            setState(() => _relayCtrl.text = kDefaultRelayUrl),
+                        icon: const Icon(Icons.cloud_outlined, size: 17),
+                        label: const Text('使用官方云中继'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _detectLanIp,
+                        icon: const Icon(Icons.wifi_tethering, size: 17),
+                        label: const Text('使用本机局域网 IP'),
+                      ),
+                      FilledButton.tonalIcon(
+                        key: const Key('sync_apply_relay_btn'),
+                        onPressed: ctrl.syncing
+                            ? null
+                            : () => ctrl.syncNow(
+                                  overrideRelayUrl: _relayCtrl.text,
+                                ),
+                        icon: const Icon(Icons.check, size: 17),
+                        label: Text(ctrl.syncing ? '正在连接...' : '保存节点并测试'),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                children: [
-                  _MetaChip('账户: ${s.email ?? ctrl.status.email ?? "-"}'),
-                  _MetaChip('同步游标: #${s.cursor}'),
-                  _MetaChip('待推送变更: ${s.dirtyCount}'),
-                  _MetaChip('上次同步: ${_formatTs(s.lastSyncAt)}'),
-                  if (s.relayUrl != null && s.relayUrl!.isNotEmpty)
-                    _MetaChip(
-                      '自动同步: 每 ${ctrl.autoSyncInterval.inSeconds} 秒 · 解锁/回前台即拉取',
+              ] else ...[
+                Text(
+                  '云端零知识自动同步（未开启）',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '开启后将自动在后台加密同步至所有设备（默认官方中继 https://sync.kuropass.com，也支持自建节点），服务端仅存密文。',
+                  style: TextStyle(fontSize: 12.5, color: muted),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  key: const Key('sync_relay_field'),
+                  controller: _relayCtrl,
+                  decoration: const InputDecoration(
+                    labelText: '同步中继服务地址 (Relay URL)',
+                    hintText: kDefaultRelayUrl,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          setState(() => _relayCtrl.text = kDefaultRelayUrl),
+                      icon: const Icon(Icons.cloud_outlined, size: 17),
+                      label: const Text('使用官方云中继'),
                     ),
-                ],
-              ),
+                    OutlinedButton.icon(
+                      onPressed: _detectLanIp,
+                      icon: const Icon(Icons.wifi_tethering, size: 17),
+                      label: const Text('使用本机局域网 IP'),
+                    ),
+                    FilledButton.icon(
+                      key: const Key('sync_enable_cloud_btn'),
+                      onPressed: ctrl.syncing
+                          ? null
+                          : () => ctrl.syncNow(
+                                overrideRelayUrl: _relayCtrl.text,
+                              ),
+                      icon: ctrl.syncing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.cloud_sync_outlined, size: 18),
+                      label: Text(ctrl.syncing ? '正在连接...' : '开启云端自动同步'),
+                    ),
+                  ],
+                ),
+              ],
               if (ctrl.syncError != null) ...[
                 const SizedBox(height: 10),
                 Container(
@@ -396,7 +543,7 @@ class _SyncMigrationViewState extends State<SyncMigrationView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                '配对新设备 (扫码同步加入)',
+                '新设备快速填入二维码',
                 style: Theme.of(context)
                     .textTheme
                     .titleMedium
@@ -447,7 +594,7 @@ class _SyncMigrationViewState extends State<SyncMigrationView> {
             ],
           ),
         ),
-        if (_isDesktop) ...[
+        if (kEnableLocalSshImport && _isDesktop) ...[
           const SizedBox(height: 14),
           _buildLocalSshPanel(ctrl, surface, border, muted),
         ],
@@ -724,15 +871,15 @@ class _MetaChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: VeylColors.cobaltSoft,
+        color: VeylTheme.accentSoftOf(context),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: VeylColors.cobalt,
+          color: VeylTheme.accentOf(context),
         ),
       ),
     );

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,12 +8,16 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:veyl_app/ffi/veyl_bridge.dart';
 import 'package:veyl_app/main.dart';
+import 'package:veyl_app/models/vault_models.dart';
+import 'package:veyl_app/screens/vault_view.dart';
 import 'package:veyl_app/services/biometric_auth_service.dart';
 import 'package:veyl_app/services/deep_link_service.dart';
 import 'package:veyl_app/services/share_link_parser.dart';
 import 'package:veyl_app/state/vault_controller.dart';
 
 class _MockVeylBackend implements VeylBackend {
+  _MockVeylBackend();
+
   bool _initialized = false;
   bool _unlocked = false;
   bool _hasRecoveryCode = false;
@@ -65,6 +71,116 @@ class _MockVeylBackend implements VeylBackend {
     copy.remove('_vault_id');
     copy.remove('_vault_type');
     return copy;
+  }
+
+  final Map<String, Map<String, dynamic>> _blobs = {};
+  int _blobSeq = 1;
+  int embeddedStartCount = 0;
+  int embeddedStopCount = 0;
+  bool embeddedRunning = false;
+
+  String _inferMime(String name) {
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.pem') ||
+        lower.endsWith('.crt') ||
+        lower.endsWith('.key') ||
+        lower.endsWith('.txt') ||
+        lower.endsWith('.md') ||
+        lower.endsWith('.env') ||
+        lower.endsWith('.json') ||
+        lower.endsWith('.yaml') ||
+        lower.endsWith('.yml')) {
+      return 'text/plain';
+    }
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+    return 'application/octet-stream';
+  }
+
+  Map<String, dynamic> _storageUsageJson() {
+    var used = 0;
+    var count = 0;
+    for (final b in _blobs.values) {
+      if (b['deleted'] == true) continue;
+      used += b['size_bytes'] as int;
+      count++;
+    }
+    return {
+      'used_bytes': used,
+      'max_total_bytes': kMaxTotalFileBytes,
+      'max_file_bytes': kMaxFileBytes,
+      'file_count': count,
+    };
+  }
+
+  Map<String, dynamic> _attachmentJson(Map<String, dynamic> b) => {
+        'blob_id': b['blob_id'],
+        'file_name': b['file_name'],
+        'mime_type': b['mime_type'],
+        'size_bytes': b['size_bytes'],
+        'sha256_hex': b['sha256_hex'],
+        'created_at': b['created_at'],
+      };
+
+  Map<String, dynamic> _storeBlobFromArgs(Map<String, dynamic> args) {
+    late final Uint8List bytes;
+    late final String fileName;
+    final path = (args['path'] as String?)?.trim();
+    if (path != null && path.isNotEmpty) {
+      final f = File(path);
+      bytes = f.readAsBytesSync();
+      fileName = ((args['file_name'] as String?)?.trim().isNotEmpty ?? false)
+          ? (args['file_name'] as String).trim()
+          : f.uri.pathSegments.last;
+    } else {
+      fileName = args['file_name'] as String;
+      bytes = base64Decode((args['data_b64'] as String).trim());
+    }
+    if (bytes.length > kMaxFileBytes) {
+      throw Exception('单个文件大小超过 10 MB 上限');
+    }
+    final used = _storageUsageJson()['used_bytes'] as int;
+    if (used + bytes.length > kMaxTotalFileBytes) {
+      throw Exception('文件总存储空间超过 50 MB 上限');
+    }
+    final blobId = 'blob-${_blobSeq++}';
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final mime = (args['mime_type'] as String?) ?? _inferMime(fileName);
+    final rec = <String, dynamic>{
+      'blob_id': blobId,
+      'vault_id': 'personal',
+      'file_name': fileName,
+      'mime_type': mime,
+      'bytes': bytes,
+      'size_bytes': bytes.length,
+      'sha256_hex': 'mocksha_$blobId',
+      'created_at': now,
+      'updated_at': now,
+      'deleted': false,
+      'dirty': true,
+    };
+    _blobs[blobId] = rec;
+    return rec;
+  }
+
+  void _pruneOrphanBlobs() {
+    final referenced = <String>{};
+    for (final item in _items.values) {
+      final fileMap = item['file'];
+      if (fileMap is Map && fileMap['blob_id'] is String) {
+        referenced.add(fileMap['blob_id'] as String);
+      }
+      final atts = item['attachments'];
+      if (atts is List) {
+        for (final a in atts) {
+          if (a is Map && a['blob_id'] is String) {
+            referenced.add(a['blob_id'] as String);
+          }
+        }
+      }
+    }
+    _blobs.removeWhere((id, _) => !referenced.contains(id));
   }
 
   Map<String, dynamic> _evalStrength(String password, String? email) {
@@ -213,6 +329,28 @@ class _MockVeylBackend implements VeylBackend {
             'encrypted_keyset_b64': 'ZW5jLWtz',
           },
         };
+      case 'prepare_password_only_migration':
+        if (args['current_password'] != _masterPassword) {
+          throw VeylFfiException('当前主密码不正确');
+        }
+        _pendingNewPassword = _masterPassword;
+        final nextVer = _keysetVersion + 1;
+        return {
+          'account_id': 'acct-mock',
+          'email': _email ?? 'user@kuropass.com',
+          'keyset_version': nextVer,
+          'old_auth_token_b64': 'b2xkLXRva2VuLTMxLTMy',
+          'new_auth_token_b64': 'bmV3LXRva2VuLTMxLTMy',
+          'bundle': {
+            'account_id': 'acct-mock',
+            'email': _email ?? 'user@kuropass.com',
+            'account_salt_b64': 'c2FsdA==',
+            'kdf_params_json':
+                '{"alg":"argon2id-v19-pw","mem_kib":65536,"iterations":3,"parallelism":4}',
+            'keyset_version': nextVer,
+            'encrypted_keyset_b64': 'ZW5jLWtz',
+          },
+        };
       case 'commit_password_change':
         if (_pendingNewPassword == null) {
           throw VeylFfiException('no pending password change');
@@ -334,6 +472,8 @@ class _MockVeylBackend implements VeylBackend {
         _relayUrl = '';
         _cursor = 0;
         _items.clear();
+        _blobs.clear();
+        _blobSeq = 1;
         return {'reset': true};
       case 'list_items':
         final queryF = (args['query'] as String?)?.trim().toLowerCase() ?? '';
@@ -366,6 +506,8 @@ class _MockVeylBackend implements VeylBackend {
         return {
           'items': filtered.map((e) {
             final p = e.value;
+            final atts = (p['attachments'] as List?) ?? const [];
+            final fileMap = p['file'] is Map ? (p['file'] as Map) : null;
             return {
               'item_id': e.key,
               'vault_id': (p['_vault_id'] as String?) ?? 'personal',
@@ -373,6 +515,7 @@ class _MockVeylBackend implements VeylBackend {
               'revision': 1,
               'kind': p['kind'],
               'title': p['title'],
+              'project': p['project'],
               'env': p['env'],
               'allowed_hosts': p['allowed_hosts'] ?? <String>[],
               'git_repos': ((p['git_repos'] as List?) ?? const [])
@@ -381,6 +524,10 @@ class _MockVeylBackend implements VeylBackend {
               'tags': p['tags'] ?? <String>[],
               'has_totp': p['kind'] == 'login' && p['totp'] != null,
               'username': p['username'],
+              'attachment_count': (fileMap != null ? 1 : 0) + atts.length,
+              if (fileMap != null) 'file_name': fileMap['file_name'],
+              if (fileMap != null) 'file_size': fileMap['size_bytes'],
+              if (fileMap != null) 'mime_type': fileMap['mime_type'],
             };
           }).toList(),
         };
@@ -390,9 +537,11 @@ class _MockVeylBackend implements VeylBackend {
       case 'put_item':
         final id = (args['item_id'] as String?) ?? 'item-${_seq++}';
         _items[id] = Map<String, dynamic>.from(args['payload'] as Map);
+        _pruneOrphanBlobs();
         return {'item_id': id};
       case 'delete_item':
         _items.remove(args['item_id'] as String);
+        _pruneOrphanBlobs();
         return {'deleted': true};
       case 'list_audit':
         return {
@@ -604,7 +753,8 @@ class _MockVeylBackend implements VeylBackend {
             'account_id': 'acct-mock',
             'email': _email ?? 'user@kuropass.com',
             'account_salt_b64': 'c2FsdA==',
-            'kdf_params_json': '{"alg":"argon2id-v19","mem_kib":65536,"iterations":3,"parallelism":4}',
+            'kdf_params_json':
+                '{"alg":"argon2id-v19-pw","mem_kib":65536,"iterations":3,"parallelism":4}',
             'keyset_version': _keysetVersion,
             'encrypted_keyset_b64': 'ZW5jLWtz',
           },
@@ -653,6 +803,39 @@ class _MockVeylBackend implements VeylBackend {
           'email': 'demo@kuropass.com',
         };
       case 'import_env':
+        final proj = args['project'] as String?;
+        final envName = args['env'] as String? ?? 'dev';
+        final repo = args['repo_id'] as String?;
+        final repos = (repo != null && repo.trim().isNotEmpty)
+            ? [
+                {'repo_id': repo.trim()}
+              ]
+            : <Map<String, dynamic>>[];
+        _items['item-${_seq++}'] = {
+          'kind': 'api_secret',
+          'title': 'OpenAI (OPENAI_API_KEY)',
+          if (proj != null && proj.trim().isNotEmpty) 'project': proj.trim(),
+          'env': envName,
+          'value': 'sk-proj-sample-key-987654',
+          'env_var': 'OPENAI_API_KEY',
+          'allowed_hosts': ['api.openai.com'],
+          'git_repos': repos,
+          'tags': ['imported-env', 'openai'],
+          'risk_tier': 'medium',
+          'rules': <Map<String, dynamic>>[],
+        };
+        _items['item-${_seq++}'] = {
+          'kind': 'env_bundle',
+          'title': '${proj ?? 'imported-env'} ($envName)',
+          'project': proj ?? 'imported-env',
+          'env': envName,
+          'git_repos': repos,
+          'tags': ['imported-env'],
+          'entries': [
+            {'key': 'DATABASE_URL', 'value': 'postgres://...', 'secret': true},
+            {'key': 'LOG_LEVEL', 'value': 'debug', 'secret': false},
+          ],
+        };
         return {'api_secrets': 1, 'bundle_entries': 2};
       case 'generate_share_key':
         return {'share_key': 'KP-TEST-2026'};
@@ -913,6 +1096,8 @@ class _MockVeylBackend implements VeylBackend {
           'item_count': 2,
           'env_vars': ['STRIPE_PUBLISHABLE_KEY', 'STRIPE_SECRET_KEY'],
           'allowed_hosts': ['api.stripe.com'],
+          'file_count': 1,
+          'file_names': ['vpn.ovpn'],
           'has_higher_trust_conflict': false,
           'warning': null,
           'requires_share_key': false,
@@ -973,8 +1158,153 @@ class _MockVeylBackend implements VeylBackend {
           'repo_id': 'github.com/stripe-samples/accept-a-payment',
           'imported_count': 2,
           'imported_item_ids': [nid],
+          'imported_blobs': 1,
           'has_higher_trust_conflict': false,
           'warning': null,
+        };
+      case 'storage_usage':
+        return _storageUsageJson();
+      case 'store_file_blob':
+        final stored = _storeBlobFromArgs(args);
+        return {'attachment': _attachmentJson(stored)};
+      case 'delete_file_blob':
+        _blobs.remove(args['blob_id'] as String);
+        return {'deleted': true};
+      case 'attach_file':
+        final attachItemId = args['item_id'] as String;
+        final attachPayload = _items[attachItemId];
+        if (attachPayload == null) {
+          throw Exception('条目不存在: $attachItemId');
+        }
+        final storedAttBlob = _storeBlobFromArgs(args);
+        final attJson = _attachmentJson(storedAttBlob);
+        final list = List<dynamic>.from(
+          (attachPayload['attachments'] as List?) ?? const [],
+        )..add(attJson);
+        attachPayload['attachments'] = list;
+        return {'attachment': attJson, 'payload': attachPayload};
+      case 'remove_attachment':
+        final remItemId = args['item_id'] as String;
+        final remBlobId = args['blob_id'] as String;
+        final remPayload = _items[remItemId];
+        if (remPayload == null) {
+          throw Exception('条目不存在: $remItemId');
+        }
+        final list = List<dynamic>.from(
+          (remPayload['attachments'] as List?) ?? const [],
+        )..removeWhere((a) => a is Map && a['blob_id'] == remBlobId);
+        remPayload['attachments'] = list;
+        _pruneOrphanBlobs();
+        return {'payload': remPayload};
+      case 'read_file_blob':
+        final readBlobId = args['blob_id'] as String;
+        final b = _blobs[readBlobId];
+        if (b == null || b['deleted'] == true) {
+          throw Exception('文件数据不存在: $readBlobId');
+        }
+        final raw = b['bytes'] as Uint8List;
+        final maxPreview = args['max_preview_bytes'] as int?;
+        final truncated = maxPreview != null && raw.length > maxPreview;
+        final slice = truncated ? raw.sublist(0, maxPreview) : raw;
+        return {
+          'data_b64': base64Encode(slice),
+          'size_bytes': raw.length,
+          'truncated': truncated,
+        };
+      case 'export_file_blob':
+        final expBlobId = args['blob_id'] as String;
+        final destPath = args['dest_path'] as String;
+        final expBlob = _blobs[expBlobId];
+        if (expBlob == null || expBlob['deleted'] == true) {
+          throw Exception('文件数据不存在: $expBlobId');
+        }
+        final expRaw = expBlob['bytes'] as Uint8List;
+        final outFile = File(destPath);
+        outFile.parent.createSync(recursive: true);
+        outFile.writeAsBytesSync(expRaw);
+        return {'exported_bytes': expRaw.length, 'dest_path': destPath};
+      case 'sync_dirty_blobs':
+        final includeAll = args['include_all'] == true;
+        final dirty = _blobs.values
+            .where((b) => includeAll || b['dirty'] == true)
+            .map((b) => {
+                  'blob_id': b['blob_id'],
+                  'vault_id': b['vault_id'],
+                  'crypto_version': 1,
+                  'nonce_b64': base64Encode(List.filled(24, 1)),
+                  'ciphertext_b64': base64Encode(b['bytes'] as Uint8List),
+                  'size_bytes': b['size_bytes'],
+                  'deleted': b['deleted'] == true,
+                  'updated_at': b['updated_at'],
+                })
+            .toList();
+        return {'blobs': dirty};
+      case 'sync_mark_blob_synced':
+        final b = _blobs[args['blob_id'] as String];
+        if (b != null) b['dirty'] = false;
+        return {'marked': true};
+      case 'sync_missing_blobs':
+        final referenced = <String>{};
+        for (final item in _items.values) {
+          final fileMap = item['file'];
+          if (fileMap is Map && fileMap['blob_id'] is String) {
+            referenced.add(fileMap['blob_id'] as String);
+          }
+          final atts = item['attachments'];
+          if (atts is List) {
+            for (final a in atts) {
+              if (a is Map && a['blob_id'] is String) {
+                referenced.add(a['blob_id'] as String);
+              }
+            }
+          }
+        }
+        final missing = referenced.where((id) => !_blobs.containsKey(id)).toList();
+        return {'blob_ids': missing};
+      case 'sync_apply_blob':
+        final rec = Map<String, dynamic>.from(args['blob'] as Map);
+        final raw = base64Decode(rec['ciphertext_b64'] as String);
+        final id = rec['blob_id'] as String;
+        _blobs[id] = {
+          'blob_id': id,
+          'vault_id': rec['vault_id'] ?? 'personal',
+          'file_name': id,
+          'mime_type': 'application/octet-stream',
+          'bytes': raw,
+          'size_bytes': raw.length,
+          'sha256_hex': 'mocksha_$id',
+          'created_at': rec['updated_at'] ?? 0,
+          'updated_at': rec['updated_at'] ?? 0,
+          'deleted': rec['deleted'] == true,
+          'dirty': false,
+        };
+        return {'applied': true};
+      case 'embedded_daemon_start':
+        embeddedStartCount++;
+        embeddedRunning = true;
+        return {
+          'supported': true,
+          'running': true,
+          'mode': 'embedded',
+          'source': 'kuropass-app',
+          'bind_addr': args['bind_addr'] ?? '127.0.0.1:4789',
+          'url': 'http://${args['bind_addr'] ?? '127.0.0.1:4789'}',
+          'routes_count': 0,
+        };
+      case 'embedded_daemon_stop':
+        embeddedStopCount++;
+        embeddedRunning = false;
+        return {
+          'supported': true,
+          'running': false,
+          'stopped': true,
+        };
+      case 'embedded_daemon_status':
+        return {
+          'supported': true,
+          'running': embeddedRunning,
+          'mode': embeddedRunning ? 'embedded' : 'stopped',
+          if (embeddedRunning) 'source': 'kuropass-app',
         };
       default:
         return {};
@@ -985,7 +1315,10 @@ class _MockVeylBackend implements VeylBackend {
   void close() {}
 }
 
-http.Client _createMockRelayClient(List<String> calls) {
+http.Client _createMockRelayClient(
+  List<String> calls, {
+  void Function(http.Request)? onRequest,
+}) {
   final mockInbox = <Map<String, dynamic>>[];
   final mockDrops = <String, Map<String, dynamic>>{
     'drop-deep-1': {
@@ -1008,6 +1341,7 @@ http.Client _createMockRelayClient(List<String> calls) {
   };
 
   return MockClient((request) async {
+    onRequest?.call(request);
     final path = request.url.path;
     calls.add('${request.method} $path');
     if (path.endsWith('/_veyl/sync/health')) {
@@ -1312,18 +1646,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Check Device B Sync Join toggle works cleanly without overflow
-    await tester.tap(find.text('从其他设备登录'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('join_relay_field')), findsOneWidget);
-    final joinRelayField = tester.widget<TextField>(
-      find.byKey(const Key('join_relay_field')),
-    );
-    expect(joinRelayField.controller?.text, 'https://sync.kuropass.com');
-    await tester.tap(find.text('注册新账号'));
-    await tester.pumpAndSettle();
+    // Uninitialized screen defaults to offline-first local vault creation (no OTP wall, no SecretKey, no DB path)
+    expect(find.byKey(const Key('unlock_mode_segment')), findsOneWidget);
+    expect(find.byKey(const Key('register_otp_pinput')), findsNothing);
+    expect(find.byKey(const Key('register_send_code_btn')), findsNothing);
+    expect(find.byKey(const Key('join_secret_key_field')), findsNothing);
+    expect(find.textContaining('kuropass.db'), findsNothing);
+    expect(httpCalls.any((c) => c.contains('/_veyl/sync/health')), isFalse);
 
-    // Toggle cloud switch off and back on to verify local-only fallback UI
+    // Default is offline-first local vault creation (no upfront network/OTP wall).
+    expect(find.text('创建本地保险库'), findsOneWidget);
+
+    // Toggle cloud switch on to verify optional cloud registration flow
+    await tester.tap(find.byKey(const Key('register_cloud_switch')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('register_send_code_btn')), findsOneWidget);
     await tester.tap(find.byKey(const Key('register_cloud_switch')));
     await tester.pumpAndSettle();
     expect(find.text('创建本地保险库'), findsOneWidget);
@@ -1331,11 +1668,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // Enter email, request OTP, verify weak password indicator, then register with strong password
+    await tester.ensureVisible(find.byKey(const Key('unlock_email_field')));
     await tester.enterText(
       find.byKey(const Key('unlock_email_field')),
       expectedEmail,
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('register_send_code_btn')));
     await tester.tap(find.byKey(const Key('register_send_code_btn')));
     await tester.pumpAndSettle();
     expect(httpCalls.any((c) => c.contains('/_veyl/auth/send-code')), isTrue);
@@ -1373,12 +1712,19 @@ void main() {
 
     await tester.pump(const Duration(seconds: 4));
 
-    // Switch through all 5 tabs: 2FA -> 同步与迁移 (+ sub-tabs) -> Agent 审批 -> 审计与工具 -> 凭证库
+    // Switch through all 5 tabs: 2FA -> 同步与迁移 (+ sub-tabs) -> Agent 审批 -> 设置 -> 凭证库
     await tester.tap(find.text('2FA').last);
     await tester.pumpAndSettle();
     expect(find.text('GitHub Enterprise'), findsOneWidget);
 
     await tester.tap(find.text('同步与迁移').last);
+    await tester.pumpAndSettle();
+    expect(find.text('后台自动同步已开启'), findsOneWidget);
+    expect(find.text('立即零知识同步'), findsNothing);
+    await tester.ensureVisible(
+      find.byKey(const Key('sync_toggle_advanced_relay_btn')),
+    );
+    await tester.tap(find.byKey(const Key('sync_toggle_advanced_relay_btn')));
     await tester.pumpAndSettle();
     expect(find.text('使用官方云中继'), findsOneWidget);
     expect(find.text('https://sync.kuropass.com'), findsAtLeastNWidgets(1));
@@ -1401,10 +1747,10 @@ void main() {
     expect(find.text('执行策略模拟并写入审计链'), findsNothing);
     expect(find.text('触发模拟高危请求挑战'), findsNothing);
 
-    await tester.tap(find.text('审计与工具').last);
+    await tester.tap(find.text('设置').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('密码生成器与设置'));
-    await tester.pumpAndSettle();
+    expect(find.text('零明文审计透视'), findsNothing);
+    expect(find.textContaining('kuropass.db'), findsNothing);
 
     // Test Change Master Password sheet (weak blocked -> strong + cloud rotation)
     await tester.ensureVisible(find.byKey(const Key('open_change_password_btn')));
@@ -1447,10 +1793,8 @@ void main() {
     await tester.tap(find.text('凭证库').last);
     await tester.pumpAndSettle();
 
-    // Test Forgot Password / Account Reset sheet from Tools view
-    await tester.tap(find.text('审计与工具').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('密码生成器与设置'));
+    // Test Forgot Password / Account Reset sheet from Settings view
+    await tester.tap(find.text('设置').last);
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byKey(const Key('open_reset_account_btn')));
@@ -1510,6 +1854,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Register cloud account
+    await tester.tap(find.byKey(const Key('register_cloud_switch')));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('unlock_email_field')),
       'sharer@kuropass.com',
@@ -1561,6 +1907,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('github.com/stripe-samples/accept-a-payment'), findsWidgets);
     expect(find.text('STRIPE_SECRET_KEY'), findsOneWidget);
+    expect(find.text('vpn.ovpn'), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const Key('accept_inbox_btn_share-mock-1')));
     await tester.tap(find.byKey(const Key('accept_inbox_btn_share-mock-1')));
@@ -1615,9 +1962,7 @@ void main() {
     expect(find.text('KuroPass'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
 
-    await tester.tap(find.text('审计与工具').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('密码生成器与设置'));
+    await tester.tap(find.text('设置').last);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('toggle_secret_key_mode_btn')), findsNothing);
     expect(find.text('复制账户恢复信息'), findsOneWidget);
@@ -1629,9 +1974,640 @@ void main() {
     await tester.tap(find.byIcon(Icons.close).last);
     await tester.pumpAndSettle();
 
+  });
+
+  Future<void> initLocalVaultAndSeed(
+    WidgetTester tester,
+    String email, {
+    Future<PickedLocalFile?> Function()? filePickerOverride,
+    Future<String?> Function(String)? savePathOverride,
+  }) async {
+    final backend = _MockVeylBackend();
+    final httpCalls = <String>[];
+    final httpClient = _createMockRelayClient(httpCalls);
+
+    await tester.pumpWidget(
+      VeylApp(
+        key: ValueKey('proj_test_$email'),
+        backend: backend,
+        httpClient: httpClient,
+        filePickerOverride: filePickerOverride,
+        savePathOverride: savePathOverride,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('unlock_email_field')), email);
+    await tester.enterText(
+      find.byKey(const Key('unlock_master_field')),
+      'StrongPass#2026',
+    );
+    await tester.enterText(
+      find.byKey(const Key('unlock_confirm_field')),
+      'StrongPass#2026',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('unlock_submit_button')));
+    await tester.tap(find.byKey(const Key('unlock_submit_button')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('一键导入 4 条演示凭证'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
+  }
+
+  testWidgets(
+      'project view, env filtering, add secret to project, import env, and share sheet on desktop',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await initLocalVaultAndSeed(tester, 'proj-mac@kuropass.com');
+
+    // Verify filter chip live counts and env filtering in "全部凭证" mode
+    expect(find.text('全部凭证 (4)'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('kind_filter_all')),
+        matching: find.text('4'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('kind_filter_login')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('kind_filter_api_secret')),
+        matching: find.text('2'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('kind_filter_env_bundle')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('kind_filter_ssh_key')),
+        matching: find.text('0'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('kind_filter_secure_note')),
+        matching: find.text('0'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('kind_filter_secure_file')),
+        matching: find.text('0'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('env_filter_prod')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('env_filter_dev')),
+        matching: find.text('2'),
+      ),
+      findsOneWidget,
+    );
+
+    expect(find.text('Stripe Live Production'), findsOneWidget);
+    expect(find.text('OpenAI Dev Sandbox'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('env_filter_prod')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('kind_filter_all')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('kind_filter_api_secret')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Stripe Live Production'), findsOneWidget);
+    expect(find.text('OpenAI Dev Sandbox'), findsNothing);
+    await tester.tap(find.byKey(const Key('env_filter_prod')));
+    await tester.pumpAndSettle();
+    expect(find.text('OpenAI Dev Sandbox'), findsOneWidget);
+
+    // Switch to "按项目" mode
+    await tester.tap(find.byKey(const Key('vault_mode_projects')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('project_card_my-app')), findsOneWidget);
+    expect(find.byKey(const Key('project_card___unassigned__')), findsOneWidget);
+    final projectListScrollable = find.descendant(
+      of: find.byType(ListView).last,
+      matching: find.byType(Scrollable),
+    );
+    expect(find.text('Stripe Live Production'), findsOneWidget);
+    expect(find.text('OpenAI Dev Sandbox'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Sample Backend Dev Env'),
+      120,
+      scrollable: projectListScrollable,
+    );
+    expect(find.text('Sample Backend Dev Env'), findsOneWidget);
+
+    // Filter inside project by env
+    await tester.tap(find.byKey(const Key('proj_env_prod')));
+    await tester.pumpAndSettle();
+    expect(find.text('Stripe Live Production'), findsOneWidget);
+    expect(find.text('OpenAI Dev Sandbox'), findsNothing);
+    await tester.tap(find.byKey(const Key('proj_env_all')));
+    await tester.pumpAndSettle();
+    expect(find.text('OpenAI Dev Sandbox'), findsOneWidget);
+
+    // Open secret detail from project & verify project chip, then go back
+    await tester.tap(find.text('Stripe Live Production'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('detail_project_chip')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('project_back_to_list_btn')));
+    await tester.pumpAndSettle();
+
+    // Add a new secret directly into my-app (project field pre-filled)
+    await tester.tap(find.byKey(const Key('project_add_secret_btn')));
+    await tester.pumpAndSettle();
+    final projField = tester.widget<TextField>(
+      find.byKey(const Key('add_item_project_field')),
+    );
+    expect(projField.controller?.text, 'my-app');
+    await tester.enterText(
+      find.byKey(const Key('add_item_title_field')),
+      'Resend Prod Key',
+    );
+    await tester.ensureVisible(find.byKey(const Key('add_item_save_btn')));
+    await tester.tap(find.byKey(const Key('add_item_save_btn')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Resend Prod Key'),
+      120,
+      scrollable: projectListScrollable,
+    );
+    expect(find.text('Resend Prod Key'), findsOneWidget);
+
+    // Import .env directly into outuo-global
+    await tester.tap(find.byKey(const Key('project_import_env_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('project_import_sample_btn')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('project_import_submit_btn')));
+    await tester.tap(find.byKey(const Key('project_import_submit_btn')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('OpenAI (OPENAI_API_KEY)'),
+      120,
+      scrollable: projectListScrollable,
+    );
+    expect(find.text('OpenAI (OPENAI_API_KEY)'), findsOneWidget);
+
+    // Share project via offline .kuroshare sheet
+    await tester.tap(find.byKey(const Key('project_share_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('离线分享包 (.kuroshare)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('project_share_export_btn')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已打包 6 条项目凭证'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
+
     await tester.pump(const Duration(seconds: 4));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('project view drill-down and env filtering on mobile',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await initLocalVaultAndSeed(tester, 'proj-mobile@kuropass.com');
+
+    await tester.tap(find.byKey(const Key('vault_mode_projects')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('project_card_my-app')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('project_card_my-app')));
+    await tester.pumpAndSettle();
+    expect(find.text('Stripe Live Production'), findsOneWidget);
+    expect(find.text('OpenAI Dev Sandbox'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('proj_env_dev')));
+    await tester.pumpAndSettle();
+    expect(find.text('Stripe Live Production'), findsNothing);
+    expect(find.text('OpenAI Dev Sandbox'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('proj_env_all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Stripe Live Production'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('detail_project_chip')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('detail_project_chip')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('project_add_secret_btn')), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'encrypted file storage, 10MB/50MB quotas, lazy preview, export, and attachments on desktop',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final tempDir = Directory.systemTemp.createTempSync('kuropass_file_desk_');
+    addTearDown(() {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    PickedLocalFile? nextPickedFile;
+    String? lastExportPath;
+    await initLocalVaultAndSeed(
+      tester,
+      'files-mac@kuropass.com',
+      filePickerOverride: () async => nextPickedFile,
+      savePathOverride: (suggestedName) async {
+        lastExportPath = '${tempDir.path}/$suggestedName';
+        return lastExportPath;
+      },
+    );
+
+    // 1. Open Add Item sheet -> choose standalone "安全文件"
+    await tester.tap(find.byKey(const Key('vault_add_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, '安全文件').last);
+    await tester.pumpAndSettle();
+
+    // 2. Reject single file > 10 MB
+    nextPickedFile = PickedLocalFile(
+      fileName: 'oversize_backup.bin',
+      bytes: Uint8List(32),
+      sizeBytes: kMaxFileBytes + 2048,
+      mimeType: 'application/octet-stream',
+    );
+    await tester.ensureVisible(find.byKey(const Key('add_file_pick_btn')));
+    await tester.tap(find.byKey(const Key('add_file_pick_btn')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('10 MB'), findsWidgets);
+
+    // 3. Pick valid PEM certificate and save under outuo-global
+    const certText =
+        '-----BEGIN CERTIFICATE-----\nKUROPASS-E2EE-CERT\n-----END CERTIFICATE-----\n';
+    final certBytes = Uint8List.fromList(utf8.encode(certText));
+    nextPickedFile = PickedLocalFile(
+      fileName: 'prod_ca.pem',
+      bytes: certBytes,
+      sizeBytes: certBytes.length,
+      mimeType: 'text/plain',
+    );
+    await tester.tap(find.byKey(const Key('add_file_pick_btn')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('add_item_project_field')));
+    await tester.enterText(
+      find.byKey(const Key('add_item_project_field')),
+      'outuo-global',
+    );
+    await tester.ensureVisible(find.byKey(const Key('add_item_save_btn')));
+    await tester.tap(find.byKey(const Key('add_item_save_btn')));
+    await tester.pumpAndSettle();
+
+    // 4. Filter by "安全文件" -> quota bar appears -> preview & export plaintext check
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, '安全文件'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '安全文件'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('storage_quota_bar')), findsOneWidget);
+    expect(find.text('prod_ca.pem'), findsWidgets);
+
+    await tester.tap(find.text('prod_ca.pem').first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('file_preview_btn')), findsOneWidget);
+    expect(find.byKey(const Key('file_export_btn')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('file_preview_btn')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('KUROPASS-E2EE-CERT'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('preview_export_btn')));
+    await tester.pumpAndSettle();
+    expect(lastExportPath, isNotNull);
+    expect(File(lastExportPath!).existsSync(), isTrue);
+    expect(File(lastExportPath!).readAsStringSync(), equals(certText));
+
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+
+    // 5. Clear filter -> open Stripe Live Production -> attach file & preview
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, '全部'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '全部'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Stripe Live Production'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(ListView).first,
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.text('Stripe Live Production').first);
+    await tester.pumpAndSettle();
+
+    final attBytes = Uint8List.fromList(utf8.encode('whsec_e2ee_webhook_999'));
+    nextPickedFile = PickedLocalFile(
+      fileName: 'stripe_webhook.txt',
+      bytes: attBytes,
+      sizeBytes: attBytes.length,
+      mimeType: 'text/plain',
+    );
+    await tester.ensureVisible(find.byKey(const Key('detail_attach_file_btn')));
+    await tester.tap(find.byKey(const Key('detail_attach_file_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('stripe_webhook.txt'), findsOneWidget);
+
+    final previewBtnFinder = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key as ValueKey<String>).value.startsWith('att_preview_'),
+    );
+    await tester.ensureVisible(previewBtnFinder.first);
+    await tester.tap(previewBtnFinder.first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('whsec_e2ee_webhook_999'), findsOneWidget);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+
+    // 6. Enforce cumulative 50 MB quota and reclaim space on attachment removal
+    final ctrl = tester.widget<VaultView>(find.byType(VaultView)).controller;
+    for (var i = 0; i < 5; i++) {
+      await ctrl.attachFileToItem(
+        ctrl.selectedItemId!,
+        PickedLocalFile(
+          fileName: 'filler_$i.bin',
+          bytes: Uint8List(9 * 1024 * 1024),
+          sizeBytes: 9 * 1024 * 1024,
+          mimeType: 'application/octet-stream',
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(ctrl.storageUsage.usedBytes, greaterThan(45 * 1024 * 1024));
+
+    nextPickedFile = PickedLocalFile(
+      fileName: 'over_quota_6mb.bin',
+      bytes: Uint8List(6 * 1024 * 1024),
+      sizeBytes: 6 * 1024 * 1024,
+      mimeType: 'application/octet-stream',
+    );
+    await tester.ensureVisible(find.byKey(const Key('detail_attach_file_btn')));
+    await tester.tap(find.byKey(const Key('detail_attach_file_btn')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('50 MB'), findsWidgets);
+
+    final deleteBtnFinder = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key as ValueKey<String>).value.startsWith('att_delete_'),
+    );
+    final usedBeforeDelete = ctrl.storageUsage.usedBytes;
+    await tester.ensureVisible(deleteBtnFinder.last);
+    await tester.tap(deleteBtnFinder.last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('移除'));
+    await tester.pumpAndSettle();
+    expect(ctrl.storageUsage.usedBytes, lessThan(usedBeforeDelete));
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'mobile encrypted file creation, preview, and item attachment add/remove without overflow',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final tempDir = Directory.systemTemp.createTempSync('kuropass_file_mob_');
+    addTearDown(() {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    PickedLocalFile? nextPickedFile;
+    await initLocalVaultAndSeed(
+      tester,
+      'files-mobile@kuropass.com',
+      filePickerOverride: () async => nextPickedFile,
+      savePathOverride: (name) async => '${tempDir.path}/$name',
+    );
+
+    await tester.tap(find.byKey(const Key('vault_add_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, '安全文件').last);
+    await tester.pumpAndSettle();
+
+    final primaryBytes = Uint8List.fromList(utf8.encode('MOBILE-RECOVERY-9988'));
+    nextPickedFile = PickedLocalFile(
+      fileName: 'mobile_recovery.txt',
+      bytes: primaryBytes,
+      sizeBytes: primaryBytes.length,
+      mimeType: 'text/plain',
+    );
+    await tester.ensureVisible(find.byKey(const Key('add_file_pick_btn')));
+    await tester.tap(find.byKey(const Key('add_file_pick_btn')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('add_item_save_btn')));
+    await tester.tap(find.byKey(const Key('add_item_save_btn')));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('mobile_recovery.txt'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(ListView).first,
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.text('mobile_recovery.txt').first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('file_preview_btn')), findsOneWidget);
+    expect(find.byKey(const Key('file_export_btn')), findsOneWidget);
+
+    final secondBytes = Uint8List.fromList(utf8.encode('BACKUP-CODE-AABBCC'));
+    nextPickedFile = PickedLocalFile(
+      fileName: 'backup_codes.txt',
+      bytes: secondBytes,
+      sizeBytes: secondBytes.length,
+      mimeType: 'text/plain',
+    );
+    await tester.ensureVisible(find.byKey(const Key('detail_attach_file_btn')));
+    await tester.tap(find.byKey(const Key('detail_attach_file_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('backup_codes.txt'), findsOneWidget);
+
+    final previewBtnFinder = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key as ValueKey<String>).value.startsWith('att_preview_'),
+    );
+    await tester.ensureVisible(previewBtnFinder.first);
+    await tester.tap(previewBtnFinder.first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('BACKUP-CODE-AABBCC'), findsOneWidget);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+
+    final deleteBtnFinder = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key as ValueKey<String>).value.startsWith('att_delete_'),
+    );
+    await tester.ensureVisible(deleteBtnFinder.first);
+    await tester.tap(deleteBtnFinder.first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('移除'));
+    await tester.pumpAndSettle();
+    expect(find.text('backup_codes.txt'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'unlock auto-starts embedded MCP, triggers auto cloud sync, and lock stops embedded MCP',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final backend = _MockVeylBackend();
+    await backend.call('init_account', {
+      'email': 'auto@kuropass.com',
+      'master_password': 'CloudAutoPass#2026',
+    });
+    await backend.call('sync_set_relay', {'relay_url': 'https://sync.kuropass.com'});
+    await backend.call('sync_mark_pushed', {'cursor': 5, 'accepted': <List<dynamic>>[]});
+    await backend.call('lock');
+
+    var reloadSeq = 0;
+    final httpCalls = <String>[];
+    final httpClient = MockClient((request) async {
+      final path = request.url.path;
+      httpCalls.add('${request.method} $path');
+      if (path.endsWith('/_veyl/health')) {
+        if (!backend.embeddedRunning) {
+          return http.Response('offline', 503);
+        }
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'source': 'kuropass-app',
+            'unlocked': true,
+            'routes_count': 2,
+            'pending_approvals': 0,
+            'active_leases': 0,
+            'total_requests': 0,
+            'blocked_exfils': 0,
+            'reload_seq': reloadSeq,
+          }),
+          200,
+        );
+      }
+      if (path.endsWith('/_veyl/approvals')) {
+        return http.Response(jsonEncode({'approvals': const <dynamic>[]}), 200);
+      }
+      if (path.endsWith('/_veyl/sync/push')) {
+        return http.Response(
+          jsonEncode({'accepted': const <dynamic>[], 'conflicts': const <dynamic>[], 'cursor': 5}),
+          200,
+        );
+      }
+      if (path.endsWith('/_veyl/sync/pull')) {
+        return http.Response(
+          jsonEncode({
+            'vaults': const <dynamic>[],
+            'items': const <dynamic>[],
+            'cursor': 6,
+          }),
+          200,
+        );
+      }
+      if (path.endsWith('/_veyl/shares/pubkey')) {
+        return http.Response(jsonEncode({'ok': true}), 200);
+      }
+      return http.Response(jsonEncode({'ok': false}), 404);
+    });
+
+    await tester.pumpWidget(
+      VeylApp(
+        key: const ValueKey('embedded-auto-test'),
+        backend: backend,
+        httpClient: httpClient,
+        enableEmbeddedDaemon: true,
+        enableAutoSync: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('unlock_master_field')),
+      'CloudAutoPass#2026',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('unlock_submit_button')));
+    await tester.pumpAndSettle();
+
+    expect(backend.embeddedStartCount, greaterThanOrEqualTo(1));
+    expect(backend.embeddedRunning, isTrue);
+    expect(httpCalls.any((c) => c.contains('/_veyl/sync/pull')), isTrue);
+    expect(find.text('内置 MCP 在线'), findsOneWidget);
+    expect(find.text('云端同步'), findsOneWidget);
+
+    // Simulate an external CLI write + /_veyl/reload bumping reload_seq -> UI refreshes automatically.
+    await backend.call('put_item', {
+      'payload': {
+        'kind': 'secure_note',
+        'title': 'CLI Added Note',
+        'project': 'cli-proj',
+        'tags': <String>[],
+        'markdown': 'secret',
+      },
+    });
+    reloadSeq = 1;
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('CLI Added Note'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('锁定保险库'));
+    await tester.pumpAndSettle();
+    expect(backend.embeddedStopCount, greaterThanOrEqualTo(1));
+    expect(backend.embeddedRunning, isFalse);
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(tester.takeException(), isNull);
+  });
+
 
   testWidgets(
       'iPhone Face ID biometric login enable, instant unlock, failure fallback, and rotation refresh',
@@ -1659,6 +2635,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Register cloud password-only account on iPhone viewport
+    await tester.tap(find.byKey(const Key('register_cloud_switch')));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('unlock_email_field')),
       'faceid@kuropass.com',
@@ -1682,10 +2660,8 @@ void main() {
     expect(find.text('KuroPass'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
 
-    // Enable Face ID inside 审计与工具 -> 密码生成器与设置
-    await tester.tap(find.text('审计与工具').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('密码生成器与设置'));
+    // Enable Face ID inside 设置
+    await tester.tap(find.text('设置').last);
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byKey(const Key('biometric_unlock_switch')));
@@ -1715,9 +2691,7 @@ void main() {
     expect(find.text('KuroPass'), findsOneWidget);
 
     // Rotating master password automatically updates biometric bundle to v2
-    await tester.tap(find.text('审计与工具').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('密码生成器与设置'));
+    await tester.tap(find.text('设置').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('open_change_password_btn')));
     await tester.tap(find.byKey(const Key('open_change_password_btn')));
@@ -1771,6 +2745,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Register cloud account with password hint + auto recovery code + Touch ID enabled
+    await tester.tap(find.byKey(const Key('register_cloud_switch')));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('unlock_email_field')),
       'recovery@kuropass.com',
@@ -1834,9 +2810,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Stripe Live Production'), findsOneWidget);
 
-    await tester.tap(find.text('审计与工具').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('密码生成器与设置'));
+    await tester.tap(find.text('设置').last);
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byKey(const Key('open_change_password_btn')));
@@ -2143,6 +3117,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Register cloud account so relay drops are active
+    await tester.tap(find.byKey(const Key('register_cloud_switch')));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('unlock_email_field')),
       'owner@kuropass.com',
@@ -2279,6 +3255,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Register cloud account
+    await tester.tap(find.byKey(const Key('register_cloud_switch')));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('unlock_email_field')),
       'sharer-v2@kuropass.com',
@@ -2400,6 +3378,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Register & unlock triggers pending deep-link sheet automatically
+    await tester.tap(find.byKey(const Key('register_cloud_switch')));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('unlock_email_field')),
       'receiver@kuropass.com',

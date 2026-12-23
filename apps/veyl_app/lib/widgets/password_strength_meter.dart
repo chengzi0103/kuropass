@@ -70,10 +70,10 @@ class _PasswordStrengthMeterState extends State<PasswordStrengthMeter> {
     final border = VeylTheme.borderOf(context);
 
     final Color barColor = switch (info.score) {
-      0 || 1 => VeylColors.dangerFg,
-      2 => VeylColors.warnFg,
-      3 => VeylColors.cobalt,
-      _ => VeylColors.successFg,
+      0 || 1 => VeylTheme.dangerFgOf(context),
+      2 => VeylTheme.warnFgOf(context),
+      3 => VeylTheme.accentOf(context),
+      _ => VeylTheme.successFgOf(context),
     };
 
     final int filledSegments = info.score == 0 ? 1 : info.score.clamp(1, 4);

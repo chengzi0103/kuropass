@@ -1,16 +1,20 @@
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use url::Url;
-use veyl_policy::StreamingRedactor;
 use veyl_proxy::ProxyState;
-use veyl_store::{InjectMode, PolicyAction};
+
+enum McpBackend {
+    Local(Arc<ProxyState>),
+    Daemon { http_client: reqwest::Client },
+}
 
 pub struct McpServer {
-    pub proxy_state: Arc<ProxyState>,
+    backend: McpBackend,
     pub proxy_base_url: String,
 }
 
@@ -25,11 +29,29 @@ struct JsonRpcReq {
 }
 
 impl McpServer {
+    /// Creates an MCP server backed directly by an in-process unlocked `ProxyState`.
     pub fn new(proxy_state: Arc<ProxyState>, proxy_base_url: String) -> Arc<Self> {
         Arc::new(Self {
-            proxy_state,
+            backend: McpBackend::Local(proxy_state),
             proxy_base_url,
         })
+    }
+
+    /// Creates a zero-credential MCP server that delegates to a running `kuropassd` HTTP daemon.
+    pub fn daemon(proxy_base_url: String) -> Arc<Self> {
+        let http_client = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(90))
+            .build()
+            .expect("mcp daemon http client");
+        Arc::new(Self {
+            backend: McpBackend::Daemon { http_client },
+            proxy_base_url,
+        })
+    }
+
+    fn clean_base_url(&self) -> &str {
+        self.proxy_base_url.trim().trim_end_matches('/')
     }
 
     pub async fn handle_line(&self, line: &str) -> Option<String> {
@@ -60,10 +82,14 @@ impl McpServer {
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": { "tools": {} },
-                    "serverInfo": { "name": "kuropass", "version": env!("CARGO_PKG_VERSION") }
+                    "serverInfo": {
+                        "name": "kuropass",
+                        "version": env!("CARGO_PKG_VERSION")
+                    }
                 }
             }),
             "ping" => json!({ "jsonrpc": "2.0", "id": id, "result": {} }),
+            "notifications/initialized" => return None,
             "tools/list" => json!({
                 "jsonrpc": "2.0",
                 "id": id,
@@ -93,134 +119,200 @@ impl McpServer {
     }
 
     async fn call_tool(&self, name: &str, args: &Value) -> (String, bool) {
-        self.proxy_state.sync_from_store_if_changed().await;
-
-        if matches!(name, "veyl_status" | "kuropass_status") {
-            let unlocked = self.proxy_state.is_vault_unlocked().await;
-            let routes_count = self.proxy_state.routes.read().await.len();
-            let active_leases = self.proxy_state.placeholders.read().await.len();
-            let total_requests = self.proxy_state.total_requests.load(Ordering::Relaxed);
-            let blocked_exfils = self.proxy_state.blocked_exfils.load(Ordering::Relaxed);
-            let mut payload = json!({
-                "status": if unlocked { "unlocked" } else { "locked" },
-                "unlocked": unlocked,
-                "routes_count": routes_count,
-                "active_leases": active_leases,
-                "total_requests": total_requests,
-                "blocked_exfils": blocked_exfils,
-                "proxy_base_url": self.proxy_base_url,
-            });
-            if !unlocked {
-                payload["hint"] = json!(
-                    "KuroPass vault is locked. Run `kuropass unlock` in your terminal to unlock kuropassd."
-                );
-            }
-            return (payload.to_string(), false);
-        }
-
-        if matches!(
-            name,
-            "veyl_list_handles"
-                | "kuropass_list_handles"
-                | "veyl_request_lease"
-                | "kuropass_request_lease"
-                | "veyl_http_request"
-                | "kuropass_http_request"
-        ) && !self.proxy_state.is_vault_unlocked().await
-        {
-            return (
-                "KuroPass vault is locked. Run `kuropass unlock` in your terminal to unlock kuropassd, then retry."
-                    .into(),
-                true,
-            );
-        }
-
         match name {
-            "veyl_list_handles" | "kuropass_list_handles" => {
-                let env_filter = args["env"].as_str();
-                let query = args["query"].as_str().map(|s| s.to_ascii_lowercase());
-                let routes = self.proxy_state.routes.read().await;
-                let mut handles = Vec::new();
-                for r in routes.values() {
-                    if let Some(ef) = env_filter {
-                        if r.env != ef {
-                            continue;
-                        }
-                    }
-                    if let Some(ref q) = query {
-                        if !r.route_alias.to_ascii_lowercase().contains(q)
-                            && !r.title.to_ascii_lowercase().contains(q)
-                            && !r
-                                .allowed_hosts
-                                .iter()
-                                .any(|h| h.to_ascii_lowercase().contains(q))
-                        {
-                            continue;
-                        }
-                    }
-                    let requires_approval_for: Vec<String> = r
-                        .rules
-                        .iter()
-                        .filter(|rule| rule.action == PolicyAction::RequireApproval)
-                        .map(|rule| format!("{} {}", rule.methods.join(","), rule.path_prefix))
-                        .collect();
-                    handles.push(json!({
-                        "handle": r.route_alias,
-                        "item_id": r.item_id,
-                        "title": r.title,
-                        "env": r.env,
-                        "env_var": r.env_var,
-                        "risk_tier": r.risk_tier,
-                        "allowed_hosts": r.allowed_hosts,
-                        "requires_approval_for": requires_approval_for,
-                        "is_oauth": r.is_oauth,
-                        "expires_at": r.expires_at,
-                    }));
+            "kuropass_list_handles" | "veyl_list_handles" => self.list_handles(args).await,
+            "kuropass_list_projects" => self.list_projects(args).await,
+            "kuropass_list_files" => self.list_files(args).await,
+            "kuropass_request_lease" | "veyl_request_lease" => self.request_lease(args).await,
+            "kuropass_http_request" | "veyl_http_request" => self.exec_http_request(args).await,
+            "kuropass_status" | "veyl_status" => self.status().await,
+            _ => (format!("unknown or forbidden tool `{name}`"), true),
+        }
+    }
+
+    async fn daemon_get(
+        client: &reqwest::Client,
+        base_url: &str,
+        path: &str,
+        params: &[(&str, Option<&str>)],
+    ) -> Result<Value, (Option<u16>, String)> {
+        let mut url = Url::parse(&format!("{base_url}{path}"))
+            .map_err(|e| (None, format!("invalid daemon url: {e}")))?;
+        {
+            let mut pairs = url.query_pairs_mut();
+            for (k, v) in params {
+                if let Some(val) = v.map(str::trim).filter(|s| !s.is_empty()) {
+                    pairs.append_pair(k, val);
                 }
+            }
+        }
+        let resp = client
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| (None, daemon_unreachable_msg(base_url, &e.to_string())))?;
+        let status = resp.status().as_u16();
+        let body = resp.text().await.unwrap_or_default();
+        if !(200..300).contains(&status) {
+            return Err((Some(status), extract_error_msg(status, &body)));
+        }
+        serde_json::from_str(&body)
+            .map_err(|e| (Some(status), format!("invalid JSON from kuropassd: {e}")))
+    }
+
+    async fn daemon_post(
+        client: &reqwest::Client,
+        base_url: &str,
+        path: &str,
+        payload: Value,
+    ) -> Result<Value, (Option<u16>, String)> {
+        let resp = client
+            .post(format!("{base_url}{path}"))
+            .json(&payload)
+            .send()
+            .await
+            .map_err(|e| (None, daemon_unreachable_msg(base_url, &e.to_string())))?;
+        let status = resp.status().as_u16();
+        let body = resp.text().await.unwrap_or_default();
+        if !(200..300).contains(&status) {
+            return Err((Some(status), extract_error_msg(status, &body)));
+        }
+        serde_json::from_str(&body)
+            .map_err(|e| (Some(status), format!("invalid JSON from kuropassd: {e}")))
+    }
+
+    async fn list_handles(&self, args: &Value) -> (String, bool) {
+        let env_filter = args["env"].as_str();
+        let project_filter = args["project"].as_str();
+        let query = args["query"].as_str();
+
+        match &self.backend {
+            McpBackend::Local(state) => {
+                state.sync_from_store_if_changed().await;
+                if !state.is_vault_unlocked().await && state.routes.read().await.is_empty() {
+                    return ("vault is locked; run `kuropass unlock` first".into(), true);
+                }
+                let handles = state
+                    .list_routes_metadata(env_filter, project_filter, query)
+                    .await;
                 (json!({ "handles": handles }).to_string(), false)
             }
-            "veyl_request_lease" | "kuropass_request_lease" => {
-                let Some(handle) = args["handle"].as_str() else {
-                    return ("missing required argument `handle`".into(), true);
-                };
-                let ttl_sec = args["ttl_sec"].as_u64().unwrap_or(300).clamp(30, 3600);
-                let Some(lease) = self.proxy_state.mint_lease(handle, ttl_sec).await else {
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_get(
+                    http_client,
+                    self.clean_base_url(),
+                    "/_veyl/routes",
+                    &[
+                        ("env", env_filter),
+                        ("project", project_filter),
+                        ("query", query),
+                    ],
+                )
+                .await
+                {
+                    Ok(v) => (json!({ "handles": v["routes"] }).to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+        }
+    }
+
+    async fn list_projects(&self, args: &Value) -> (String, bool) {
+        let query = args["query"].as_str();
+        match &self.backend {
+            McpBackend::Local(state) => {
+                let projects = state.list_projects_metadata(query).await;
+                (json!({ "projects": projects }).to_string(), false)
+            }
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_get(
+                    http_client,
+                    self.clean_base_url(),
+                    "/_veyl/projects",
+                    &[("query", query)],
+                )
+                .await
+                {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+        }
+    }
+
+    async fn list_files(&self, args: &Value) -> (String, bool) {
+        let project_filter = args["project"].as_str();
+        let query = args["query"].as_str();
+        match &self.backend {
+            McpBackend::Local(state) => {
+                let res = state.list_files_metadata(project_filter, query).await;
+                (res.to_string(), false)
+            }
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_get(
+                    http_client,
+                    self.clean_base_url(),
+                    "/_veyl/files",
+                    &[("project", project_filter), ("query", query)],
+                )
+                .await
+                {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+        }
+    }
+
+    async fn request_lease(&self, args: &Value) -> (String, bool) {
+        let Some(handle) = args["handle"].as_str() else {
+            return ("missing required argument `handle`".into(), true);
+        };
+        let ttl_sec = args["ttl_sec"].as_u64().unwrap_or(300).clamp(30, 3600);
+        let base = self.clean_base_url();
+
+        match &self.backend {
+            McpBackend::Local(state) => {
+                let Some(lease) = state.mint_lease(handle, ttl_sec).await else {
                     return (format!("unknown handle `{handle}`"), true);
                 };
-                let (env_var_name, allowed_hosts) = {
-                    let routes = self.proxy_state.routes.read().await;
-                    match routes.get(handle) {
-                        Some(r) => (r.env_var.clone(), r.allowed_hosts.clone()),
-                        None => (None, Vec::new()),
-                    }
-                };
-                self.proxy_state
-                    .record_audit(
-                        "kuropass-mcp",
-                        "mcp_lease_minted",
-                        Some(&lease.item_id),
-                        None,
-                        None,
-                        None,
-                        Some(201),
-                        args["reason"].as_str().unwrap_or("mcp lease"),
-                    )
-                    .await;
                 (
                     json!({
                         "lease_id": lease.lease_id,
                         "placeholder": lease.placeholder,
-                        "proxy_base_url": format!("{}/r/{}", self.proxy_base_url.trim_end_matches('/'), lease.route_alias),
-                        "env_var_name": env_var_name,
-                        "allowed_hosts": allowed_hosts,
+                        "proxy_base_url": format!("{base}/r/{}", lease.route_alias),
                         "expires_at": lease.expires_at,
                     })
                     .to_string(),
                     false,
                 )
             }
-            "veyl_http_request" | "kuropass_http_request" => self.exec_http_request(args).await,
-            _ => (format!("unknown or forbidden tool `{name}`"), true),
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_post(
+                    http_client,
+                    base,
+                    "/_veyl/leases",
+                    json!({ "route_alias": handle, "ttl_sec": ttl_sec }),
+                )
+                .await
+                {
+                    Ok(v) => {
+                        let alias = v["route_alias"].as_str().unwrap_or(handle);
+                        (
+                            json!({
+                                "lease_id": v["lease_id"],
+                                "placeholder": v["placeholder"],
+                                "proxy_base_url": format!("{base}/r/{alias}"),
+                                "allowed_hosts": v["allowed_hosts"],
+                                "expires_at": v["expires_at"],
+                            })
+                            .to_string(),
+                            false,
+                        )
+                    }
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
         }
     }
 
@@ -234,126 +326,205 @@ impl McpServer {
         let Some(url_str) = args["url"].as_str() else {
             return ("missing `url`".into(), true);
         };
-
-        let Ok(parsed_url) = Url::parse(url_str) else {
-            return (format!("invalid url `{url_str}`"), true);
-        };
-        let Some(host) = parsed_url.host_str() else {
-            return ("url missing host".into(), true);
-        };
-
-        let mut entry = {
-            let routes = self.proxy_state.routes.read().await;
-            match routes.get(handle) {
-                Some(r) => r.clone(),
-                None => return (format!("unknown handle `{handle}`"), true),
-            }
-        };
-
-        self.proxy_state
-            .total_requests
-            .fetch_add(1, Ordering::Relaxed);
-
         let body_str = args["body"].as_str();
-        let body_json: Option<Value> = body_str.and_then(|s| serde_json::from_str(s).ok());
-        if let Err(err) = self
-            .proxy_state
-            .authorize_request_detailed(
-                &entry,
-                "kuropass-mcp",
-                method_str,
-                host,
-                parsed_url.path(),
-                body_json.as_ref(),
-                args["reason"].as_str(),
-            )
-            .await
-        {
-            return (err.message, true);
-        }
+        let reason = args["reason"].as_str();
+        let headers = args["headers"].as_object();
 
-        if let Err(e) = self.proxy_state.refresh_oauth_if_needed(&mut entry).await {
-            return (format!("oauth refresh failed: {e}"), true);
-        }
-
-        let req_method = reqwest::Method::from_bytes(method_str.as_bytes())
-            .unwrap_or(reqwest::Method::GET);
-        let mut builder = self.proxy_state.http_client.request(req_method, url_str);
-        let injected_header_lower = match entry.inject_mode {
-            InjectMode::Header | InjectMode::Env => entry
-                .header_name
-                .as_deref()
-                .unwrap_or("Authorization")
-                .to_ascii_lowercase(),
-            InjectMode::Basic => "authorization".to_string(),
-            InjectMode::Query => String::new(),
-        };
-        if let Some(hdrs) = args["headers"].as_object() {
-            for (k, v) in hdrs {
-                let kl = k.to_ascii_lowercase();
-                if kl == "host"
-                    || kl == "content-length"
-                    || (!injected_header_lower.is_empty() && kl == injected_header_lower)
+        match &self.backend {
+            McpBackend::Local(state) => {
+                match state
+                    .execute_policy_http_request(
+                        handle,
+                        method_str,
+                        url_str,
+                        headers,
+                        body_str,
+                        reason,
+                        "kuropass-mcp",
+                    )
+                    .await
                 {
-                    continue;
-                }
-                if let Some(vs) = v.as_str() {
-                    builder = builder.header(k, vs);
+                    Ok(v) => (v.to_string(), false),
+                    Err((_code, msg)) => (msg, true),
                 }
             }
-        }
-        match entry.inject_mode {
-            InjectMode::Header | InjectMode::Env => {
-                let hn = entry.header_name.as_deref().unwrap_or("Authorization");
-                let hp = entry.header_prefix.as_deref().unwrap_or("");
-                builder = builder.header(hn, format!("{hp}{}", entry.secret_value));
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_post(
+                    http_client,
+                    self.clean_base_url(),
+                    "/_veyl/mcp/http",
+                    json!({
+                        "handle": handle,
+                        "method": method_str,
+                        "url": url_str,
+                        "headers": headers,
+                        "body": body_str,
+                        "reason": reason,
+                    }),
+                )
+                .await
+                {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
             }
-            InjectMode::Query => {
-                let qp = entry.header_name.as_deref().unwrap_or("api_key");
-                builder = builder.query(&[(qp, entry.secret_value.as_str())]);
-            }
-            InjectMode::Basic => {
-                builder = builder.header("Authorization", format!("Basic {}", entry.secret_value));
-            }
         }
-        if let Some(b) = body_str {
-            builder = builder.body(b.to_string());
-        }
-
-        let resp = match builder.send().await {
-            Ok(r) => r,
-            Err(e) => return (format!("request failed: {e}"), true),
-        };
-        let status = resp.status().as_u16();
-        let raw_bytes = resp.bytes().await.unwrap_or_default();
-
-        let mut seeds = vec![(handle.to_string(), entry.secret_value.clone())];
-        if let Some(ref rt) = entry.refresh_token {
-            seeds.push((format!("{handle}_refresh"), rt.clone()));
-        }
-        let mut redactor = StreamingRedactor::new(&seeds);
-        let mut clean = redactor.push(&raw_bytes);
-        clean.extend_from_slice(&redactor.finish());
-        let body_text = String::from_utf8_lossy(&clean).to_string();
-
-        self.proxy_state
-            .record_audit(
-                "kuropass-mcp",
-                "mcp_http_allow",
-                Some(&entry.item_id),
-                Some(host),
-                Some(method_str),
-                Some(parsed_url.path()),
-                Some(i64::from(status)),
-                args["reason"].as_str().unwrap_or("ok"),
-            )
-            .await;
-
-        (
-            json!({ "status": status, "body": body_text }).to_string(),
-            false,
-        )
     }
+
+    async fn status(&self) -> (String, bool) {
+        let base = self.clean_base_url();
+        match &self.backend {
+            McpBackend::Local(state) => {
+                state.sync_from_store_if_changed().await;
+                let routes_count = state.routes.read().await.len();
+                let active_leases = state.placeholders.read().await.len();
+                let total_requests = state.total_requests.load(Ordering::Relaxed);
+                let blocked_exfils = state.blocked_exfils.load(Ordering::Relaxed);
+                let unlocked = state.is_vault_unlocked().await || routes_count > 0;
+                (
+                    json!({
+                        "status": if unlocked { "unlocked" } else { "locked" },
+                        "unlocked": unlocked,
+                        "mode": "local",
+                        "routes_count": routes_count,
+                        "active_leases": active_leases,
+                        "total_requests": total_requests,
+                        "blocked_exfils": blocked_exfils,
+                        "proxy_base_url": base,
+                    })
+                    .to_string(),
+                    false,
+                )
+            }
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_get(http_client, base, "/_veyl/health", &[]).await {
+                    Ok(v) => {
+                        let routes_count = v["routes_count"].as_u64().unwrap_or(0);
+                        let unlocked = v["unlocked"].as_bool().unwrap_or(false) || routes_count > 0;
+                        let source = v["source"].as_str().unwrap_or("kuropassd");
+                        let mut status_json = json!({
+                            "status": if unlocked { "unlocked" } else { "daemon_locked" },
+                            "mode": "daemon",
+                            "source": source,
+                            "routes_count": routes_count,
+                            "active_leases": v["active_leases"].as_u64().unwrap_or(0),
+                            "pending_approvals": v["pending_approvals"].as_u64().unwrap_or(0),
+                            "total_requests": v["total_requests"].as_u64().unwrap_or(0),
+                            "blocked_exfils": v["blocked_exfils"].as_u64().unwrap_or(0),
+                            "proxy_base_url": base,
+                        });
+                        if !unlocked {
+                            status_json["hint"] = json!(
+                                "Unlock KuroPass App (or restart kuropassd --prompt) to enable MCP access"
+                            );
+                        }
+                        (status_json.to_string(), false)
+                    }
+                    Err((_st, err)) => (
+                        json!({
+                            "status": "daemon_offline",
+                            "mode": "daemon",
+                            "proxy_base_url": base,
+                            "hint": format!("Open and unlock KuroPass App (or start `kuropassd --prompt`) to enable MCP access ({err})"),
+                        })
+                        .to_string(),
+                        false,
+                    ),
+                }
+            }
+        }
+    }
+}
+
+fn daemon_unreachable_msg(base_url: &str, detail: &str) -> String {
+    format!(
+        "KuroPass local MCP daemon is not reachable at {base_url} ({detail}); open and unlock KuroPass App (or start `kuropassd --prompt`) first"
+    )
+}
+
+fn extract_error_msg(status: u16, body: &str) -> String {
+    if let Ok(v) = serde_json::from_str::<Value>(body) {
+        if let Some(msg) = v["error"].as_str() {
+            return msg.to_string();
+        }
+    }
+    if body.trim().is_empty() {
+        format!("kuropassd returned HTTP {status}")
+    } else {
+        format!("kuropassd HTTP {status}: {}", body.trim())
+    }
+}
+
+fn tool_definitions() -> Vec<Value> {
+    vec![
+        json!({
+            "name": "kuropass_list_handles",
+            "description": "List available KuroPass secret handles, projects, and policy boundaries (metadata only, never exposes secret values).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "env": { "type": "string" },
+                    "project": { "type": "string" },
+                    "query": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "kuropass_list_projects",
+            "description": "List KuroPass project groups with item counts, environments, and credential kinds (metadata only).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "query": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "kuropass_list_files",
+            "description": "List encrypted secure files, attachments, and storage quota usage (metadata only, never exposes decrypted file bytes).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string" },
+                    "query": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "kuropass_http_request",
+            "description": "Execute a policy-checked HTTPS request inside KuroPass with live interactive approval (when required), automatic secret injection, and response redaction.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["handle", "method", "url"],
+                "properties": {
+                    "handle": { "type": "string" },
+                    "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+                    "url": { "type": "string" },
+                    "headers": { "type": "object" },
+                    "body": { "type": "string" },
+                    "reason": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "kuropass_request_lease",
+            "description": "Request a short-lived zero-plaintext placeholder lease and local proxy base URL.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["handle", "reason"],
+                "properties": {
+                    "handle": { "type": "string" },
+                    "reason": { "type": "string" },
+                    "ttl_sec": { "type": "integer", "minimum": 30, "maximum": 3600 }
+                }
+            }
+        }),
+        json!({
+            "name": "kuropass_status",
+            "description": "Return KuroPass daemon/MCP status, proxy URL, and active lease counts (no sensitive data).",
+            "inputSchema": { "type": "object", "properties": {} }
+        }),
+    ]
 }
 
 pub fn offline_handle_line(line: &str, proxy_base_url: &str) -> Option<String> {
@@ -440,56 +611,6 @@ pub fn offline_handle_line(line: &str, proxy_base_url: &str) -> Option<String> {
     Some(response.to_string())
 }
 
-pub fn tool_definitions() -> Vec<Value> {
-    vec![
-        json!({
-            "name": "veyl_list_handles",
-            "description": "List available secret handles and policy boundaries (metadata only, never exposes secret values).",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "env": { "type": "string" },
-                    "query": { "type": "string" }
-                }
-            }
-        }),
-        json!({
-            "name": "veyl_http_request",
-            "description": "Execute a policy-checked HTTPS request inside veyld with automatic secret injection and response redaction.",
-            "inputSchema": {
-                "type": "object",
-                "required": ["handle", "method", "url"],
-                "properties": {
-                    "handle": { "type": "string" },
-                    "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
-                    "url": { "type": "string" },
-                    "headers": { "type": "object" },
-                    "body": { "type": "string" },
-                    "reason": { "type": "string" }
-                }
-            }
-        }),
-        json!({
-            "name": "veyl_request_lease",
-            "description": "Request a short-lived zero-plaintext placeholder lease and local proxy base URL.",
-            "inputSchema": {
-                "type": "object",
-                "required": ["handle", "reason"],
-                "properties": {
-                    "handle": { "type": "string" },
-                    "reason": { "type": "string" },
-                    "ttl_sec": { "type": "integer", "minimum": 30, "maximum": 3600 }
-                }
-            }
-        }),
-        json!({
-            "name": "veyl_status",
-            "description": "Return veyld status, proxy URL, and active lease counts (no sensitive data).",
-            "inputSchema": { "type": "object", "properties": {} }
-        }),
-    ]
-}
-
 pub async fn run_stream<R, W>(
     server: Arc<McpServer>,
     reader: R,
@@ -527,7 +648,7 @@ mod tests {
     use tokio::net::TcpListener;
     use tokio::sync::Mutex;
     use veyl_proxy::{build_router, ProxyRouteEntry};
-    use veyl_store::{ApiSecretPayload, PolicyAction, PolicyRule, RiskTier, VaultStore};
+    use veyl_store::{ApiSecretPayload, InjectMode, ItemPayload, PolicyAction, PolicyRule, RiskTier, VaultStore};
 
     #[tokio::test]
     async fn mcp_exposes_only_zero_plaintext_tools_and_blocks_exfil() {
@@ -549,6 +670,7 @@ mod tests {
                 route_alias: "openai".into(),
                 item_id: "item-openai".into(),
                 title: "OpenAI Dev".into(),
+                project: None,
                 env: "dev".into(),
                 inject_mode: InjectMode::Header,
                 header_name: Some("Authorization".into()),
@@ -581,10 +703,12 @@ mod tests {
             .await
             .unwrap();
         assert!(!list_raw.contains("get_plaintext"));
-        assert!(list_raw.contains("veyl_list_handles"));
-        assert!(list_raw.contains("veyl_http_request"));
-        assert!(list_raw.contains("veyl_request_lease"));
-        assert!(list_raw.contains("veyl_status"));
+        assert!(list_raw.contains("kuropass_list_handles"));
+        assert!(list_raw.contains("kuropass_list_projects"));
+        assert!(list_raw.contains("kuropass_list_files"));
+        assert!(list_raw.contains("kuropass_http_request"));
+        assert!(list_raw.contains("kuropass_request_lease"));
+        assert!(list_raw.contains("kuropass_status"));
 
         // 2. list_handles (and kuropass_list_handles alias) must never leak secret value
         let handles_raw = mcp
@@ -637,6 +761,7 @@ mod tests {
                 route_alias: "stripe_live".into(),
                 item_id: "item-stripe-live".into(),
                 title: "Stripe Live".into(),
+                project: None,
                 env: "prod".into(),
                 inject_mode: InjectMode::Header,
                 header_name: Some("Authorization".into()),
@@ -777,6 +902,7 @@ mod tests {
                 route_alias: "gh_oauth".into(),
                 item_id: "item-gh-oauth".into(),
                 title: "GitHub OAuth".into(),
+                project: None,
                 env: "oauth".into(),
                 inject_mode: InjectMode::Header,
                 header_name: Some("Authorization".into()),
@@ -948,7 +1074,7 @@ mod tests {
             .unwrap(),
         )
         .unwrap();
-        assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 4);
+        assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 6);
 
         let st: Value = serde_json::from_str(
             &offline_handle_line(
@@ -976,5 +1102,217 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("kuropass unlock"));
+    }
+
+    use std::time::Duration;
+    use veyl_store::SecureFilePayload;
+    #[tokio::test]
+    async fn mcp_daemon_mode_reuses_unlocked_daemon_approves_live_and_handles_offline() {
+        // 1. Offline daemon still answers initialize/tools/list/status gracefully
+        let temp_sock = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let unused_addr = temp_sock.local_addr().unwrap();
+        drop(temp_sock);
+
+        let offline_mcp = McpServer::daemon(format!("http://{unused_addr}"));
+        let st_raw = offline_mcp
+            .handle_line(r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kuropass_status","arguments":{}}}"#)
+            .await
+            .unwrap();
+        let st_v: Value = serde_json::from_str(&st_raw).unwrap();
+        assert_eq!(st_v["result"]["isError"], false);
+        let st_body: Value =
+            serde_json::from_str(st_v["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(st_body["status"], "daemon_offline");
+
+        let fail_raw = offline_mcp
+            .handle_line(r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"kuropass_list_handles","arguments":{}}}"#)
+            .await
+            .unwrap();
+        let fail_v: Value = serde_json::from_str(&fail_raw).unwrap();
+        assert_eq!(fail_v["result"]["isError"], true);
+
+        // 2. Live daemon with unlocked VaultStore + upstream echo server
+        let echo_app = Router::new().fallback(any(|headers: axum::http::HeaderMap| async move {
+            let auth = headers
+                .get("authorization")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("")
+                .to_string();
+            format!("daemon_echo={auth}")
+        }));
+        let up_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let up_addr = up_listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(up_listener, echo_app).await.unwrap() });
+
+        let dir = tempdir().unwrap();
+        let db_path = dir.path().join("mcp_daemon.db");
+        let mut store = VaultStore::open(&db_path).unwrap();
+        store
+            .init_account("mcp@kuropass.com", "StrongPass#2026", "Mac", "macos")
+            .unwrap();
+        store.lock();
+        store.unlock("StrongPass#2026").unwrap();
+        let vid = store.default_personal_vault_id().unwrap();
+
+        let att = store
+            .store_file_blob(&vid, "cert.pem", Some("text/plain"), b"CERT-SECRET-BLOB-BYTES")
+            .unwrap();
+        store
+            .put_item(
+                &vid,
+                None,
+                ItemPayload::SecureFile(SecureFilePayload {
+                    title: "Beta Cert".into(),
+                    project: Some("beta".into()),
+                    env: Some("prod".into()),
+                    tags: vec![],
+                    file: att,
+                    notes: None,
+                    attachments: vec![],
+                }),
+            )
+            .unwrap();
+        store
+            .put_item(
+                &vid,
+                None,
+                ItemPayload::ApiSecret(ApiSecretPayload {
+                    title: "Beta Key".into(),
+                    project: Some("beta".into()),
+                    env: "prod".into(),
+                    tags: vec![],
+                    value: "sk_beta_LIVE_DAEMON_SECRET".into(),
+                    env_var: "BETA_API_KEY".into(),
+                    inject_mode: InjectMode::Header,
+                    header_name: Some("Authorization".into()),
+                    header_prefix: Some("Bearer ".into()),
+                    allowed_hosts: vec![up_addr.ip().to_string()],
+                    risk_tier: RiskTier::High,
+                    expires_at: None,
+                    previous_value: None,
+                    rotation_grace_until: None,
+                    history: vec![],
+                    git_repos: vec![],
+                    rules: vec![PolicyRule {
+                        methods: vec!["POST".into()],
+                        path_prefix: "/v1/run".into(),
+                        action: PolicyAction::RequireApproval,
+                        max_ttl_sec: 120,
+                        body_constraints: vec![],
+                    }],
+                    attachments: vec![],
+                }),
+            )
+            .unwrap();
+
+        let store_arc = Arc::new(Mutex::new(store));
+        let proxy_state = ProxyState::new(Some(store_arc), true);
+        proxy_state.sync_from_store().await;
+
+        let daemon_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let daemon_addr = daemon_listener.local_addr().unwrap();
+        let daemon_url = format!("http://{daemon_addr}");
+        let app = build_router(proxy_state);
+        tokio::spawn(async move { axum::serve(daemon_listener, app).await.unwrap() });
+
+        let mcp = McpServer::daemon(daemon_url.clone());
+
+        let online_raw = mcp
+            .handle_line(r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"kuropass_status","arguments":{}}}"#)
+            .await
+            .unwrap();
+        let online_v: Value = serde_json::from_str(&online_raw).unwrap();
+        let online_body: Value =
+            serde_json::from_str(online_v["result"]["content"][0]["text"].as_str().unwrap())
+                .unwrap();
+        assert_eq!(online_body["status"], "unlocked");
+        assert_eq!(online_body["mode"], "daemon");
+
+        let proj_raw = mcp
+            .handle_line(r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"kuropass_list_projects","arguments":{}}}"#)
+            .await
+            .unwrap();
+        assert!(proj_raw.contains("beta"));
+        assert!(!proj_raw.contains("sk_beta_LIVE_DAEMON_SECRET"));
+
+        let files_raw = mcp
+            .handle_line(r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"kuropass_list_files","arguments":{"project":"beta"}}}"#)
+            .await
+            .unwrap();
+        assert!(files_raw.contains("cert.pem"));
+        assert!(!files_raw.contains("CERT-SECRET-BLOB-BYTES"));
+
+        let handles_raw = mcp
+            .handle_line(r#"{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"kuropass_list_handles","arguments":{"project":"beta"}}}"#)
+            .await
+            .unwrap();
+        let handles_v: Value = serde_json::from_str(&handles_raw).unwrap();
+        let handles_json: Value =
+            serde_json::from_str(handles_v["result"]["content"][0]["text"].as_str().unwrap())
+                .unwrap();
+        let handle = handles_json["handles"][0]["handle"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        let lease_call = json!({
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "tools/call",
+            "params": {
+                "name": "kuropass_request_lease",
+                "arguments": { "handle": handle, "reason": "agent test" }
+            }
+        });
+        let lease_raw = mcp.handle_line(&lease_call.to_string()).await.unwrap();
+        assert!(lease_raw.contains("veyl_ph_"));
+        assert!(!lease_raw.contains("sk_beta_LIVE_DAEMON_SECRET"));
+
+        let approver_url = daemon_url.clone();
+        let approver = tokio::spawn(async move {
+            let hc = reqwest::Client::builder().no_proxy().build().unwrap();
+            for _ in 0..40 {
+                let res: Value = hc
+                    .get(format!("{approver_url}/_veyl/approvals"))
+                    .send()
+                    .await
+                    .unwrap()
+                    .json()
+                    .await
+                    .unwrap();
+                if let Some(ch) = res["approvals"].as_array().and_then(|a| a.first()) {
+                    let id = ch["challenge_id"].as_str().unwrap();
+                    let d = hc
+                        .post(format!("{approver_url}/_veyl/approvals/{id}/decide"))
+                        .json(&json!({ "decision": "approve", "max_uses": 2 }))
+                        .send()
+                        .await
+                        .unwrap();
+                    assert_eq!(d.status().as_u16(), 200);
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+            panic!("daemon approval challenge never appeared");
+        });
+
+        let http_call = json!({
+            "jsonrpc": "2.0",
+            "id": 8,
+            "method": "tools/call",
+            "params": {
+                "name": "kuropass_http_request",
+                "arguments": {
+                    "handle": handle,
+                    "method": "POST",
+                    "url": format!("http://{up_addr}/v1/run"),
+                    "reason": "execute beta run"
+                }
+            }
+        });
+        let http_raw = mcp.handle_line(&http_call.to_string()).await.unwrap();
+        assert!(!http_raw.contains("sk_beta_LIVE_DAEMON_SECRET"));
+        assert!(http_raw.contains("[REDACTED:veyl:"));
+        approver.await.unwrap();
     }
 }

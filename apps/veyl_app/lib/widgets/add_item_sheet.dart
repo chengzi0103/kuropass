@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../models/vault_models.dart';
 import '../state/vault_controller.dart';
 import '../theme/veyl_theme.dart';
+import 'file_storage_widgets.dart';
 import 'password_strength_meter.dart';
 import 'qr_scanner_sheet.dart';
 
@@ -10,6 +12,8 @@ Future<void> showAddOrEditItemSheet(
   String? existingItemId,
   Map<String, dynamic>? existingPayload,
   String initialKind = 'api_secret',
+  String? initialProject,
+  String? initialRepoId,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -36,6 +40,8 @@ Future<void> showAddOrEditItemSheet(
             existingItemId: existingItemId,
             existingPayload: existingPayload,
             initialKind: existingPayload?['kind'] as String? ?? initialKind,
+            initialProject: initialProject,
+            initialRepoId: initialRepoId,
           ),
         ),
       ),
@@ -49,12 +55,16 @@ class _AddItemForm extends StatefulWidget {
     required this.initialKind,
     this.existingItemId,
     this.existingPayload,
+    this.initialProject,
+    this.initialRepoId,
   });
 
   final VaultController controller;
   final String initialKind;
   final String? existingItemId;
   final Map<String, dynamic>? existingPayload;
+  final String? initialProject;
+  final String? initialRepoId;
 
   @override
   State<_AddItemForm> createState() => _AddItemFormState();
@@ -98,6 +108,11 @@ class _AddItemFormState extends State<_AddItemForm> {
 
   // secure_note
   late TextEditingController _markdownCtrl;
+
+  // secure_file
+  PickedLocalFile? _pickedFile;
+  Map<String, dynamic>? _existingFile;
+  String? _fileEnv;
 
   bool _saving = false;
   String? _error;
@@ -151,10 +166,12 @@ class _AddItemFormState extends State<_AddItemForm> {
     _repoCtrl = TextEditingController(
       text: repos.isNotEmpty
           ? (repos.first as Map)['repo_id'] as String? ?? ''
-          : '',
+          : (widget.initialRepoId ?? ''),
     );
 
-    _projectCtrl = TextEditingController(text: p['project'] as String? ?? '');
+    _projectCtrl = TextEditingController(
+      text: (p['project'] as String?) ?? widget.initialProject ?? '',
+    );
     final entries = p['entries'] as List? ?? const [];
     _envEntriesCtrl = TextEditingController(
       text: entries
@@ -176,6 +193,13 @@ class _AddItemFormState extends State<_AddItemForm> {
     _markdownCtrl = TextEditingController(
       text: p['markdown'] as String? ?? '',
     );
+
+    if (p['file'] is Map) {
+      _existingFile = Map<String, dynamic>.from(p['file'] as Map);
+    }
+    _fileEnv = (p['env'] as String?)?.trim().isNotEmpty == true
+        ? p['env'] as String
+        : null;
   }
 
   @override
@@ -220,15 +244,43 @@ class _AddItemFormState extends State<_AddItemForm> {
     }
   }
 
+  Future<void> _pickSecureFile() async {
+    setState(() => _error = null);
+    final picked = await widget.controller.pickLocalFile();
+    if (picked == null || !mounted) return;
+    final usage = widget.controller.storageUsage;
+    if (picked.sizeBytes > usage.maxFileBytes) {
+      setState(() => _error = '单个文件大小不能超过 10 MB（当前 ${formatByteSize(picked.sizeBytes)}）');
+      return;
+    }
+    if (usage.usedBytes + picked.sizeBytes > usage.maxTotalBytes) {
+      setState(() => _error = '文件总存储空间将超过 50 MB 上限（剩余 ${formatByteSize(usage.remainingBytes)}）');
+      return;
+    }
+    setState(() {
+      _pickedFile = picked;
+      if (_titleCtrl.text.trim().isEmpty) {
+        _titleCtrl.text = picked.fileName;
+      }
+    });
+  }
+
   Future<void> _save() async {
     final title = _titleCtrl.text.trim();
     if (title.isEmpty) {
       setState(() => _error = '请输入条目标题');
       return;
     }
+    if (_kind == 'secure_file' && _pickedFile == null && _existingFile == null) {
+      setState(() => _error = '请选择要加密存储的文件');
+      return;
+    }
 
     final tags = _splitCsv(_tagsCtrl.text);
+    final projectText = _projectCtrl.text.trim();
     final repoText = _repoCtrl.text.trim();
+    final existingAttachments =
+        (widget.existingPayload?['attachments'] as List?) ?? const <dynamic>[];
     final gitRepos = repoText.isEmpty
         ? <Map<String, dynamic>>[]
         : [
@@ -239,168 +291,175 @@ class _AddItemFormState extends State<_AddItemForm> {
             }
           ];
 
-    late Map<String, dynamic> payload;
-    switch (_kind) {
-      case 'login':
-        payload = {
-          'kind': 'login',
-          'title': title,
-          'tags': tags,
-          'username': _usernameCtrl.text.trim(),
-          'password': _passwordCtrl.text,
-          'uris': _uriCtrl.text.trim().isEmpty
-              ? <Map<String, dynamic>>[]
-              : [
-                  {'uri': _uriCtrl.text.trim(), 'match_mode': 'domain'}
-                ],
-          'totp': _totpCtrl.text.trim().isEmpty
-              ? null
-              : {
-                  'secret_b32': _totpCtrl.text.trim().replaceAll(' ', ''),
-                  'digits': _totpDigits,
-                  'period': _totpPeriod,
-                  'algorithm': _totpAlgorithm,
-                  if (_totpIssuer != null) 'issuer': _totpIssuer,
-                  if (_totpAccount != null) 'account': _totpAccount,
-                },
-          'notes': _notesCtrl.text.trim().isEmpty
-              ? null
-              : _notesCtrl.text.trim(),
-        };
-        break;
-      case 'api_secret':
-        final envVar = _envVarCtrl.text.trim().isEmpty
-            ? title.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]+'), '_')
-            : _envVarCtrl.text.trim();
-        payload = {
-          'kind': 'api_secret',
-          'title': title,
-          'env': _env,
-          'tags': tags,
-          'value': _apiValueCtrl.text,
-          'env_var': envVar,
-          'inject_mode': 'header',
-          'header_name': 'Authorization',
-          'header_prefix': 'Bearer ',
-          'allowed_hosts': _splitCsv(_hostsCtrl.text),
-          'risk_tier': _riskTier,
-          'git_repos': gitRepos,
-          'rules': [
-            {
-              'methods': ['GET', 'HEAD', 'POST'],
-              'path_prefix': '/',
-              'action': _ruleAction,
-              'max_ttl_sec': 300,
-              'body_constraints': <Map<String, dynamic>>[],
-            }
-          ],
-        };
-        break;
-      case 'env_bundle':
-        final entries = <Map<String, dynamic>>[];
-        for (final rawLine in _envEntriesCtrl.text.split('\n')) {
-          final line = rawLine.trim();
-          if (line.isEmpty || line.startsWith('#')) continue;
-          final idx = line.indexOf('=');
-          if (idx <= 0) continue;
-          final k = line.substring(0, idx).trim();
-          final v = line.substring(idx + 1).trim();
-          entries.add({
-            'key': k,
-            'value': v,
-            'secret': !k.endsWith('LEVEL') && !k.endsWith('PORT'),
-          });
-        }
-        payload = {
-          'kind': 'env_bundle',
-          'title': title,
-          'project': _projectCtrl.text.trim().isEmpty
-              ? title
-              : _projectCtrl.text.trim(),
-          'env': _env,
-          'tags': tags,
-          'git_repos': gitRepos,
-          'entries': entries,
-        };
-        break;
-      case 'ssh_key':
-        final init = widget.existingPayload;
-        payload = {
-          'kind': 'ssh_key',
-          'title': title,
-          'tags': tags,
-          'algorithm': _sshAlgo,
-          'private_key': _sshPrivCtrl.text,
-          'public_key': _sshPubCtrl.text.trim(),
-          'passphrase':
-              _sshPassCtrl.text.isEmpty ? null : _sshPassCtrl.text,
-          if (init?['fingerprint'] != null) 'fingerprint': init!['fingerprint'],
-          if (init?['source_path'] != null) 'source_path': init!['source_path'],
-          if (init?['hosts'] != null) 'hosts': init!['hosts'],
-          if (init?['notes'] != null) 'notes': init!['notes'],
-        };
-        break;
-      case 'secure_file':
-        final existing = widget.existingPayload;
-        if (existing == null || existing['file'] is! Map) {
-          setState(() => _error = '当前界面仅支持编辑已有安全文件元数据');
-          return;
-        }
-        payload = {
-          'kind': 'secure_file',
-          'title': title,
-          if (existing['project'] != null) 'project': existing['project'],
-          if (existing['env'] != null) 'env': existing['env'],
-          'tags': tags,
-          'file': existing['file'],
-          'notes': _notesCtrl.text.trim().isEmpty
-              ? null
-              : _notesCtrl.text.trim(),
-          if (existing['attachments'] is List &&
-              (existing['attachments'] as List).isNotEmpty)
-            'attachments': existing['attachments'],
-        };
-        break;
-      case 'secure_note':
-      default:
-        payload = {
-          'kind': 'secure_note',
-          'title': title,
-          'tags': tags,
-          'markdown': _markdownCtrl.text,
-          'custom_fields': <Map<String, dynamic>>[],
-        };
-        break;
-    }
-
-    final existing = widget.existingPayload;
-    if (existing != null) {
-      if (_kind != 'env_bundle' &&
-          !payload.containsKey('project') &&
-          existing['project'] != null) {
-        payload['project'] = existing['project'];
-      }
-      if (!payload.containsKey('attachments') &&
-          existing['attachments'] is List &&
-          (existing['attachments'] as List).isNotEmpty) {
-        payload['attachments'] = existing['attachments'];
-      }
-    }
-
     setState(() {
       _saving = true;
       _error = null;
     });
+
+    String? newlyStoredBlobId;
     try {
+      late Map<String, dynamic> payload;
+      switch (_kind) {
+        case 'login':
+          payload = {
+            'kind': 'login',
+            'title': title,
+            if (projectText.isNotEmpty) 'project': projectText,
+            'tags': tags,
+            'username': _usernameCtrl.text.trim(),
+            'password': _passwordCtrl.text,
+            'uris': _uriCtrl.text.trim().isEmpty
+                ? <Map<String, dynamic>>[]
+                : [
+                    {'uri': _uriCtrl.text.trim(), 'match_mode': 'domain'}
+                  ],
+            'totp': _totpCtrl.text.trim().isEmpty
+                ? null
+                : {
+                    'secret_b32': _totpCtrl.text.trim().replaceAll(' ', ''),
+                    'digits': _totpDigits,
+                    'period': _totpPeriod,
+                    'algorithm': _totpAlgorithm,
+                    if (_totpIssuer != null) 'issuer': _totpIssuer,
+                    if (_totpAccount != null) 'account': _totpAccount,
+                  },
+            'notes': _notesCtrl.text.trim().isEmpty
+                ? null
+                : _notesCtrl.text.trim(),
+            if (existingAttachments.isNotEmpty)
+              'attachments': existingAttachments,
+          };
+          break;
+        case 'api_secret':
+          final envVar = _envVarCtrl.text.trim().isEmpty
+              ? title.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]+'), '_')
+              : _envVarCtrl.text.trim();
+          payload = {
+            'kind': 'api_secret',
+            'title': title,
+            if (projectText.isNotEmpty) 'project': projectText,
+            'env': _env,
+            'tags': tags,
+            'value': _apiValueCtrl.text,
+            'env_var': envVar,
+            'inject_mode': 'header',
+            'header_name': 'Authorization',
+            'header_prefix': 'Bearer ',
+            'allowed_hosts': _splitCsv(_hostsCtrl.text),
+            'risk_tier': _riskTier,
+            'git_repos': gitRepos,
+            'rules': [
+              {
+                'methods': ['GET', 'HEAD', 'POST'],
+                'path_prefix': '/',
+                'action': _ruleAction,
+                'max_ttl_sec': 300,
+                'body_constraints': <Map<String, dynamic>>[],
+              }
+            ],
+            if (existingAttachments.isNotEmpty)
+              'attachments': existingAttachments,
+          };
+          break;
+        case 'env_bundle':
+          final entries = <Map<String, dynamic>>[];
+          for (final rawLine in _envEntriesCtrl.text.split('\n')) {
+            final line = rawLine.trim();
+            if (line.isEmpty || line.startsWith('#')) continue;
+            final idx = line.indexOf('=');
+            if (idx <= 0) continue;
+            final k = line.substring(0, idx).trim();
+            final v = line.substring(idx + 1).trim();
+            entries.add({
+              'key': k,
+              'value': v,
+              'secret': !k.endsWith('LEVEL') && !k.endsWith('PORT'),
+            });
+          }
+          payload = {
+            'kind': 'env_bundle',
+            'title': title,
+            'project': projectText.isEmpty ? title : projectText,
+            'env': _env,
+            'tags': tags,
+            'git_repos': gitRepos,
+            'entries': entries,
+            if (existingAttachments.isNotEmpty)
+              'attachments': existingAttachments,
+          };
+          break;
+        case 'ssh_key':
+          final init = widget.existingPayload;
+          payload = {
+            'kind': 'ssh_key',
+            'title': title,
+            if (projectText.isNotEmpty) 'project': projectText,
+            'tags': tags,
+            'algorithm': _sshAlgo,
+            'private_key': _sshPrivCtrl.text,
+            'public_key': _sshPubCtrl.text.trim(),
+            'passphrase':
+                _sshPassCtrl.text.isEmpty ? null : _sshPassCtrl.text,
+            if (init?['fingerprint'] != null) 'fingerprint': init!['fingerprint'],
+            if (init?['source_path'] != null) 'source_path': init!['source_path'],
+            if (init?['hosts'] != null) 'hosts': init!['hosts'],
+            if (init?['notes'] != null) 'notes': init!['notes'],
+            if (existingAttachments.isNotEmpty)
+              'attachments': existingAttachments,
+          };
+          break;
+        case 'secure_file':
+          late Map<String, dynamic> fileMeta;
+          if (_pickedFile != null) {
+            final att = await widget.controller.storeFileBlob(_pickedFile!);
+            newlyStoredBlobId = att.blobId;
+            fileMeta = att.toJson();
+          } else {
+            fileMeta = _existingFile!;
+          }
+          payload = {
+            'kind': 'secure_file',
+            'title': title,
+            if (projectText.isNotEmpty) 'project': projectText,
+            if (_fileEnv != null) 'env': _fileEnv,
+            'tags': tags,
+            'file': fileMeta,
+            'notes': _notesCtrl.text.trim().isEmpty
+                ? null
+                : _notesCtrl.text.trim(),
+            if (existingAttachments.isNotEmpty)
+              'attachments': existingAttachments,
+          };
+          break;
+        case 'secure_note':
+        default:
+          payload = {
+            'kind': 'secure_note',
+            'title': title,
+            if (projectText.isNotEmpty) 'project': projectText,
+            'tags': tags,
+            'markdown': _markdownCtrl.text,
+            'custom_fields': <Map<String, dynamic>>[],
+            if (existingAttachments.isNotEmpty)
+              'attachments': existingAttachments,
+          };
+          break;
+      }
+
       await widget.controller.putItem(
         payload,
         itemId: widget.existingItemId,
       );
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
+      if (newlyStoredBlobId != null) {
+        try {
+          await widget.controller.deleteFileBlob(newlyStoredBlobId);
+        } catch (_) {}
+      }
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = e.toString().replaceFirst('Exception: ', '');
           _saving = false;
         });
       }
@@ -417,7 +476,7 @@ class _AddItemFormState extends State<_AddItemForm> {
       ('env_bundle', '.env 配置'),
       ('ssh_key', 'SSH 密钥'),
       ('secure_note', '安全笔记'),
-      if (isEdit && _kind == 'secure_file') ('secure_file', '安全文件'),
+      ('secure_file', '安全文件'),
     ];
 
     return SingleChildScrollView(
@@ -459,12 +518,52 @@ class _AddItemFormState extends State<_AddItemForm> {
           ),
           const SizedBox(height: 14),
           TextField(
+            key: const Key('add_item_title_field'),
             controller: _titleCtrl,
             decoration: const InputDecoration(
               labelText: '名称 / 标题',
               hintText: '例如 Stripe Production / GitHub Login',
             ),
           ),
+          const SizedBox(height: 10),
+          TextField(
+            key: const Key('add_item_project_field'),
+            controller: _projectCtrl,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: '所属项目 (可选)',
+              hintText: '例如 my-app / kuropass',
+              prefixIcon: Icon(Icons.workspaces_outlined, size: 18),
+            ),
+          ),
+          if (widget.controller.projectNames.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: widget.controller.projectNames.map((projName) {
+                final selected = _projectCtrl.text.trim().toLowerCase() ==
+                    projName.toLowerCase();
+                return ChoiceChip(
+                  label: Text(projName, style: const TextStyle(fontSize: 12)),
+                  selected: selected,
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (_) {
+                    setState(() {
+                      _projectCtrl.text = projName;
+                      if (_repoCtrl.text.trim().isEmpty) {
+                        final repo = widget.controller.projectPrimaryRepos[
+                            projName.toLowerCase()];
+                        if (repo != null && repo.isNotEmpty) {
+                          _repoCtrl.text = repo;
+                        }
+                      }
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+          ],
           const SizedBox(height: 12),
           if (_kind == 'login') ...[
             TextField(
@@ -673,10 +772,10 @@ class _AddItemFormState extends State<_AddItemForm> {
               children: [
                 Expanded(
                   child: TextField(
-                    controller: _projectCtrl,
+                    controller: _repoCtrl,
                     decoration: const InputDecoration(
-                      labelText: '项目名',
-                      hintText: 'my-app',
+                      labelText: '绑定 Git 仓库 (可选)',
+                      hintText: 'github.com/example/my-app',
                     ),
                   ),
                 ),
@@ -691,14 +790,6 @@ class _AddItemFormState extends State<_AddItemForm> {
                   onChanged: (v) => setState(() => _env = v ?? 'dev'),
                 ),
               ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _repoCtrl,
-              decoration: const InputDecoration(
-                labelText: '绑定 Git 仓库',
-                hintText: 'github.com/example/my-app',
-              ),
             ),
             const SizedBox(height: 10),
             TextField(
@@ -745,25 +836,95 @@ class _AddItemFormState extends State<_AddItemForm> {
               decoration: const InputDecoration(labelText: '私钥口令 (可选)'),
             ),
           ] else if (_kind == 'secure_file') ...[
-            if (widget.existingPayload?['file'] is Map)
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: VeylColors.cobaltSoft,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  '文件: ${(widget.existingPayload!['file'] as Map)['file_name'] ?? ''}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+            StorageQuotaBar(usage: widget.controller.storageUsage),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: VeylTheme.borderOf(context)),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.insert_drive_file_outlined,
+                    size: 20,
+                    color: VeylTheme.accentOf(context),
                   ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _pickedFile != null
+                              ? _pickedFile!.fileName
+                              : (_existingFile?['file_name'] as String?) ??
+                                  '未选择文件',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          _pickedFile != null
+                              ? formatByteSize(_pickedFile!.sizeBytes)
+                              : _existingFile != null
+                                  ? formatByteSize(
+                                      (_existingFile!['size_bytes'] as num?)
+                                              ?.toInt() ??
+                                          0,
+                                    )
+                                  : '支持任意文件（单个 ≤ 10 MB，总空间 ≤ 50 MB）',
+                          style: TextStyle(fontSize: 11.5, color: muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    key: const Key('add_file_pick_btn'),
+                    onPressed: _saving ? null : _pickSecureFile,
+                    icon: const Icon(Icons.upload_file_outlined, size: 17),
+                    label: Text(
+                      _pickedFile != null || _existingFile != null
+                          ? '更换文件'
+                          : '选择文件',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            InputDecorator(
+              decoration: const InputDecoration(
+                labelText: '所属环境 (可选)',
+                contentPadding:
+                    EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String?>(
+                  value: _fileEnv,
+                  isExpanded: true,
+                  items: const [
+                    DropdownMenuItem<String?>(value: null, child: Text('不指定环境')),
+                    DropdownMenuItem<String?>(value: 'dev', child: Text('dev')),
+                    DropdownMenuItem<String?>(
+                      value: 'staging',
+                      child: Text('staging'),
+                    ),
+                    DropdownMenuItem<String?>(value: 'prod', child: Text('prod')),
+                  ],
+                  onChanged: (v) => setState(() => _fileEnv = v),
                 ),
               ),
+            ),
             const SizedBox(height: 10),
             TextField(
               controller: _notesCtrl,
-              maxLines: 4,
+              maxLines: 2,
               decoration: const InputDecoration(labelText: '文件备注 (可选)'),
             ),
           ] else ...[
@@ -807,12 +968,13 @@ class _AddItemFormState extends State<_AddItemForm> {
                 ),
               ),
               const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: Text(_saving ? '加密保存中...' : '加密保存'),
+                Expanded(
+                  child: FilledButton(
+                    key: const Key('add_item_save_btn'),
+                    onPressed: _saving ? null : _save,
+                    child: Text(_saving ? '加密保存中...' : '加密保存'),
+                  ),
                 ),
-              ),
             ],
           ),
         ],

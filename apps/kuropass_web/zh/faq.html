@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>KuroPass 密码管理器常见问题（零知识加密、迁移与 AI 密钥保护）· KuroPass</title>
-  <meta name="description" content="关于 KuroPass 开源零明文密码管理器的 16 项权威技术问答：Argon2id、2SKD、XChaCha20-Poly1305、Passkey、AI Agent 内存注入、Bitwarden 迁移与自建同步中继。" />
+  <meta name="description" content="关于 KuroPass 开源零明文密码管理器的 16 项权威技术问答：Argon2id、KPR1 离线恢复、XChaCha20-Poly1305、Passkey、AI Agent 内存注入、Bitwarden 迁移与自建同步中继。" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://kuropass.com/zh/faq.html" />
   <link rel="alternate" hreflang="zh-CN" href="https://kuropass.com/zh/faq.html" />
@@ -41,7 +41,7 @@
           { "@type": "Question", "name": "支持哪些操作系统与浏览器？", "acceptedAnswer": { "@type": "Answer", "text": "官方 v1.0.0 预编译包覆盖 macOS 13+ Apple Silicon 桌面 (12.5 MB) 与 CLI (14.7 MB)、Linux x86_64 桌面 (19.5 MB) 与 CLI (16.6 MB)、Windows x64 (30.1 MB)、Android arm64-v8a (41.2 MB) 及 Chrome/Edge/Brave MV3 扩展 (33 KB)；iOS/iPadOS 可通过仓库脚本直接构建。" } },
           { "@type": "Question", "name": "支持 Passkey 通行密钥和内置 2FA 验证码吗？", "acceptedAnswer": { "@type": "Answer", "text": "支持。原生支持 ES256 WebAuthn Passkey、实时 TOTP 双因素生成、屏幕与摄像头二维码扫描，以及 Chrome MV3 Alt+Shift+V 快捷填充。" } },
           { "@type": "Question", "name": "KuroPass 采用哪些核心加密算法？", "acceptedAnswer": { "@type": "Answer", "text": "本地密文统一采用 192 位随机 Nonce 的 XChaCha20-Poly1305，并强制将 vault_id、item_id 与 revision 绑定进 AAD 防回滚；密钥由 Argon2id（64 MiB）与域分离 HKDF-SHA256 派生。" } },
-          { "@type": "Question", "name": "每次登录都必须输入 128 位 VL1 SecretKey 吗？", "acceptedAnswer": { "@type": "Answer", "text": "不需要。默认注册与跨端登录仅凭邮箱和主密码即可解锁，高安全 2SKD 双因子 SecretKey 作为按需开启的加强选项提供。" } },
+          { "@type": "Question", "name": "每次登录都必须额外输入 Secret Key 吗？", "acceptedAnswer": { "@type": "Answer", "text": "不需要。KuroPass 采用纯主密码零知识派生（Argon2id 64 MiB + HKDF-SHA256），所有设备凭邮箱与主密码即可直接解锁；同时提供可选离线 128 位 Crockford Base32 KPR1 恢复码（含 7 位 CRC 校验），忘记主密码时可无损找回。" } },
           { "@type": "Question", "name": "本地数据库或同步服务器能看到账号标题或网址吗？", "acceptedAnswer": { "@type": "Answer", "text": "不能。根据磁盘零明文元数据原则，标题、用户名、网址和策略规则全部加密封装在 AEAD 密文信封内，本地 SQLite 与 sync.kuropass.com 均不可见。" } },
           { "@type": "Question", "name": "忘记主密码怎么办？", "acceptedAnswer": { "@type": "Answer", "text": "如果您保存了离线 KPR1 恢复码或已配对生物识别重置设备，可在本地重设主密码；若无法本地恢复，可通过 kuropass.com/account.html 验证邮箱验证码后安全清空旧密文并重新注册。" } },
           { "@type": "Question", "name": "可以自建同步服务器替代官方中继吗？", "acceptedAnswer": { "@type": "Answer", "text": "可以。使用 Cargo 编译 veyl-relay 即可部署无设备/容量限制的自建节点（Axum + SQLite）；官方公共中继 sync.kuropass.com 面向个人免费提供 30 秒自动增量同步（≤ 3 台设备、100 MB），Pro 解锁无限设备与 WSS 秒级同步（详见 kuropass.com/zh/pricing.html）。" } },
@@ -127,7 +127,7 @@
           <span class="badge-pill">16 项工程事实问答</span>
           <h1 class="subhero-title">KuroPass 密码管理器常见问题解答</h1>
           <p class="subhero-lead">
-            覆盖 2SKD 双秘材加密、Passkey、AI Agent 无明文代理、Bitwarden 零残留迁移与自建同步中继的高频疑问与工程规范。
+            覆盖零知识加密、Passkey、AI Agent 无明文代理、Bitwarden 零残留迁移与自建同步中继的高频疑问与工程规范。
           </p>
         </div>
 
@@ -183,8 +183,8 @@
               <div class="faq-answer"><p>本地密文统一采用 192 位随机 Nonce 的 XChaCha20-Poly1305，并强制将 <code>vault_id</code>、<code>item_id</code> 与 <code>revision</code> 绑定进 AAD 防回滚；密钥由 Argon2id（64 MiB）与域分离 HKDF-SHA256 派生。</p></div>
             </details>
             <details class="faq-item">
-              <summary>每次登录都必须输入 128 位 VL1 SecretKey 吗？</summary>
-              <div class="faq-answer"><p>不需要。默认注册与跨端登录仅凭邮箱和主密码即可解锁，高安全 2SKD 双因子 <code>VL1</code> SecretKey 作为按需开启的加强选项提供。</p></div>
+              <summary>每次登录都必须额外输入 Secret Key 吗？</summary>
+              <div class="faq-answer"><p>不需要。KuroPass 采用纯主密码零知识派生（Argon2id 64 MiB + HKDF-SHA256），所有设备凭邮箱与主密码即可直接解锁；同时提供可选离线 128 位 Crockford Base32 <code>KPR1</code> 恢复码（含 7 位 CRC 校验），忘记主密码时可无损找回。</p></div>
             </details>
             <details class="faq-item">
               <summary>本地数据库或同步服务器能看到账号标题或网址吗？</summary>
@@ -284,7 +284,7 @@
       </div>
       <div class="footer-bottom">
         <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
-        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+        <span>Argon2id · KPR1 · XChaCha20-Poly1305</span>
       </div>
     </div>
   </footer>

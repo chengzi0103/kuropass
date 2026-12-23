@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Password Manager &amp; Security FAQ · KuroPass</title>
-  <meta name="description" content="16 answers about KuroPass password manager cryptography (Argon2id, 2SKD, XChaCha20-Poly1305), Passkeys, 2FA, AI agent proxy isolation, self-hosting, and zero-trace migration." />
+  <meta name="description" content="16 answers about KuroPass password manager cryptography (Argon2id, KPR1, XChaCha20-Poly1305), Passkeys, 2FA, AI agent proxy isolation, self-hosting, and zero-trace migration." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://kuropass.com/faq.html" />
   <link rel="alternate" hreflang="en" href="https://kuropass.com/faq.html" />
@@ -62,8 +62,8 @@
           },
           {
             "@type": "Question",
-            "name": "Is the 128-bit VL1 SecretKey mandatory on every login?",
-            "acceptedAnswer": { "@type": "Answer", "text": "No. Default cloud and local registration unlock directly with your email and Master Password. High-security 2SKD dual-secret protection with an offline VL1 SecretKey is available as an explicit opt-in." }
+            "name": "Does KuroPass require a separate Secret Key on every login?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. KuroPass uses password-only zero-knowledge derivation (Argon2id 64 MiB + HKDF-SHA256), so every device unlocks with just your email and Master Password. Optional offline 128-bit Crockford Base32 KPR1 recovery codes (with 7-bit CRC) provide lossless recovery if you forget your master password." }
           },
           {
             "@type": "Question",
@@ -190,7 +190,7 @@
           <span class="badge-pill">16 Technical Answers</span>
           <h1 class="subhero-title">KuroPass Password Manager &amp; Security FAQ</h1>
           <p class="subhero-lead">
-            Direct engineering answers covering open-core licensing, 2SKD encryption, Passkeys, zero-plaintext AI agent proxies, self-hosted sync, and safe migration.
+            Direct engineering answers covering open-core licensing, zero-knowledge encryption, Passkeys, zero-plaintext AI agent proxies, self-hosted sync, and safe migration.
           </p>
         </div>
 
@@ -246,8 +246,8 @@ Sync Health: https://sync.kuropass.com/_veyl/sync/health</pre>
               <div class="faq-answer"><p>Vault items are encrypted locally using XChaCha20-Poly1305 with 192-bit random nonces and strict AAD context binding (<code>vault_id || item_id || rev || v1</code>), keyed via Argon2id (<code>m=64 MiB</code>, <code>t=3</code>, <code>p=4</code>) and domain-separated HKDF-SHA256.</p></div>
             </details>
             <details class="faq-item">
-              <summary>Is the 128-bit VL1 SecretKey mandatory on every login?</summary>
-              <div class="faq-answer"><p>No. Default cloud and local registration unlock directly with your email and Master Password. High-security 2SKD dual-secret protection with an offline <code>VL1</code> SecretKey is available as an explicit opt-in.</p></div>
+              <summary>Does KuroPass require a separate Secret Key on every login?</summary>
+              <div class="faq-answer"><p>No. KuroPass uses password-only zero-knowledge derivation (Argon2id 64 MiB + HKDF-SHA256), so every device unlocks with just your email and Master Password. Optional offline 128-bit Crockford Base32 <code>KPR1</code> recovery codes (with 7-bit CRC) provide lossless recovery if you forget your master password.</p></div>
             </details>
             <details class="faq-item">
               <summary>Are my login titles and website URLs visible in SQLite or on the sync server?</summary>
@@ -347,7 +347,7 @@ Sync Health: https://sync.kuropass.com/_veyl/sync/health</pre>
       </div>
       <div class="footer-bottom">
         <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
-        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+        <span>Argon2id · KPR1 · XChaCha20-Poly1305</span>
       </div>
     </div>
   </footer>

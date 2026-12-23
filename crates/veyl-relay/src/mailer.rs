@@ -468,57 +468,57 @@ impl MailTone {
     fn palette(self) -> TonePalette {
         match self {
             MailTone::Brand => TonePalette {
-                accent: "#1D4ED8",
-                badge_bg: "#EFF4FF",
-                badge_ink: "#1D4ED8",
+                accent: "#111214",
+                badge_bg: "#EDF7F5",
+                badge_ink: "#0F766E",
                 badge_class: "kp-badge-brand",
-                otp_bg: "#F8FAFC",
-                otp_border: "#DBEAFE",
-                otp_ink: "#0F172A",
+                otp_bg: "#F7F6F2",
+                otp_border: "#BCE3DC",
+                otp_ink: "#111214",
                 otp_class: "kp-otp-brand",
-                note_bg: "#F9FAFB",
-                note_border: "#EAECF0",
-                note_ink: "#475467",
+                note_bg: "#F8F7F4",
+                note_border: "#E6E4DD",
+                note_ink: "#4B4D54",
                 note_class: "kp-note-neutral",
             },
             MailTone::Success => TonePalette {
-                accent: "#067647",
-                badge_bg: "#ECFDF3",
-                badge_ink: "#067647",
+                accent: "#157347",
+                badge_bg: "#ECF7F0",
+                badge_ink: "#157347",
                 badge_class: "kp-badge-success",
-                otp_bg: "#F8FAFC",
-                otp_border: "#DBEAFE",
-                otp_ink: "#0F172A",
+                otp_bg: "#F7F6F2",
+                otp_border: "#BCE3DC",
+                otp_ink: "#111214",
                 otp_class: "kp-otp-brand",
-                note_bg: "#F9FAFB",
-                note_border: "#EAECF0",
-                note_ink: "#475467",
+                note_bg: "#F8F7F4",
+                note_border: "#E6E4DD",
+                note_ink: "#4B4D54",
                 note_class: "kp-note-neutral",
             },
             MailTone::Warning => TonePalette {
-                accent: "#B54708",
-                badge_bg: "#FFFAEB",
-                badge_ink: "#B54708",
+                accent: "#A15C07",
+                badge_bg: "#FDF6E9",
+                badge_ink: "#A15C07",
                 badge_class: "kp-badge-warn",
-                otp_bg: "#F8FAFC",
-                otp_border: "#DBEAFE",
-                otp_ink: "#0F172A",
+                otp_bg: "#F7F6F2",
+                otp_border: "#BCE3DC",
+                otp_ink: "#111214",
                 otp_class: "kp-otp-brand",
-                note_bg: "#FFFAEB",
-                note_border: "#FEDF89",
-                note_ink: "#B54708",
+                note_bg: "#FDF6E9",
+                note_border: "#F3D9A4",
+                note_ink: "#A15C07",
                 note_class: "kp-note-warn",
             },
             MailTone::Danger => TonePalette {
                 accent: "#B42318",
-                badge_bg: "#FEF3F2",
+                badge_bg: "#FEF2F2",
                 badge_ink: "#B42318",
                 badge_class: "kp-badge-danger",
-                otp_bg: "#FEF3F2",
+                otp_bg: "#FEF2F2",
                 otp_border: "#FECACA",
                 otp_ink: "#B42318",
                 otp_class: "kp-otp-danger",
-                note_bg: "#FEF3F2",
+                note_bg: "#FEF2F2",
                 note_border: "#FECACA",
                 note_ink: "#B42318",
                 note_class: "kp-note-danger",
@@ -915,9 +915,9 @@ fn render_html(spec: &EmailSpec) -> String {
                 r#"<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;">
   <tr>
     <td class="kp-otp {otp_class}" style="background-color:{otp_bg};border:1px solid {otp_border};border-radius:12px;padding:20px 16px;text-align:center;">
-      <div class="kp-otp-sub" style="font-size:12px;font-weight:600;color:#667085;margin:0 0 10px;">{label}</div>
+      <div class="kp-otp-sub" style="font-size:12px;font-weight:600;color:#63646B;margin:0 0 10px;">{label}</div>
       <div class="kp-otp-code" style="font-size:34px;line-height:1.2;font-weight:700;letter-spacing:8px;padding-left:8px;font-family:'SF Mono','JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:{otp_ink};">{code}</div>
-      <div class="kp-otp-sub" style="font-size:12px;color:#667085;margin:10px 0 0;">有效期 {minutes} 分钟 · 单次有效 · 请勿转发给任何人</div>
+      <div class="kp-otp-sub" style="font-size:12px;color:#63646B;margin:10px 0 0;">有效期 {minutes} 分钟 · 单次有效 · 请勿转发给任何人</div>
     </td>
   </tr>
 </table>"#,
@@ -939,7 +939,7 @@ fn render_html(spec: &EmailSpec) -> String {
         .enumerate()
         .map(|(idx, row)| {
             let border_style = if idx + 1 < row_count {
-                "border-bottom:1px solid #EAECF0;"
+                "border-bottom:1px solid #ECEAE3;"
             } else {
                 ""
             };
@@ -955,8 +955,8 @@ fn render_html(spec: &EmailSpec) -> String {
             };
             format!(
                 "<tr>\
-                 <td{row_class} style=\"padding:10px 12px 10px 0;font-size:13px;line-height:1.5;color:#667085;white-space:nowrap;vertical-align:top;{border_style}\"><span class=\"kp-meta-k\">{label}</span></td>\
-                 <td{row_class} style=\"padding:10px 0;font-size:13px;line-height:1.5;font-weight:500;color:#101828;text-align:right;word-break:break-word;vertical-align:top;{mono_font}{border_style}\"><span class=\"kp-meta-v\">{val}</span></td>\
+                 <td{row_class} style=\"padding:10px 12px 10px 0;font-size:13px;line-height:1.5;color:#63646B;white-space:nowrap;vertical-align:top;{border_style}\"><span class=\"kp-meta-k\">{label}</span></td>\
+                 <td{row_class} style=\"padding:10px 0;font-size:13px;line-height:1.5;font-weight:500;color:#111214;text-align:right;word-break:break-word;vertical-align:top;{mono_font}{border_style}\"><span class=\"kp-meta-v\">{val}</span></td>\
                  </tr>",
                 label = escape_html(row.label),
                 val = escape_html(&row.value),
@@ -982,50 +982,50 @@ fn render_html(spec: &EmailSpec) -> String {
       .kp-otp-code {{ font-size: 28px !important; letter-spacing: 6px !important; padding-left: 6px !important; }}
     }}
     @media (prefers-color-scheme: dark) {{
-      .kp-bg {{ background-color: #0E1116 !important; }}
-      .kp-card {{ background-color: #161B22 !important; border-color: #272E3B !important; }}
-      .kp-head {{ border-bottom-color: #272E3B !important; }}
-      .kp-logo {{ background-color: #1D4ED8 !important; color: #FFFFFF !important; }}
-      .kp-wordmark, .kp-title, .kp-meta-v {{ color: #F0F6FC !important; }}
-      .kp-lead, .kp-meta-k, .kp-otp-sub, .kp-footer {{ color: #8B949E !important; }}
-      .kp-meta {{ background-color: #0E1116 !important; border-color: #272E3B !important; }}
-      .kp-meta-row {{ border-bottom-color: #272E3B !important; }}
-      .kp-otp-brand {{ background-color: #0E1629 !important; border-color: #1E3A8A !important; }}
-      .kp-otp-brand .kp-otp-code {{ color: #93C5FD !important; }}
+      .kp-bg {{ background-color: #09090B !important; }}
+      .kp-card {{ background-color: #151619 !important; border-color: #26272C !important; }}
+      .kp-head {{ border-bottom-color: #26272C !important; }}
+      .kp-logo {{ background-color: #F4F2EC !important; color: #09090B !important; }}
+      .kp-wordmark, .kp-title, .kp-meta-v {{ color: #F4F2EC !important; }}
+      .kp-lead, .kp-meta-k, .kp-otp-sub, .kp-footer {{ color: #A1A1AA !important; }}
+      .kp-meta {{ background-color: #101113 !important; border-color: #26272C !important; }}
+      .kp-meta-row {{ border-bottom-color: #26272C !important; }}
+      .kp-otp-brand {{ background-color: #101214 !important; border-color: #264640 !important; }}
+      .kp-otp-brand .kp-otp-code {{ color: #F4F2EC !important; }}
       .kp-otp-danger {{ background-color: #2A1215 !important; border-color: #7F1D1D !important; }}
       .kp-otp-danger .kp-otp-code {{ color: #FCA5A5 !important; }}
-      .kp-badge-brand {{ background-color: #172554 !important; color: #93C5FD !important; }}
-      .kp-badge-success {{ background-color: #052E16 !important; color: #6EE7B7 !important; }}
-      .kp-badge-warn {{ background-color: #3B2305 !important; color: #FCD34D !important; }}
-      .kp-badge-danger {{ background-color: #3F1114 !important; color: #FCA5A5 !important; }}
-      .kp-note-neutral {{ background-color: #0E1116 !important; border-color: #272E3B !important; color: #A6B0C2 !important; }}
-      .kp-note-warn {{ background-color: #2B1A06 !important; border-color: #78350F !important; color: #FDE68A !important; }}
-      .kp-note-danger {{ background-color: #2A1215 !important; border-color: #7F1D1D !important; color: #FECACA !important; }}
+      .kp-badge-brand {{ background-color: #132623 !important; color: #7CE0CA !important; }}
+      .kp-badge-success {{ background-color: #0F261A !important; color: #6EE7B7 !important; }}
+      .kp-badge-warn {{ background-color: #2B1F0B !important; color: #FCD34D !important; }}
+      .kp-badge-danger {{ background-color: #2B1214 !important; color: #FCA5A5 !important; }}
+      .kp-note-neutral {{ background-color: #101113 !important; border-color: #26272C !important; color: #A1A1AA !important; }}
+      .kp-note-warn {{ background-color: #2B1F0B !important; border-color: #78350F !important; color: #FDE68A !important; }}
+      .kp-note-danger {{ background-color: #2B1214 !important; border-color: #7F1D1D !important; color: #FECACA !important; }}
     }}
   </style>
 </head>
-<body class="kp-bg" style="margin:0;padding:0;background-color:#F6F7F9;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans SC','Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+<body class="kp-bg" style="margin:0;padding:0;background-color:#F5F4F0;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans SC','Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">{preheader}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
-  <table role="presentation" class="kp-bg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F6F7F9;">
+  <table role="presentation" class="kp-bg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F5F4F0;">
     <tr>
       <td class="kp-outer" align="center" style="padding:36px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
           <tr>
-            <td class="kp-card" style="background-color:#FFFFFF;border:1px solid #E4E7EC;border-radius:14px;overflow:hidden;">
+            <td class="kp-card" style="background-color:#FFFFFF;border:1px solid #E3E1DA;border-radius:14px;overflow:hidden;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td style="height:3px;line-height:3px;font-size:1px;background-color:{accent};">&nbsp;</td>
                 </tr>
                 <tr>
-                  <td class="kp-head" style="padding:20px 28px;border-bottom:1px solid #EAECF0;">
+                  <td class="kp-head" style="padding:20px 28px;border-bottom:1px solid #ECEAE3;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                       <tr>
                         <td align="left" style="vertical-align:middle;">
                           <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                             <tr>
-                              <td class="kp-logo" style="width:28px;height:28px;background-color:#0B0D11;border-radius:7px;color:#FFFFFF;font-size:15px;font-weight:700;line-height:28px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">K</td>
+                              <td class="kp-logo" style="width:28px;height:28px;background-color:#111214;border-radius:7px;color:#F4F2EC;font-size:15px;font-weight:700;line-height:28px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">K</td>
                               <td style="width:10px;">&nbsp;</td>
-                              <td class="kp-wordmark" style="font-size:16px;font-weight:700;color:#101828;letter-spacing:-0.02em;line-height:1;">KuroPass</td>
+                              <td class="kp-wordmark" style="font-size:16px;font-weight:700;color:#111214;letter-spacing:-0.02em;line-height:1;">KuroPass</td>
                             </tr>
                           </table>
                         </td>
@@ -1038,10 +1038,10 @@ fn render_html(spec: &EmailSpec) -> String {
                 </tr>
                 <tr>
                   <td class="kp-body" style="padding:28px 28px 26px;">
-                    <h1 class="kp-title" style="margin:0 0 8px;font-size:20px;line-height:1.35;font-weight:700;color:#101828;letter-spacing:-0.015em;">{title}</h1>
-                    <p class="kp-lead" style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#475467;">{lead}</p>
+                    <h1 class="kp-title" style="margin:0 0 8px;font-size:20px;line-height:1.35;font-weight:700;color:#111214;letter-spacing:-0.015em;">{title}</h1>
+                    <p class="kp-lead" style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#4B4D54;">{lead}</p>
                     {otp_html}
-                    <table role="presentation" class="kp-meta" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F9FAFB;border:1px solid #EAECF0;border-radius:10px;margin:0 0 20px;">
+                    <table role="presentation" class="kp-meta" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F8F7F4;border:1px solid #E6E4DD;border-radius:10px;margin:0 0 20px;">
                       <tr>
                         <td style="padding:4px 18px;">
                           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -1061,7 +1061,7 @@ fn render_html(spec: &EmailSpec) -> String {
             </td>
           </tr>
           <tr>
-            <td class="kp-footer" style="padding:18px 12px 0;text-align:center;font-size:12px;line-height:1.6;color:#98A2B3;">
+            <td class="kp-footer" style="padding:18px 12px 0;text-align:center;font-size:12px;line-height:1.6;color:#8A8A8E;">
               <div>KuroPass · 零知识同步中继 (sync.kuropass.com)</div>
               <div>服务端仅存储端到端密文，所有系统邮件均不包含主密码或明文条目。</div>
             </td>
@@ -1292,7 +1292,9 @@ mod tests {
             },
         );
         assert!(reg.text.contains("验证码: 654321"));
-        assert!(reg.html.contains("#1D4ED8"));
+        assert!(reg.html.contains("#0F766E"));
+        assert!(!reg.html.contains("#1D4ED8"));
+        assert!(!reg.html.contains("#3B82F6"));
 
         let reset = render_event(
             &cfg,

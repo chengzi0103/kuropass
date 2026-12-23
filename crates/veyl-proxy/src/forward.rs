@@ -31,23 +31,43 @@ pub async fn serve_proxy_with_connect(
     state: Arc<ProxyState>,
     app: Router,
 ) -> std::io::Result<()> {
+    let (_tx, rx) = tokio::sync::oneshot::channel();
+    serve_proxy_with_connect_shutdown(listener, state, app, rx).await
+}
+
+/// Serves the combined proxy until `shutdown` resolves or the sender is dropped.
+pub async fn serve_proxy_with_connect_shutdown(
+    listener: TcpListener,
+    state: Arc<ProxyState>,
+    app: Router,
+    mut shutdown: tokio::sync::oneshot::Receiver<()>,
+) -> std::io::Result<()> {
     ensure_rustls_provider();
     loop {
-        let (stream, _) = listener.accept().await?;
-        let st = state.clone();
-        let router = app.clone();
-        tokio::spawn(async move {
-            let io = TokioIo::new(stream);
-            let svc = service_fn(move |req| {
-                dispatch_connection_request(req, st.clone(), router.clone())
-            });
-            let _ = http1::Builder::new()
-                .preserve_header_case(true)
-                .serve_connection(io, svc)
-                .with_upgrades()
-                .await;
-        });
+        tokio::select! {
+            biased;
+            _ = &mut shutdown => break,
+            res = listener.accept() => {
+                let (stream, _) = res?;
+                spawn_proxy_connection(stream, state.clone(), app.clone());
+            }
+        }
     }
+    Ok(())
+}
+
+fn spawn_proxy_connection(stream: TcpStream, state: Arc<ProxyState>, app: Router) {
+    tokio::spawn(async move {
+        let io = TokioIo::new(stream);
+        let svc = service_fn(move |req| {
+            dispatch_connection_request(req, state.clone(), app.clone())
+        });
+        let _ = http1::Builder::new()
+            .preserve_header_case(true)
+            .serve_connection(io, svc)
+            .with_upgrades()
+            .await;
+    });
 }
 
 async fn dispatch_connection_request(
@@ -624,6 +644,7 @@ mod tests {
                 route_alias: "stripe_tls".into(),
                 item_id: "item-stripe-tls".into(),
                 title: "Stripe TLS".into(),
+                project: None,
                 env: "dev".into(),
                 inject_mode: InjectMode::Header,
                 header_name: Some("Authorization".into()),
@@ -728,6 +749,7 @@ mod tests {
                 route_alias: "stripe_prod".into(),
                 item_id: "item-stripe".into(),
                 title: "Stripe Prod".into(),
+                project: None,
                 env: "prod".into(),
                 inject_mode: InjectMode::Header,
                 header_name: Some("Authorization".into()),
@@ -792,6 +814,7 @@ mod tests {
                 route_alias: "local_api".into(),
                 item_id: "item-local".into(),
                 title: "Local API".into(),
+                project: None,
                 env: "dev".into(),
                 inject_mode: InjectMode::Header,
                 header_name: Some("Authorization".into()),
@@ -821,6 +844,7 @@ mod tests {
                 route_alias: "openai_api".into(),
                 item_id: "item-openai".into(),
                 title: "OpenAI API".into(),
+                project: None,
                 env: "dev".into(),
                 inject_mode: InjectMode::Header,
                 header_name: Some("Authorization".into()),

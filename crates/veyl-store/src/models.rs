@@ -494,6 +494,21 @@ impl ItemPayload {
         raw.map(str::trim).filter(|s| !s.is_empty())
     }
 
+    pub fn effective_project(&self) -> Option<String> {
+        if let Some(proj) = self.explicit_project() {
+            return Some(proj.to_string());
+        }
+        self.git_repos()
+            .first()
+            .and_then(|g| {
+                let trimmed = g.repo_id.trim().trim_end_matches('/');
+                let trimmed = trimmed.strip_suffix(".git").unwrap_or(trimmed);
+                trimmed.rsplit('/').next()
+            })
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string)
+    }
     pub fn attachments(&self) -> &[FileAttachment] {
         match self {
             ItemPayload::Login(p) => &p.attachments,
@@ -507,6 +522,18 @@ impl ItemPayload {
         }
     }
 
+    pub fn attachments_mut(&mut self) -> &mut Vec<FileAttachment> {
+        match self {
+            ItemPayload::Login(p) => &mut p.attachments,
+            ItemPayload::Passkey(p) => &mut p.attachments,
+            ItemPayload::ApiSecret(p) => &mut p.attachments,
+            ItemPayload::OauthCredential(p) => &mut p.attachments,
+            ItemPayload::EnvBundle(p) => &mut p.attachments,
+            ItemPayload::SshKey(p) => &mut p.attachments,
+            ItemPayload::SecureNote(p) => &mut p.attachments,
+            ItemPayload::SecureFile(p) => &mut p.attachments,
+        }
+    }
     pub fn all_attachments(&self) -> Vec<&FileAttachment> {
         let mut out = Vec::new();
         if let ItemPayload::SecureFile(sf) = self {
@@ -612,6 +639,15 @@ fn default_snapshot_immutable() -> bool {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ShareBlobEntry {
+    pub blob_id: String,
+    pub file_name: String,
+    #[serde(default = "default_mime_type")]
+    pub mime_type: String,
+    pub data_b64: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ShareBundle {
     pub version: u16,
     #[serde(default = "default_share_scope")]
@@ -626,6 +662,8 @@ pub struct ShareBundle {
     #[serde(default = "default_snapshot_immutable")]
     pub snapshot_immutable: bool,
     pub items: Vec<ItemPayload>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blobs: Vec<ShareBlobEntry>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -725,6 +763,10 @@ pub struct DirectSharePreview {
     pub items: Vec<ShareItemPreview>,
     pub env_vars: Vec<String>,
     pub allowed_hosts: Vec<String>,
+    #[serde(default)]
+    pub file_count: usize,
+    #[serde(default)]
+    pub file_names: Vec<String>,
     pub has_higher_trust_conflict: bool,
     pub warning: Option<String>,
 }

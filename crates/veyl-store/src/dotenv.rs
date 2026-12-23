@@ -29,10 +29,28 @@ pub fn parse_and_classify_dotenv(
     env_name: &str,
     repo_id: Option<&str>,
 ) -> ClassifiedEnv {
+    parse_and_classify_dotenv_with_project(content, env_name, repo_id, None)
+}
+
+/// Parses a `.env` document and attaches explicit or repo-derived `project` metadata.
+pub fn parse_and_classify_dotenv_with_project(
+    content: &str,
+    env_name: &str,
+    repo_id: Option<&str>,
+    project: Option<&str>,
+) -> ClassifiedEnv {
     let mut api_secrets = Vec::new();
     let mut bundle_entries = Vec::new();
 
-    let git_repos = normalize_repo_id(repo_id)
+    let norm_repo = normalize_repo_id(repo_id);
+    let explicit_proj = project.map(str::trim).filter(|s| !s.is_empty());
+    let repo_tail = norm_repo
+        .as_deref()
+        .and_then(|r| r.rsplit('/').next())
+        .filter(|s| !s.is_empty());
+    let effective_proj_owned = explicit_proj.or(repo_tail).map(ToString::to_string);
+
+    let git_repos = norm_repo
         .map(|r| {
             vec![GitRepoBinding {
                 repo_id: r,
@@ -59,7 +77,13 @@ pub fn parse_and_classify_dotenv(
         }
         let value = parse_dotenv_value(v_raw);
 
-        if let Some(secret) = classify_api_secret(&key, &value, env_name, &git_repos) {
+        if let Some(secret) = classify_api_secret(
+            &key,
+            &value,
+            env_name,
+            &git_repos,
+            effective_proj_owned.as_deref(),
+        ) {
             api_secrets.push(secret);
         } else {
             let secret = is_likely_secret(&key, &value);
@@ -82,8 +106,35 @@ pub fn import_dotenv_into_vault(
     repo_id: Option<&str>,
     default_project_name: &str,
 ) -> Result<ImportDotenvResult, StoreError> {
+    import_dotenv_for_project(
+        store,
+        vault_id,
+        content,
+        env_name,
+        repo_id,
+        None,
+        default_project_name,
+    )
+}
+
+/// Parses and idempotently upserts classified `.env` secrets and bundle variables for a specific project.
+pub fn import_dotenv_for_project(
+    store: &mut VaultStore,
+    vault_id: &str,
+    content: &str,
+    env_name: &str,
+    repo_id: Option<&str>,
+    project_name: Option<&str>,
+    default_project_name: &str,
+) -> Result<ImportDotenvResult, StoreError> {
     let norm_repo = normalize_repo_id(repo_id);
-    let classified = parse_and_classify_dotenv(content, env_name, norm_repo.as_deref());
+    let explicit_project = project_name.map(str::trim).filter(|s| !s.is_empty());
+    let classified = parse_and_classify_dotenv_with_project(
+        content,
+        env_name,
+        norm_repo.as_deref(),
+        explicit_project,
+    );
     let existing = store.all_unlocked_items()?;
 
     let mut secret_summaries = Vec::with_capacity(classified.api_secrets.len());
@@ -91,9 +142,19 @@ pub fn import_dotenv_into_vault(
         let existing_id = existing.iter().find_map(|(id, v_id, _, payload)| {
             if v_id == vault_id {
                 if let ItemPayload::ApiSecret(cur) = payload {
+                    let project_matches = if norm_repo.is_some() {
+                        true
+                    } else {
+                        match (cur.project.as_deref(), sec.project.as_deref()) {
+                            (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+                            (None, None) => true,
+                            _ => false,
+                        }
+                    };
                     if cur.env == sec.env
                         && cur.env_var == sec.env_var
                         && repo_binding_matches(&cur.git_repos, norm_repo.as_deref())
+                        && project_matches
                     {
                         return Some(id.clone());
                     }
@@ -113,12 +174,16 @@ pub fn import_dotenv_into_vault(
 
     let bundle_count = classified.bundle_entries.len();
     if bundle_count > 0 {
-        let project_name = norm_repo
-            .as_deref()
-            .and_then(|r| r.rsplit('/').next())
-            .filter(|s| !s.is_empty())
-            .unwrap_or(default_project_name)
-            .to_string();
+        let project_name = explicit_project
+            .map(ToString::to_string)
+            .or_else(|| {
+                norm_repo
+                    .as_deref()
+                    .and_then(|r| r.rsplit('/').next())
+                    .filter(|s| !s.is_empty())
+                    .map(ToString::to_string)
+            })
+            .unwrap_or_else(|| default_project_name.to_string());
         let bundle_title = format!("{project_name} ({env_name})");
         let git_repos = norm_repo
             .as_deref()
@@ -313,11 +378,13 @@ fn classify_api_secret(
     value: &str,
     env_name: &str,
     git_repos: &[GitRepoBinding],
+    project: Option<&str>,
 ) -> Option<ApiSecretPayload> {
     if value.is_empty() {
         return None;
     }
 
+    let project = project.map(ToString::to_string);
     let base_rules = vec![PolicyRule {
         methods: vec!["GET".into(), "HEAD".into(), "POST".into()],
         path_prefix: "/".into(),
@@ -329,8 +396,8 @@ fn classify_api_secret(
     if value.starts_with("sk-ant-") {
         return Some(ApiSecretPayload {
             attachments: Vec::new(),
-            project: None,
             title: format!("Anthropic ({key})"),
+            project,
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "anthropic".into()],
             value: value.to_string(),
@@ -352,8 +419,8 @@ fn classify_api_secret(
     if value.starts_with("sk_live_") || value.starts_with("rk_live_") {
         return Some(ApiSecretPayload {
             attachments: Vec::new(),
-            project: None,
             title: format!("Stripe Live ({key})"),
+            project,
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "stripe".into()],
             value: value.to_string(),
@@ -390,8 +457,8 @@ fn classify_api_secret(
     if value.starts_with("sk_test_") || value.starts_with("rk_test_") {
         return Some(ApiSecretPayload {
             attachments: Vec::new(),
-            project: None,
             title: format!("Stripe Test ({key})"),
+            project,
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "stripe".into()],
             value: value.to_string(),
@@ -413,8 +480,8 @@ fn classify_api_secret(
     if value.starts_with("sk-proj-") || value.starts_with("sk-") {
         return Some(ApiSecretPayload {
             attachments: Vec::new(),
-            project: None,
             title: format!("OpenAI ({key})"),
+            project,
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "openai".into()],
             value: value.to_string(),
@@ -440,8 +507,8 @@ fn classify_api_secret(
     {
         return Some(ApiSecretPayload {
             attachments: Vec::new(),
-            project: None,
             title: format!("GitHub Token ({key})"),
+            project,
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "github".into()],
             value: value.to_string(),
@@ -463,8 +530,8 @@ fn classify_api_secret(
     if value.starts_with("AKIA") && value.len() >= 16 {
         return Some(ApiSecretPayload {
             attachments: Vec::new(),
-            project: None,
             title: format!("AWS IAM ({key})"),
+            project,
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "aws".into()],
             value: value.to_string(),
@@ -492,8 +559,8 @@ fn classify_api_secret(
     if value.starts_with("xoxb-") || value.starts_with("xoxp-") {
         return Some(ApiSecretPayload {
             attachments: Vec::new(),
-            project: None,
             title: format!("Slack Token ({key})"),
+            project,
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "slack".into()],
             value: value.to_string(),
@@ -515,8 +582,8 @@ fn classify_api_secret(
     if value.starts_with("re_") && key.to_ascii_uppercase().contains("RESEND") {
         return Some(ApiSecretPayload {
             attachments: Vec::new(),
-            project: None,
             title: format!("Resend ({key})"),
+            project,
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "resend".into()],
             value: value.to_string(),
@@ -656,5 +723,58 @@ mod tests {
             })
             .unwrap();
         assert_eq!(sec.value, "sk_test_UpdatedValue");
+        assert_eq!(sec.project.as_deref(), Some("accept-a-payment"));
+    }
+
+    #[test]
+    fn import_dotenv_for_project_separates_repoless_projects() {
+        let dir = tempdir().unwrap();
+        let db_path = dir.path().join("vault.db");
+        let mut store = VaultStore::open(&db_path).unwrap();
+        store
+            .init_account("qa@kuropass.com", "CorrectHorse!2026", "Mac", "macos")
+            .unwrap();
+        let vault_id = store.default_personal_vault_id().unwrap();
+
+        let env_alpha = "OPENAI_API_KEY=sk-proj-alpha111\nPORT=3000\n";
+        let env_beta = "OPENAI_API_KEY=sk-proj-beta222\nPORT=4000\n";
+
+        import_dotenv_for_project(
+            &mut store,
+            &vault_id,
+            env_alpha,
+            "prod",
+            None,
+            Some("project-alpha"),
+            "imported",
+        )
+        .unwrap();
+        import_dotenv_for_project(
+            &mut store,
+            &vault_id,
+            env_beta,
+            "prod",
+            None,
+            Some("project-beta"),
+            "imported",
+        )
+        .unwrap();
+
+        let summaries = store.list_summaries(None, None).unwrap();
+        assert_eq!(summaries.len(), 4);
+        assert_eq!(
+            summaries
+                .iter()
+                .filter(|s| s.project.as_deref() == Some("project-alpha"))
+                .count(),
+            2
+        );
+        assert_eq!(
+            summaries
+                .iter()
+                .filter(|s| s.project.as_deref() == Some("project-beta"))
+                .count(),
+            2
+        );
     }
 }

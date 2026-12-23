@@ -14,16 +14,25 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use clap::{Parser, Subcommand};
 use rand::Rng;
+use veyl_cli::item_ops::{
+    apply_edit_patch, extract_item_field, generate_cli_password, make_api_secret_payload,
+    make_env_bundle_payload, make_login_payload, make_note_payload, make_ssh_key_payload,
+    matches_project_filter, normalize_kind_name, parse_inject_mode, parse_kv_pair,
+    parse_risk_tier, read_ssh_public_key, render_item_json, render_item_text, resolve_item,
+    EditPatch,
+};
+use veyl_cli::mcp_install::{install_mcp_configs, McpClientTarget};
 use veyl_crypto::{
     derive_account_keys, evaluate_password_strength, validate_email, validate_master_password,
     KdfParams,
 };
 use veyl_policy::StreamingRedactor;
 use veyl_store::{
-    canonicalize_git_url, detect_git_workspace, import_dotenv_into_vault, ssh_import,
+    canonicalize_git_url, detect_git_workspace, import_dotenv_for_project, ssh_import,
     AccountSharePubkeyBundle, ApiSecretPayload, GitRepoBinding, InjectMode, ItemPayload,
-    PolicyAction, PolicyRule, ResolvedEnvVar, RiskTier, SyncAccountBundle, SyncApplyResult,
-    SyncItemRecord, SyncVaultRecord, VaultStore,
+    ItemSummary, PolicyAction, PolicyRule, ResolvedEnvVar, RiskTier, SecureFilePayload,
+    SyncAccountBundle, SyncApplyResult, SyncBlobRecord, SyncItemRecord, SyncVaultRecord,
+    VaultStore,
 };
 use zeroize::Zeroizing;
 
@@ -47,6 +56,14 @@ struct Cli {
     /// Path to kuropassd Unix IPC socket (defaults to ~/.kuropass/kuropassd.sock)
     #[arg(long, env = "KUROPASS_SOCK", global = true)]
     sock: Option<PathBuf>,
+
+    /// Local KuroPass App / kuropassd proxy URL for metadata queries & live reload
+    #[arg(long, env = "KUROPASS_PROXY_URL", default_value = "http://127.0.0.1:4789", global = true)]
+    proxy_url: String,
+
+    /// Skip automatic cloud sync after CLI write operations
+    #[arg(long, global = true)]
+    no_sync: bool,
 
     #[command(subcommand)]
     command: Commands,
@@ -104,7 +121,126 @@ enum Commands {
         #[arg(long)]
         email: Option<String>,
     },
-    /// Add an API secret bound to allowed hosts and optional GitHub repository
+    /// Create a new encrypted vault item (login, api-secret, note, env-bundle, ssh-key)
+    Add {
+        #[command(subcommand)]
+        kind: AddCommands,
+    },
+    /// Inspect an encrypted item by ID or title (masked by default; pass --reveal or --field)
+    #[command(visible_alias = "show")]
+    Get {
+        /// Item ID or title (exact or unique substring)
+        id_or_title: String,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        kind: Option<String>,
+        #[arg(long)]
+        env: Option<String>,
+        #[arg(long)]
+        field: Option<String>,
+        #[arg(long)]
+        reveal: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Partially update an existing vault item by ID or title
+    #[command(visible_alias = "update")]
+    Edit {
+        /// Item ID or title (exact or unique substring)
+        id_or_title: String,
+        #[arg(long)]
+        filter_project: Option<String>,
+        #[arg(long)]
+        filter_kind: Option<String>,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        clear_project: bool,
+        #[arg(long)]
+        env: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Option<Vec<String>>,
+        #[arg(long)]
+        clear_tags: bool,
+        #[arg(long = "add-tag")]
+        add_tags: Vec<String>,
+        #[arg(long = "remove-tag")]
+        remove_tags: Vec<String>,
+        #[arg(long)]
+        notes: Option<String>,
+        #[arg(long)]
+        clear_notes: bool,
+        #[arg(long)]
+        username: Option<String>,
+        #[arg(long, visible_alias = "pw")]
+        login_password: Option<String>,
+        #[arg(long)]
+        generate: bool,
+        #[arg(long, default_value_t = 20)]
+        length: usize,
+        #[arg(long)]
+        no_symbols: bool,
+        #[arg(long = "url")]
+        urls: Option<Vec<String>>,
+        #[arg(long = "add-url")]
+        add_urls: Vec<String>,
+        #[arg(long)]
+        clear_urls: bool,
+        #[arg(long)]
+        totp: Option<String>,
+        #[arg(long)]
+        clear_totp: bool,
+        #[arg(long)]
+        value: Option<String>,
+        #[arg(long)]
+        env_var: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        hosts: Option<Vec<String>>,
+        #[arg(long = "add-host")]
+        add_hosts: Vec<String>,
+        #[arg(long = "remove-host")]
+        remove_hosts: Vec<String>,
+        #[arg(long)]
+        header_name: Option<String>,
+        #[arg(long)]
+        header_prefix: Option<String>,
+        #[arg(long)]
+        inject_mode: Option<String>,
+        #[arg(long)]
+        repo: Option<String>,
+        #[arg(long)]
+        clear_repos: bool,
+        #[arg(long)]
+        risk_tier: Option<String>,
+        #[arg(long)]
+        content: Option<String>,
+        #[arg(long)]
+        content_file: Option<PathBuf>,
+        #[arg(long = "set")]
+        set_secrets: Vec<String>,
+        #[arg(long = "set-public")]
+        set_public: Vec<String>,
+        #[arg(long = "unset")]
+        unset: Vec<String>,
+        #[arg(long)]
+        private_key_file: Option<PathBuf>,
+        #[arg(long)]
+        public_key_file: Option<PathBuf>,
+        #[arg(long)]
+        public_key: Option<String>,
+        #[arg(long)]
+        algorithm: Option<String>,
+        #[arg(long)]
+        passphrase: Option<String>,
+        #[arg(long)]
+        clear_passphrase: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Add an API secret bound to allowed hosts and optional project/GitHub repository
     AddSecret {
         #[arg(long)]
         title: String,
@@ -115,6 +251,8 @@ enum Commands {
         #[arg(long, value_delimiter = ',')]
         hosts: Vec<String>,
         #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
         repo: Option<String>,
         #[arg(long, default_value = "dev")]
         env: String,
@@ -122,6 +260,8 @@ enum Commands {
     /// Import and auto-classify a .env file into encrypted api_secret and env_bundle items
     ImportEnv {
         path: PathBuf,
+        #[arg(long)]
+        project: Option<String>,
         #[arg(long)]
         repo: Option<String>,
         #[arg(long, default_value = "dev")]
@@ -151,7 +291,28 @@ enum Commands {
         #[arg(long)]
         query: Option<String>,
         #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        kind: Option<String>,
+        #[arg(long)]
         env: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List projects and their secret/file counts (zero plaintext values)
+    Projects {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Manage projects: create/import env, list projects, inspect items, or share a project
+    Project {
+        #[command(subcommand)]
+        action: ProjectCommands,
+    },
+    /// Manage E2EE encrypted file storage & attachments (10 MB/file, 50 MB total)
+    File {
+        #[command(subcommand)]
+        action: FileCommands,
     },
     /// TOFU-pin a local Git repository or Git Worktree so `kuropass run` / `kuropass hook` auto-loads secrets
     Trust {
@@ -174,8 +335,6 @@ enum Commands {
         proxy_connect: bool,
         #[arg(long)]
         dir: Option<PathBuf>,
-        #[arg(long, env = "KUROPASS_PROXY_URL", default_value = "http://127.0.0.1:4789")]
-        proxy_url: String,
         #[arg(last = true, required = true)]
         cmd: Vec<String>,
     },
@@ -191,8 +350,6 @@ enum Commands {
         env: Option<String>,
         #[arg(long)]
         proxy_connect: bool,
-        #[arg(long, env = "KUROPASS_PROXY_URL", default_value = "http://127.0.0.1:4789")]
-        proxy_url: String,
     },
     /// Manage the Local Proxy Root CA and inspect live HTTPS CONNECT proxy status
     Proxy {
@@ -212,11 +369,18 @@ enum Commands {
     },
     /// Run native zero-plaintext Model Context Protocol (MCP) server over stdio
     Mcp {
-        #[arg(long, default_value = "http://127.0.0.1:4789")]
-        proxy_url: String,
         /// Run standalone in-process MCP server (requires --password or KUROPASS_MASTER_PASSWORD)
         #[arg(long)]
         standalone: bool,
+    },
+    /// Install or print MCP client config for Claude Desktop, Cursor, Codex, or Antigravity
+    InstallMcp {
+        #[arg(long, value_enum, default_value_t = McpClientTarget::Print)]
+        client: McpClientTarget,
+        #[arg(long)]
+        bin: Option<PathBuf>,
+        #[arg(long)]
+        dry_run: bool,
     },
     /// Unlock kuropassd in memory (auto-starts daemon if stopped) so MCP & shell hooks work without prompts
     Unlock {
@@ -277,11 +441,258 @@ enum DaemonCommands {
 }
 
 #[derive(Subcommand)]
-enum ShareCommands {
-    /// Export item(s) or repo secrets to an offline E2EE .kuroshare file
-    Export {
+enum AddCommands {
+    /// Add a website/app login item (supports optional TOTP & strong password generation)
+    Login {
+        #[arg(long)]
+        title: String,
+        #[arg(long, default_value = "")]
+        username: String,
+        #[arg(long, visible_alias = "pw")]
+        login_password: Option<String>,
+        #[arg(long)]
+        generate: bool,
+        #[arg(long, default_value_t = 20)]
+        length: usize,
+        #[arg(long)]
+        no_symbols: bool,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long = "url")]
+        urls: Vec<String>,
+        #[arg(long)]
+        totp: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long)]
+        notes: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Add an API secret bound to allowed hosts and optional project/GitHub repo
+    #[command(visible_alias = "secret")]
+    ApiSecret {
+        #[arg(long)]
+        title: String,
+        #[arg(long)]
+        env_var: String,
+        #[arg(long)]
+        value: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        hosts: Vec<String>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long, default_value = "dev")]
+        env: String,
         #[arg(long)]
         repo: Option<String>,
+        #[arg(long, default_value = "header")]
+        inject_mode: String,
+        #[arg(long)]
+        header_name: Option<String>,
+        #[arg(long)]
+        header_prefix: Option<String>,
+        #[arg(long, default_value = "medium")]
+        risk_tier: String,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Add an encrypted secure note (markdown text)
+    #[command(visible_alias = "secure-note")]
+    Note {
+        #[arg(long)]
+        title: String,
+        #[arg(long)]
+        content: Option<String>,
+        #[arg(long)]
+        content_file: Option<PathBuf>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Add a project environment variable bundle (.env equivalent)
+    #[command(visible_alias = "env")]
+    EnvBundle {
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long)]
+        project: String,
+        #[arg(long, default_value = "dev")]
+        env: String,
+        #[arg(long)]
+        repo: Option<String>,
+        #[arg(long = "set")]
+        set_secrets: Vec<String>,
+        #[arg(long = "set-public")]
+        set_public: Vec<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Add an encrypted SSH keypair from local key file(s)
+    #[command(visible_alias = "ssh")]
+    SshKey {
+        #[arg(long)]
+        title: String,
+        #[arg(long)]
+        private_key_file: PathBuf,
+        #[arg(long)]
+        public_key_file: Option<PathBuf>,
+        #[arg(long)]
+        public_key: Option<String>,
+        #[arg(long)]
+        algorithm: Option<String>,
+        #[arg(long)]
+        passphrase: Option<String>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum FileCommands {
+    /// Show encrypted file storage quota and usage (bytes & file count)
+    Usage {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Encrypt and store a local file as a standalone secure_file item
+    Add {
+        path: PathBuf,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        env: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long)]
+        notes: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List secure_file items and items with encrypted attachments (metadata only)
+    List {
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        query: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decrypt and export a secure_file (by item_id or blob_id) to disk
+    Export {
+        id: String,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Encrypt and attach a local file to an existing vault item
+    Attach {
+        item_id: String,
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Remove an encrypted attachment from an item and reclaim blob quota
+    Detach {
+        item_id: String,
+        blob_id: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Delete a vault item and clean up any orphaned encrypted file blobs
+    Rm {
+        item_id: String,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum ProjectCommands {
+    /// Create a project env bundle or import a .env file into a project
+    Create {
+        name: String,
+        #[arg(long, default_value = "dev")]
+        env: String,
+        #[arg(long)]
+        repo: Option<String>,
+        #[arg(long)]
+        env_file: Option<PathBuf>,
+        #[arg(long = "set")]
+        set_secrets: Vec<String>,
+        #[arg(long = "set-public")]
+        set_public: Vec<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List all projects with item counts and credential kinds (metadata only)
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show all credentials and files inside a project (metadata only)
+    Show {
+        name: String,
+        #[arg(long)]
+        env: Option<String>,
+        #[arg(long)]
+        kind: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Share all credentials, env vars, and encrypted files of a project (`--to`, `--out`, or `--drop`)
+    Share {
+        name: String,
+        #[arg(long, conflicts_with_all = ["out", "drop"])]
+        to: Option<String>,
+        #[arg(long, conflicts_with_all = ["to", "drop"])]
+        out: Option<PathBuf>,
+        #[arg(long, conflicts_with_all = ["to", "out"])]
+        drop: bool,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long)]
+        ttl_hours: Option<u64>,
+        #[arg(long, default_value_t = 86400)]
+        ttl_sec: i64,
+        #[arg(long, default_value_t = 1)]
+        max_claims: i64,
+        #[arg(long)]
+        share_key: Option<String>,
+        #[arg(long)]
+        no_share_key: bool,
+        #[arg(long)]
+        relay: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+
+#[derive(Subcommand)]
+enum ShareCommands {
+    /// Export item(s), project, or repo secrets & encrypted files to an offline E2EE .kuroshare file
+    Export {
+        #[arg(long, conflicts_with = "project")]
+        repo: Option<String>,
+        #[arg(long, conflicts_with = "repo")]
+        project: Option<String>,
         #[arg(long = "item")]
         item_ids: Vec<String>,
         #[arg(long)]
@@ -308,12 +719,14 @@ enum ShareCommands {
         #[arg(long)]
         json: bool,
     },
-    /// End-to-end encrypt and send item(s) or repo secrets directly to another KuroPass user by email
+    /// End-to-end encrypt and send item(s), project, or repo secrets & files directly to another KuroPass user by email
     Send {
         #[arg(long)]
         to: String,
-        #[arg(long)]
+        #[arg(long, conflicts_with = "project")]
         repo: Option<String>,
+        #[arg(long, conflicts_with = "repo")]
+        project: Option<String>,
         #[arg(long = "item")]
         item_ids: Vec<String>,
         #[arg(long)]
@@ -354,8 +767,10 @@ enum ShareCommands {
     },
     /// Create a zero-knowledge relay encrypted share link (fragment key & access key stay out-of-band!)
     Drop {
-        #[arg(long)]
+        #[arg(long, conflicts_with = "project")]
         repo: Option<String>,
+        #[arg(long, conflicts_with = "repo")]
+        project: Option<String>,
         #[arg(long = "item")]
         item_ids: Vec<String>,
         #[arg(long)]
@@ -412,14 +827,12 @@ enum ProxyCommands {
         ca_dir: Option<PathBuf>,
     },
     /// Inspect running kuropassd proxy routes, allowed_hosts, and CONNECT metrics
-    Status {
-        #[arg(long, env = "KUROPASS_PROXY_URL", default_value = "http://127.0.0.1:4789")]
-        proxy_url: String,
-    },
+    Status,
 }
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    let clean_proxy = cli.proxy_url.trim().trim_end_matches('/').to_string();
     let db_path = cli
         .db
         .clone()
@@ -428,6 +841,66 @@ fn main() -> Result<()> {
         .sock
         .clone()
         .unwrap_or_else(veyl_cli::daemon_ipc::default_sock_path);
+
+    let can_use_daemon_metadata = cli.db.is_none() && cli.password.is_none();
+    if can_use_daemon_metadata {
+        match &cli.command {
+            Commands::List {
+                query,
+                project,
+                kind,
+                env,
+                json,
+            } => {
+                if try_daemon_list(
+                    &clean_proxy,
+                    query.as_deref(),
+                    project.as_deref(),
+                    kind.as_deref(),
+                    env.as_deref(),
+                    *json,
+                )? {
+                    return Ok(());
+                }
+            }
+            Commands::Projects { json }
+            | Commands::Project {
+                action: ProjectCommands::List { json },
+            } => {
+                if try_daemon_projects(&clean_proxy, *json)? {
+                    return Ok(());
+                }
+            }
+            Commands::Project {
+                action:
+                    ProjectCommands::Show {
+                        name,
+                        env,
+                        kind,
+                        json,
+                    },
+            } => {
+                if try_daemon_list(
+                    &clean_proxy,
+                    None,
+                    Some(name.as_str()),
+                    kind.as_deref(),
+                    env.as_deref(),
+                    *json,
+                )? {
+                    return Ok(());
+                }
+            }
+            Commands::File {
+                action: FileCommands::List { project, query, json },
+            } => {
+                if try_daemon_file_list(&clean_proxy, project.as_deref(), query.as_deref(), *json)? {
+                    return Ok(());
+                }
+            }
+            _ => {}
+        }
+    }
 
     match &cli.command {
         Commands::Hook { shell } => {
@@ -548,7 +1021,23 @@ fn main() -> Result<()> {
             return Ok(());
         }
         Commands::Proxy { action } => {
-            handle_proxy_command(action)?;
+            handle_proxy_command(action, &clean_proxy)?;
+            return Ok(());
+        }
+        Commands::InstallMcp {
+            client,
+            bin,
+            dry_run,
+        } => {
+            let results = install_mcp_configs(*client, bin.as_deref(), &clean_proxy, *dry_run)?;
+            for r in results {
+                if let Some(path) = r.path {
+                    let verb = if r.dry_run { "Would update" } else { "Updated" };
+                    println!("{verb} {} MCP config -> {}", r.client_name, path.display());
+                } else {
+                    println!("# {}\n{}", r.client_name, r.snippet);
+                }
+            }
             return Ok(());
         }
         Commands::ImportSsh {
@@ -596,22 +1085,37 @@ fn main() -> Result<()> {
             }
             return Ok(());
         }
-        Commands::Mcp {
-            proxy_url,
-            standalone,
-        } => {
-            let use_standalone = *standalone
-                || (cli.password.is_some()
-                    && veyl_cli::daemon_ipc::ipc_call(
-                        &sock_path,
-                        &serde_json::json!({ "cmd": "status" }),
-                    )
-                    .is_err());
+        Commands::Mcp { standalone } => {
+            let ipc_online = !*standalone
+                && veyl_cli::daemon_ipc::ipc_call(
+                    &sock_path,
+                    &serde_json::json!({ "cmd": "status" }),
+                )
+                .is_ok();
+            if ipc_online {
+                let rt = tokio::runtime::Runtime::new()?;
+                rt.block_on(run_mcp_proxy_stdio(&sock_path, &clean_proxy))?;
+                return Ok(());
+            }
+            let proxy_url_owned = clean_proxy.clone();
+            let standalone = *standalone;
+            let rt = tokio::runtime::Runtime::new()?;
+            let handled_http = rt.block_on(async {
+                if !standalone && probe_daemon_unlocked(&proxy_url_owned).await {
+                    let server = veyl_mcp::McpServer::daemon(proxy_url_owned.clone());
+                    veyl_mcp::run_stdio(server).await?;
+                    return Ok::<bool, anyhow::Error>(true);
+                }
+                Ok(false)
+            })?;
+            if handled_http {
+                return Ok(());
+            }
+            let use_standalone = standalone || cli.password.is_some();
             if use_standalone {
                 let store = open_and_unlock(&db_path, cli.password.as_deref())?;
-                let rt = tokio::runtime::Runtime::new()?;
                 let db_clone = db_path.clone();
-                let proxy_url_owned = proxy_url.clone();
+                let proxy_url_owned = clean_proxy.clone();
                 rt.block_on(async move {
                     let store_arc = std::sync::Arc::new(tokio::sync::Mutex::new(store));
                     let proxy_state = veyl_proxy::ProxyState::new(Some(store_arc), true);
@@ -621,8 +1125,7 @@ fn main() -> Result<()> {
                     veyl_mcp::run_stdio(server).await
                 })?;
             } else {
-                let rt = tokio::runtime::Runtime::new()?;
-                rt.block_on(run_mcp_proxy_stdio(&sock_path, proxy_url))?;
+                rt.block_on(run_mcp_proxy_stdio(&sock_path, &clean_proxy))?;
             }
             return Ok(());
         }
@@ -630,8 +1133,8 @@ fn main() -> Result<()> {
             dir,
             env,
             proxy_connect,
-            proxy_url,
         } => {
+            let proxy_url = &clean_proxy;
             let target = dir.clone().unwrap_or_else(|| PathBuf::from("."));
             let target_abs = fs::canonicalize(&target).unwrap_or(target);
             let ipc_req = serde_json::json!({
@@ -713,25 +1216,241 @@ fn main() -> Result<()> {
     }
 
     let mut store = open_and_unlock(&db_path, cli.password.as_deref())?;
+    let no_sync = cli.no_sync;
 
     match cli.command {
+        Commands::Add { kind } => {
+            handle_add_command(&mut store, kind)?;
+            post_write_sync_and_reload(&mut store, &clean_proxy, no_sync);
+        }
+        Commands::Get {
+            id_or_title,
+            project,
+            kind,
+            env,
+            field,
+            reveal,
+            json,
+        } => {
+            handle_get_command(
+                &store,
+                &id_or_title,
+                project.as_deref(),
+                kind.as_deref(),
+                env.as_deref(),
+                field.as_deref(),
+                reveal,
+                json,
+            )?;
+        }
+        Commands::Edit {
+            id_or_title,
+            filter_project,
+            filter_kind,
+            title,
+            project,
+            clear_project,
+            env,
+            tags,
+            clear_tags,
+            add_tags,
+            remove_tags,
+            notes,
+            clear_notes,
+            username,
+            login_password,
+            generate,
+            length,
+            no_symbols,
+            urls,
+            add_urls,
+            clear_urls,
+            totp,
+            clear_totp,
+            value,
+            env_var,
+            hosts,
+            add_hosts,
+            remove_hosts,
+            header_name,
+            header_prefix,
+            inject_mode,
+            repo,
+            clear_repos,
+            risk_tier,
+            content,
+            content_file,
+            set_secrets,
+            set_public,
+            unset,
+            private_key_file,
+            public_key_file,
+            public_key,
+            algorithm,
+            passphrase,
+            clear_passphrase,
+            json,
+        } => {
+            let resolved_pw = if generate && login_password.is_some() {
+                bail!("pass either --login-password or --generate, not both");
+            } else if generate {
+                Some(generate_cli_password(length, !no_symbols))
+            } else {
+                login_password
+            };
+            let resolved_content = if content.is_some() && content_file.is_some() {
+                bail!("pass either --content or --content-file, not both");
+            } else if let Some(ref p) = content_file {
+                Some(read_note_content(None, Some(p.as_path()), false)?)
+            } else {
+                content
+            };
+            let resolved_priv_key = if let Some(ref p) = private_key_file {
+                Some(
+                    fs::read_to_string(p)
+                        .with_context(|| format!("failed to read {}", p.display()))?,
+                )
+            } else {
+                None
+            };
+            let resolved_pub_key = if let Some(inline) = public_key {
+                Some(inline.trim().to_string())
+            } else if let Some(ref p) = public_key_file {
+                Some(
+                    fs::read_to_string(p)
+                        .with_context(|| format!("failed to read {}", p.display()))?
+                        .trim()
+                        .to_string(),
+                )
+            } else if let Some(ref p) = private_key_file {
+                let auto_pub = read_ssh_public_key(p, None, None)?;
+                if auto_pub.is_empty() {
+                    None
+                } else {
+                    Some(auto_pub)
+                }
+            } else {
+                None
+            };
+            let parsed_inject = inject_mode
+                .as_deref()
+                .map(parse_inject_mode)
+                .transpose()?;
+            let parsed_risk = risk_tier
+                .as_deref()
+                .map(parse_risk_tier)
+                .transpose()?;
+            let parsed_secrets: Vec<(String, String)> = set_secrets
+                .iter()
+                .map(|s| parse_kv_pair(s))
+                .collect::<Result<_>>()?;
+            let parsed_public: Vec<(String, String)> = set_public
+                .iter()
+                .map(|s| parse_kv_pair(s))
+                .collect::<Result<_>>()?;
+
+            let patch = EditPatch {
+                title,
+                project,
+                clear_project,
+                env,
+                tags,
+                clear_tags,
+                add_tags,
+                remove_tags,
+                notes,
+                clear_notes,
+                username,
+                password: resolved_pw,
+                urls,
+                add_urls,
+                clear_urls,
+                totp,
+                clear_totp,
+                value,
+                env_var,
+                hosts,
+                add_hosts,
+                remove_hosts,
+                header_name,
+                header_prefix,
+                inject_mode: parsed_inject,
+                repo,
+                clear_repos,
+                risk_tier: parsed_risk,
+                content: resolved_content,
+                set_secrets: parsed_secrets,
+                set_public: parsed_public,
+                unset,
+                private_key: resolved_priv_key,
+                public_key: resolved_pub_key,
+                algorithm,
+                passphrase,
+                clear_passphrase,
+            };
+
+            let mut resolved = resolve_item(
+                &store,
+                &id_or_title,
+                filter_project.as_deref(),
+                filter_kind.as_deref(),
+                None,
+            )?;
+            let changed = apply_edit_patch(&mut resolved.payload, &patch)?;
+            let updated_title = resolved.payload.title().to_string();
+            let updated_kind = resolved.payload.kind_name().to_string();
+            store.put_item(&resolved.vault_id, Some(&resolved.item_id), resolved.payload)?;
+            let _ = store.append_audit(
+                "cli",
+                "item_updated",
+                Some(&resolved.item_id),
+                None,
+                None,
+                None,
+                Some(200),
+                &serde_json::json!({ "title": updated_title, "fields": changed }).to_string(),
+            );
+            post_write_sync_and_reload(&mut store, &clean_proxy, no_sync);
+
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "ok": true,
+                        "item_id": resolved.item_id,
+                        "title": updated_title,
+                        "kind": updated_kind,
+                        "updated_fields": changed,
+                    }))?
+                );
+            } else {
+                println!(
+                    "Updated `{}` ({}) [{}]: {}",
+                    updated_title,
+                    resolved.item_id,
+                    updated_kind,
+                    changed.join(", ")
+                );
+            }
+        }
         Commands::AddSecret {
             title,
             env_var,
             value,
             hosts,
+            project,
             repo,
             env,
         } => {
             let vault_id = store.default_personal_vault_id()?;
             let git_repos = normalize_repo_arg(repo.as_deref())?;
+            let clean_proj = clean_opt_str(project.as_deref());
             let id = store.put_item(
                 &vault_id,
                 None,
                 ItemPayload::ApiSecret(ApiSecretPayload {
-                    attachments: Vec::new(),
-                    project: None,
                     title: title.clone(),
+                    project: clean_proj,
                     env,
                     tags: vec![],
                     value,
@@ -753,11 +1472,18 @@ fn main() -> Result<()> {
                         max_ttl_sec: 3600,
                         body_constraints: vec![],
                     }],
+                    attachments: vec![],
                 }),
             )?;
             println!("Added api_secret `{title}` ({id}).");
+            post_write_sync_and_reload(&mut store, &clean_proxy, no_sync);
         }
-        Commands::ImportEnv { path, repo, env } => {
+        Commands::ImportEnv {
+            path,
+            project,
+            repo,
+            env,
+        } => {
             let content = Zeroizing::new(
                 fs::read_to_string(&path)
                     .with_context(|| format!("failed to read {}", path.display()))?,
@@ -775,12 +1501,13 @@ fn main() -> Result<()> {
             };
 
             let vault_id = store.default_personal_vault_id()?;
-            let result = import_dotenv_into_vault(
+            let result = import_dotenv_for_project(
                 &mut store,
                 &vault_id,
                 &content,
                 &env,
                 detected_repo.as_deref(),
+                clean_opt_str(project.as_deref()).as_deref(),
                 "imported",
             )?;
 
@@ -812,23 +1539,171 @@ fn main() -> Result<()> {
                 "Imported {secret_count} api_secret(s) and {bundle_count} env_bundle variable(s). Repo binding: {}",
                 detected_repo.as_deref().unwrap_or("none")
             );
+            post_write_sync_and_reload(&mut store, &clean_proxy, no_sync);
         }
-        Commands::List { query, env } => {
-            let items = store.list_summaries(query.as_deref(), env.as_deref())?;
-            if items.is_empty() {
-                println!("(no matching items)");
-            } else {
-                for it in items {
-                    println!(
-                        "{} | {} | {:?} | env={} | repos={:?} | hosts={:?}",
-                        it.item_id,
-                        it.title,
-                        it.kind,
-                        it.env.as_deref().unwrap_or("-"),
-                        it.git_repos,
-                        it.allowed_hosts
-                    );
+        Commands::List {
+            query,
+            project,
+            kind,
+            env,
+            json,
+        } => {
+            let kind_clean = clean_opt_str(kind.as_deref()).map(|k| normalize_kind_name(&k));
+            let items: Vec<_> = store
+                .list_summaries(query.as_deref(), env.as_deref())?
+                .into_iter()
+                .filter(|it| matches_project_filter(it.project.as_deref(), project.as_deref()))
+                .filter(|it| match kind_clean.as_deref() {
+                    Some(k) => it.kind.eq_ignore_ascii_case(k),
+                    None => true,
+                })
+                .collect();
+            print_item_summaries(&items, json)?;
+        }
+        Commands::Projects { json } => {
+            handle_projects_command(&store, json)?;
+        }
+        Commands::Project { action } => match action {
+            ProjectCommands::Create {
+                name,
+                env,
+                repo,
+                env_file,
+                set_secrets,
+                set_public,
+                tags,
+                json,
+            } => {
+                handle_project_create(
+                    &mut store,
+                    &name,
+                    &env,
+                    repo.as_deref(),
+                    env_file.as_deref(),
+                    &set_secrets,
+                    &set_public,
+                    tags,
+                    json,
+                )?;
+                post_write_sync_and_reload(&mut store, &clean_proxy, no_sync);
+            }
+            ProjectCommands::List { json } => {
+                handle_projects_command(&store, json)?;
+            }
+            ProjectCommands::Show {
+                name,
+                env,
+                kind,
+                json,
+            } => {
+                let kind_clean = clean_opt_str(kind.as_deref()).map(|k| normalize_kind_name(&k));
+                let items: Vec<_> = store
+                    .list_summaries(None, env.as_deref())?
+                    .into_iter()
+                    .filter(|it| matches_project_filter(it.project.as_deref(), Some(&name)))
+                    .filter(|it| match kind_clean.as_deref() {
+                        Some(k) => it.kind.eq_ignore_ascii_case(k),
+                        None => true,
+                    })
+                    .collect();
+                print_item_summaries(&items, json)?;
+            }
+            ProjectCommands::Share {
+                name,
+                to,
+                out,
+                drop,
+                title,
+                ttl_hours,
+                ttl_sec,
+                max_claims,
+                share_key,
+                no_share_key,
+                relay,
+                json,
+            } => {
+                let target = name.trim().to_string();
+                if target.is_empty() {
+                    bail!("project name cannot be empty");
                 }
+                if let Some(recipient) = to {
+                    run_share_send(
+                        &store,
+                        &recipient,
+                        None,
+                        Some(&target),
+                        &[],
+                        title.as_deref(),
+                        ttl_hours,
+                        share_key.as_deref(),
+                        !no_share_key,
+                        relay.as_deref(),
+                        json,
+                    )?;
+                } else if let Some(out_path) = out {
+                    let use_share_key = !no_share_key;
+                    let res = store.export_protected_share_bytes(
+                        None,
+                        Some(&target),
+                        title.as_deref(),
+                        None,
+                        share_key.as_deref(),
+                        use_share_key,
+                    )?;
+                    fs::write(&out_path, &res.sealed_bytes)?;
+                    if json {
+                        println!(
+                            "{}",
+                            serde_json::to_string_pretty(&serde_json::json!({
+                                "ok": true,
+                                "project": target,
+                                "item_count": res.count,
+                                "out": out_path,
+                                "fragment_key": res.fragment_key,
+                                "share_key": res.share_key,
+                            }))?
+                        );
+                    } else {
+                        println!(
+                            "Exported {} item(s) for project `{target}` -> {}",
+                            res.count,
+                            out_path.display()
+                        );
+                        println!("Share Fragment Key (send out-of-band): {}", res.fragment_key);
+                        if let Some(sk) = res.share_key {
+                            println!("Share Access Key (send separately)  : {sk}");
+                        }
+                    }
+                } else if drop {
+                    run_share_drop(
+                        &store,
+                        None,
+                        Some(&target),
+                        &[],
+                        title.as_deref(),
+                        ttl_sec,
+                        max_claims,
+                        share_key.as_deref(),
+                        !no_share_key,
+                        relay.as_deref(),
+                        json,
+                    )?;
+                } else {
+                    bail!("specify one share mode: --to <EMAIL>, --out <FILE>, or --drop");
+                }
+            }
+        },
+        Commands::File { action } => {
+            let mutates = matches!(
+                action,
+                FileCommands::Add { .. }
+                    | FileCommands::Attach { .. }
+                    | FileCommands::Detach { .. }
+                    | FileCommands::Rm { .. }
+            );
+            handle_file_command(&mut store, action)?;
+            if mutates {
+                post_write_sync_and_reload(&mut store, &clean_proxy, no_sync);
             }
         }
         Commands::Trust { dir, env } => {
@@ -852,10 +1727,12 @@ fn main() -> Result<()> {
         }
         Commands::Sync { relay, json } => {
             run_sync(&mut store, relay.as_deref(), json)?;
+            notify_daemon_reload(&clean_proxy);
         }
         Commands::Share { action } => match action {
             ShareCommands::Export {
                 repo,
+                project,
                 item_ids,
                 out,
                 title,
@@ -863,7 +1740,7 @@ fn main() -> Result<()> {
                 no_share_key,
             } => {
                 let (item_ids_opt, norm_repo) =
-                    resolve_cli_share_target(repo.as_deref(), &item_ids)?;
+                    resolve_cli_share_target(repo.as_deref(), project.as_deref(), &item_ids)?;
                 let use_share_key = !no_share_key;
                 let res = store.export_protected_share_bytes(
                     item_ids_opt.as_deref(),
@@ -904,10 +1781,16 @@ fn main() -> Result<()> {
                 } else {
                     res.repo_id
                 };
+                let file_note = if res.imported_blobs > 0 {
+                    format!(" ({} encrypted file(s))", res.imported_blobs)
+                } else {
+                    String::new()
+                };
                 println!(
-                    "Accepted {} shared item(s) for `{}` into SharedIn vault {}",
+                    "Accepted {} shared item(s){file_note} for `{}` into SharedIn vault {}",
                     res.imported_count, target_label, res.vault_id
                 );
+                post_write_sync_and_reload(&mut store, &clean_proxy, no_sync);
             }
             ShareCommands::Pubkey { relay, json } => {
                 let relay_url = resolve_cli_relay_url(&store, relay.as_deref());
@@ -933,6 +1816,7 @@ fn main() -> Result<()> {
             ShareCommands::Send {
                 to,
                 repo,
+                project,
                 item_ids,
                 title,
                 ttl_hours,
@@ -945,6 +1829,7 @@ fn main() -> Result<()> {
                     &store,
                     &to,
                     repo.as_deref(),
+                    project.as_deref(),
                     &item_ids,
                     title.as_deref(),
                     ttl_hours,
@@ -978,9 +1863,13 @@ fn main() -> Result<()> {
                     relay.as_deref(),
                     json,
                 )?;
+                if !reject {
+                    post_write_sync_and_reload(&mut store, &clean_proxy, no_sync);
+                }
             }
             ShareCommands::Drop {
                 repo,
+                project,
                 item_ids,
                 title,
                 ttl_sec,
@@ -993,6 +1882,7 @@ fn main() -> Result<()> {
                 run_share_drop(
                     &store,
                     repo.as_deref(),
+                    project.as_deref(),
                     &item_ids,
                     title.as_deref(),
                     ttl_sec,
@@ -1018,6 +1908,7 @@ fn main() -> Result<()> {
                     relay.as_deref(),
                     json,
                 )?;
+                post_write_sync_and_reload(&mut store, &clean_proxy, no_sync);
             }
         },
         Commands::Run {
@@ -1025,13 +1916,12 @@ fn main() -> Result<()> {
             raw_inject,
             proxy_connect,
             dir,
-            proxy_url,
             cmd,
         } => {
             let target = dir.unwrap_or_else(|| PathBuf::from("."));
             let vars = store.resolve_repo_env(&target, env.as_deref())?;
             let code =
-                exec_with_redactor(&mut store, &vars, raw_inject, proxy_connect, &proxy_url, &cmd)?;
+                exec_with_redactor(&mut store, &vars, raw_inject, proxy_connect, &clean_proxy, &cmd)?;
             std::process::exit(code);
         }
         Commands::ImportBitwarden {
@@ -1058,6 +1948,7 @@ fn main() -> Result<()> {
                 preview.note_count,
                 preview.ssh_count
             );
+            post_write_sync_and_reload(&mut store, &clean_proxy, no_sync);
         }
         Commands::ImportSsh {
             ssh_dir,
@@ -1096,11 +1987,15 @@ fn main() -> Result<()> {
             }
             if sync {
                 run_sync(&mut store, relay.as_deref(), json)?;
+                notify_daemon_reload(&clean_proxy);
+            } else {
+                post_write_sync_and_reload(&mut store, &clean_proxy, no_sync);
             }
         }
         Commands::Hook { .. }
         | Commands::HookEnv { .. }
         | Commands::Mcp { .. }
+        | Commands::InstallMcp { .. }
         | Commands::Unlock { .. }
         | Commands::Lock
         | Commands::Daemon { .. }
@@ -1600,6 +2495,15 @@ fn run_login(
 }
 
 fn run_sync(store: &mut VaultStore, relay_opt: Option<&str>, json_out: bool) -> Result<()> {
+    run_sync_inner(store, relay_opt, json_out, false)
+}
+
+fn run_sync_inner(
+    store: &mut VaultStore,
+    relay_opt: Option<&str>,
+    json_out: bool,
+    quiet: bool,
+) -> Result<()> {
     let relay = resolve_cli_relay_url(store, relay_opt);
     store.set_sync_relay_url(&relay)?;
     let (rt, client) = build_http_client()?;
@@ -1735,9 +2639,18 @@ fn run_sync(store: &mut VaultStore, relay_opt: Option<&str>, json_out: bool) -> 
         }
     };
 
+    let (blobs_pushed, blobs_pulled) = sync_blobs_with_relay(
+        &rt,
+        &client,
+        &relay,
+        &full.account_id,
+        &full.auth_token_b64,
+        store,
+    )?;
+
     publish_share_pubkey_best_effort(&rt, &client, &relay, store);
 
-    if json_out {
+    if json_out && !quiet {
         println!(
             "{}",
             serde_json::to_string_pretty(&serde_json::json!({
@@ -1747,12 +2660,14 @@ fn run_sync(store: &mut VaultStore, relay_opt: Option<&str>, json_out: bool) -> 
                 "pulled": applied_res.applied,
                 "deleted": applied_res.deleted,
                 "conflicts": applied_res.conflicts.len(),
+                "blobs_pushed": blobs_pushed,
+                "blobs_pulled": blobs_pulled,
                 "cursor": pull_cursor,
             }))?
         );
-    } else {
+    } else if !quiet {
         println!(
-            "Synced with {relay}: pushed={pushed_count}, pulled={}, deleted={}, cursor={pull_cursor}",
+            "Synced with {relay}: pushed={pushed_count}, pulled={}, deleted={}, blobs_pushed={blobs_pushed}, blobs_pulled={blobs_pulled}, cursor={pull_cursor}",
             applied_res.applied, applied_res.deleted
         );
     }
@@ -1816,11 +2731,18 @@ fn ack_share_inbox_raw(
 
 fn resolve_cli_share_target(
     repo_opt: Option<&str>,
+    project_opt: Option<&str>,
     item_ids: &[String],
 ) -> Result<(Option<Vec<String>>, Option<String>)> {
-    let norm_repo = match repo_opt.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(r) => Some(normalize_repo_str(r)?),
-        None => None,
+    let clean_proj = project_opt.map(str::trim).filter(|s| !s.is_empty());
+    let clean_repo = repo_opt.map(str::trim).filter(|s| !s.is_empty());
+    if clean_proj.is_some() && clean_repo.is_some() {
+        bail!("pass either --project or --repo, not both");
+    }
+    let target = match (clean_proj, clean_repo) {
+        (Some(p), None) => Some(p.to_string()),
+        (None, Some(r)) => Some(normalize_repo_str(r)?),
+        _ => None,
     };
     let clean_items: Vec<String> = item_ids
         .iter()
@@ -1828,12 +2750,12 @@ fn resolve_cli_share_target(
         .filter(|s| !s.is_empty())
         .collect();
     if !clean_items.is_empty() {
-        return Ok((Some(clean_items), norm_repo));
+        return Ok((Some(clean_items), target));
     }
-    if norm_repo.is_some() {
-        return Ok((None, norm_repo));
+    if target.is_some() {
+        return Ok((None, target));
     }
-    bail!("provide `--item <ITEM_ID>` or `--repo <REPO_ID>`");
+    bail!("provide `--item <ITEM_ID>`, `--project <PROJECT>`, or `--repo <REPO_ID>`");
 }
 
 fn parse_share_claim_input(
@@ -1921,6 +2843,7 @@ fn run_share_send(
     store: &VaultStore,
     to_email: &str,
     repo_opt: Option<&str>,
+    project_opt: Option<&str>,
     item_ids: &[String],
     title_opt: Option<&str>,
     ttl_hours: Option<u64>,
@@ -1930,7 +2853,7 @@ fn run_share_send(
     json_out: bool,
 ) -> Result<()> {
     let recipient_norm = validate_email(to_email)?;
-    let (item_ids_opt, norm_repo) = resolve_cli_share_target(repo_opt, item_ids)?;
+    let (item_ids_opt, norm_repo) = resolve_cli_share_target(repo_opt, project_opt, item_ids)?;
     let relay = resolve_cli_relay_url(store, relay_opt);
     let (rt, client) = build_http_client()?;
 
@@ -2230,6 +3153,7 @@ fn run_share_accept_inbox(
 fn run_share_drop(
     store: &VaultStore,
     repo_opt: Option<&str>,
+    project_opt: Option<&str>,
     item_ids: &[String],
     title_opt: Option<&str>,
     ttl_sec: i64,
@@ -2239,7 +3163,7 @@ fn run_share_drop(
     relay_opt: Option<&str>,
     json_out: bool,
 ) -> Result<()> {
-    let (item_ids_opt, norm_repo) = resolve_cli_share_target(repo_opt, item_ids)?;
+    let (item_ids_opt, norm_repo) = resolve_cli_share_target(repo_opt, project_opt, item_ids)?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
@@ -2770,7 +3694,7 @@ fn resolve_proxy_env_bindings(
     }
 }
 
-fn handle_proxy_command(action: &ProxyCommands) -> Result<()> {
+fn handle_proxy_command(action: &ProxyCommands, proxy_url: &str) -> Result<()> {
     match action {
         ProxyCommands::InitCa { ca_dir } => {
             let dir = ca_dir.clone().unwrap_or_else(veyl_proxy::default_ca_dir);
@@ -2853,7 +3777,7 @@ fn handle_proxy_command(action: &ProxyCommands) -> Result<()> {
                 println!("Remove {} from your OS trust store manually.", cert_path.display());
             }
         }
-        ProxyCommands::Status { proxy_url } => {
+        ProxyCommands::Status => {
             let clean_proxy = proxy_url.trim().trim_end_matches('/');
             let rt = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -3278,4 +4202,984 @@ mod share_cli_tests {
         assert_eq!(frag5.as_deref(), Some("frag2"));
         assert_eq!(relay5.as_deref(), Some("http://127.0.0.1:8787"));
     }
+}
+
+
+fn clean_opt_str(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string)
+}
+
+fn format_bytes(bytes: u64) -> String {
+    if bytes < 1024 {
+        format!("{bytes} B")
+    } else if bytes < 1024 * 1024 {
+        format!("{:.2} KB", bytes as f64 / 1024.0)
+    } else {
+        format!("{:.2} MB", bytes as f64 / (1024.0 * 1024.0))
+    }
+}
+
+fn print_item_summaries(items: &[ItemSummary], json: bool) -> Result<()> {
+    if json {
+        println!("{}", serde_json::to_string_pretty(items)?);
+    } else if items.is_empty() {
+        println!("(no matching items)");
+    } else {
+        for it in items {
+            let file_note = match (it.file_name.as_deref(), it.file_size) {
+                (Some(name), Some(sz)) => format!(" | file={name} ({})", format_bytes(sz)),
+                _ if it.attachment_count > 0 => {
+                    format!(" | attachments={}", it.attachment_count)
+                }
+                _ => String::new(),
+            };
+            println!(
+                "{} | {} | {} | project={} | env={} | repos={:?} | hosts={:?}{}",
+                it.item_id,
+                it.title,
+                it.kind,
+                it.project.as_deref().unwrap_or("未归类"),
+                it.env.as_deref().unwrap_or("-"),
+                it.git_repos,
+                it.allowed_hosts,
+                file_note,
+            );
+        }
+    }
+    Ok(())
+}
+
+fn print_project_rows(rows: &[serde_json::Value], json_out: bool) -> Result<()> {
+    if json_out {
+        println!("{}", serde_json::to_string_pretty(rows)?);
+    } else if rows.is_empty() {
+        println!("(no items in vault)");
+    } else {
+        for r in rows {
+            println!(
+                "{} | count={} | envs={:?} | kinds={}",
+                r["project"].as_str().unwrap_or("未归类"),
+                r["item_count"],
+                r["envs"]
+                    .as_array()
+                    .map(|a| a.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>())
+                    .unwrap_or_default(),
+                r["kinds"],
+            );
+        }
+    }
+    Ok(())
+}
+
+fn print_file_entries(
+    usage: &serde_json::Value,
+    entries: &[serde_json::Value],
+    json_out: bool,
+) -> Result<()> {
+    if json_out {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "usage": usage,
+                "items": entries,
+            }))?
+        );
+    } else if entries.is_empty() {
+        println!("(no encrypted files or attachments)");
+    } else {
+        for e in entries {
+            let files: Vec<String> = e["attachments"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|a| {
+                    Some(format!(
+                        "{}:{} ({})",
+                        a["blob_id"].as_str()?,
+                        a["file_name"].as_str()?,
+                        format_bytes(a["size_bytes"].as_u64()?)
+                    ))
+                })
+                .collect();
+            println!(
+                "{} | {} | {} | project={} | blobs=[{}]",
+                e["item_id"].as_str().unwrap_or("-"),
+                e["title"].as_str().unwrap_or("-"),
+                e["kind"].as_str().unwrap_or("-"),
+                e["project"].as_str().unwrap_or("未归类"),
+                files.join(", "),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn daemon_get_json(
+    proxy_url: &str,
+    path: &str,
+    params: &[(&str, Option<&str>)],
+) -> Option<serde_json::Value> {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .ok()?;
+    rt.block_on(async {
+        if !probe_daemon_unlocked(proxy_url).await {
+            return None;
+        }
+        let mut url = reqwest::Url::parse(&format!("{proxy_url}{path}")).ok()?;
+        {
+            let mut pairs = url.query_pairs_mut();
+            for (k, v) in params {
+                if let Some(val) = v.map(str::trim).filter(|s| !s.is_empty()) {
+                    pairs.append_pair(k, val);
+                }
+            }
+        }
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(3))
+            .build()
+            .ok()?;
+        let resp = client.get(url).send().await.ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        resp.json::<serde_json::Value>().await.ok()
+    })
+}
+
+fn try_daemon_list(
+    proxy_url: &str,
+    query: Option<&str>,
+    project: Option<&str>,
+    kind: Option<&str>,
+    env: Option<&str>,
+    json: bool,
+) -> Result<bool> {
+    let norm_kind = kind
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(normalize_kind_name);
+    let Some(v) = daemon_get_json(
+        proxy_url,
+        "/_veyl/items",
+        &[
+            ("query", query),
+            ("project", project),
+            ("kind", norm_kind.as_deref()),
+            ("env", env),
+        ],
+    ) else {
+        return Ok(false);
+    };
+    let Ok(items) = serde_json::from_value::<Vec<ItemSummary>>(v["items"].clone()) else {
+        return Ok(false);
+    };
+    print_item_summaries(&items, json)?;
+    Ok(true)
+}
+
+fn try_daemon_projects(proxy_url: &str, json: bool) -> Result<bool> {
+    let Some(v) = daemon_get_json(proxy_url, "/_veyl/projects", &[]) else {
+        return Ok(false);
+    };
+    let Some(rows) = v["projects"].as_array() else {
+        return Ok(false);
+    };
+    print_project_rows(rows, json)?;
+    Ok(true)
+}
+
+fn try_daemon_file_list(
+    proxy_url: &str,
+    project: Option<&str>,
+    query: Option<&str>,
+    json: bool,
+) -> Result<bool> {
+    let Some(v) = daemon_get_json(
+        proxy_url,
+        "/_veyl/files",
+        &[("project", project), ("query", query)],
+    ) else {
+        return Ok(false);
+    };
+    let usage = v["usage"].clone();
+    let Some(entries) = v["files"].as_array() else {
+        return Ok(false);
+    };
+    print_file_entries(&usage, entries, json)?;
+    Ok(true)
+}
+
+fn notify_daemon_reload(proxy_url: &str) {
+    let clean = proxy_url.trim().trim_end_matches('/');
+    if clean.is_empty() {
+        return;
+    }
+    if let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        rt.block_on(async {
+            if let Ok(client) = reqwest::Client::builder()
+                .no_proxy()
+                .connect_timeout(Duration::from_millis(500))
+                .timeout(Duration::from_secs(1))
+                .build()
+            {
+                let _ = client.post(format!("{clean}/_veyl/reload")).send().await;
+            }
+        });
+    }
+}
+
+fn post_write_sync_and_reload(store: &mut VaultStore, proxy_url: &str, no_sync: bool) {
+    if !no_sync {
+        if let Ok(meta) = store.get_sync_meta() {
+            if let Some(relay) = meta
+                .relay_url
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                if let Err(e) = run_sync_inner(store, Some(relay), false, true) {
+                    eprintln!(
+                        "Note: saved locally; cloud sync deferred ({e}); run `kuropass sync` when online."
+                    );
+                }
+            }
+        }
+    }
+    notify_daemon_reload(proxy_url);
+}
+
+fn read_note_content(
+    content: Option<&str>,
+    content_file: Option<&Path>,
+    allow_piped_stdin: bool,
+) -> Result<String> {
+    if content.is_some() && content_file.is_some() {
+        bail!("pass either --content or --content-file, not both");
+    }
+    if let Some(p) = content_file {
+        if p.as_os_str() == "-" {
+            let mut buf = String::new();
+            std::io::stdin().read_to_string(&mut buf)?;
+            return Ok(buf);
+        }
+        return fs::read_to_string(p)
+            .with_context(|| format!("failed to read {}", p.display()));
+    }
+    if let Some(c) = content {
+        return Ok(c.to_string());
+    }
+    if allow_piped_stdin && !std::io::stdin().is_terminal() {
+        let mut buf = String::new();
+        std::io::stdin().read_to_string(&mut buf)?;
+        return Ok(buf);
+    }
+    Ok(String::new())
+}
+
+fn handle_add_command(store: &mut VaultStore, kind: AddCommands) -> Result<()> {
+    let vault_id = store.default_personal_vault_id()?;
+    let (payload, json_out) = match kind {
+        AddCommands::Login {
+            title,
+            username,
+            login_password,
+            generate,
+            length,
+            no_symbols,
+            project,
+            urls,
+            totp,
+            tags,
+            notes,
+            json,
+        } => {
+            if generate && login_password.is_some() {
+                bail!("pass either --login-password or --generate, not both");
+            }
+            let pw = if generate {
+                generate_cli_password(length, !no_symbols)
+            } else if let Some(p) = login_password {
+                p
+            } else if std::io::stdin().is_terminal() {
+                rpassword::prompt_password("Login Password (enter for empty): ")?
+            } else {
+                String::new()
+            };
+            let p = make_login_payload(
+                title,
+                username,
+                pw,
+                project,
+                urls,
+                totp.as_deref(),
+                tags,
+                notes,
+            )?;
+            (p, json)
+        }
+        AddCommands::ApiSecret {
+            title,
+            env_var,
+            value,
+            hosts,
+            project,
+            env,
+            repo,
+            inject_mode,
+            header_name,
+            header_prefix,
+            risk_tier,
+            tags,
+            json,
+        } => {
+            let secret_val = match value {
+                Some(v) => v,
+                None => obtain_password_prompt(None, false, "Secret Value: ", "")?.to_string(),
+            };
+            let mode = parse_inject_mode(&inject_mode)?;
+            let risk = parse_risk_tier(&risk_tier)?;
+            let p = make_api_secret_payload(
+                title,
+                env_var,
+                secret_val,
+                hosts,
+                project,
+                env,
+                repo.as_deref(),
+                mode,
+                header_name,
+                header_prefix,
+                risk,
+                tags,
+            )?;
+            (p, json)
+        }
+        AddCommands::Note {
+            title,
+            content,
+            content_file,
+            project,
+            tags,
+            json,
+        } => {
+            let md = read_note_content(content.as_deref(), content_file.as_deref(), true)?;
+            let p = make_note_payload(title, md, project, tags)?;
+            (p, json)
+        }
+        AddCommands::EnvBundle {
+            title,
+            project,
+            env,
+            repo,
+            set_secrets,
+            set_public,
+            tags,
+            json,
+        } => {
+            let secrets: Vec<(String, String)> = set_secrets
+                .iter()
+                .map(|s| parse_kv_pair(s))
+                .collect::<Result<_>>()?;
+            let public_vars: Vec<(String, String)> = set_public
+                .iter()
+                .map(|s| parse_kv_pair(s))
+                .collect::<Result<_>>()?;
+            let p = make_env_bundle_payload(
+                title,
+                project,
+                env,
+                repo.as_deref(),
+                secrets,
+                public_vars,
+                tags,
+            )?;
+            (p, json)
+        }
+        AddCommands::SshKey {
+            title,
+            private_key_file,
+            public_key_file,
+            public_key,
+            algorithm,
+            passphrase,
+            project,
+            tags,
+            json,
+        } => {
+            let priv_key = fs::read_to_string(&private_key_file)
+                .with_context(|| format!("failed to read {}", private_key_file.display()))?;
+            let pub_key = read_ssh_public_key(
+                &private_key_file,
+                public_key_file.as_deref(),
+                public_key.as_deref(),
+            )?;
+            let p = make_ssh_key_payload(
+                title,
+                priv_key,
+                pub_key,
+                algorithm.as_deref(),
+                passphrase,
+                project,
+                tags,
+            )?;
+            (p, json)
+        }
+    };
+
+    let item_title = payload.title().to_string();
+    let item_kind = payload.kind_name().to_string();
+    let item_project = payload.effective_project();
+    let id = store.put_item(&vault_id, None, payload)?;
+    let _ = store.append_audit(
+        "cli",
+        "item_saved",
+        Some(&id),
+        None,
+        None,
+        None,
+        Some(200),
+        &serde_json::json!({ "title": item_title, "kind": item_kind }).to_string(),
+    );
+
+    if json_out {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "ok": true,
+                "item_id": id,
+                "title": item_title,
+                "kind": item_kind,
+                "project": item_project,
+            }))?
+        );
+    } else {
+        println!(
+            "Added `{}` ({}) [kind={}, project={}].",
+            item_title,
+            id,
+            item_kind,
+            item_project.as_deref().unwrap_or("未归类")
+        );
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn handle_get_command(
+    store: &VaultStore,
+    id_or_title: &str,
+    project: Option<&str>,
+    kind: Option<&str>,
+    env: Option<&str>,
+    field: Option<&str>,
+    reveal: bool,
+    json: bool,
+) -> Result<()> {
+    let resolved = resolve_item(store, id_or_title, project, kind, env)?;
+    if let Some(f) = field {
+        let val = extract_item_field(&resolved, f, reveal)?;
+        if json {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "item_id": resolved.item_id,
+                    "field": f,
+                    "value": val,
+                }))?
+            );
+        } else {
+            println!("{val}");
+        }
+        return Ok(());
+    }
+
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&render_item_json(&resolved, reveal))?
+        );
+    } else {
+        println!("{}", render_item_text(&resolved, reveal));
+    }
+    Ok(())
+}
+
+async fn probe_daemon_unlocked(proxy_url: &str) -> bool {
+    let Ok(client) = reqwest::Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_millis(1500))
+        .build()
+    else {
+        return false;
+    };
+    let Ok(resp) = client.get(format!("{proxy_url}/_veyl/health")).send().await else {
+        return false;
+    };
+    if !resp.status().is_success() {
+        return false;
+    }
+    let Ok(v) = resp.json::<serde_json::Value>().await else {
+        return false;
+    };
+    v["unlocked"].as_bool().unwrap_or(false) || v["routes_count"].as_u64().unwrap_or(0) > 0
+}
+
+fn handle_projects_command(store: &VaultStore, json_out: bool) -> Result<()> {
+    #[derive(Default)]
+    struct ProjAgg {
+        is_unassigned: bool,
+        count: usize,
+        envs: std::collections::BTreeSet<String>,
+        kinds: BTreeMap<String, usize>,
+    }
+
+    let items = store.list_summaries(None, None)?;
+    let mut map: BTreeMap<String, ProjAgg> = BTreeMap::new();
+    for it in items {
+        let (name, unassigned) = match it.project {
+            Some(p) => (p, false),
+            None => ("未归类".to_string(), true),
+        };
+        let agg = map.entry(name).or_default();
+        agg.is_unassigned = unassigned;
+        agg.count += 1;
+        if let Some(e) = it.env {
+            agg.envs.insert(e);
+        }
+        *agg.kinds.entry(it.kind).or_insert(0) += 1;
+    }
+
+    let mut rows: Vec<serde_json::Value> = map
+        .into_iter()
+        .map(|(name, agg)| {
+            serde_json::json!({
+                "project": name,
+                "is_unassigned": agg.is_unassigned,
+                "item_count": agg.count,
+                "envs": agg.envs.into_iter().collect::<Vec<_>>(),
+                "kinds": agg.kinds,
+            })
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        let ua = a["is_unassigned"].as_bool().unwrap_or(false);
+        let ub = b["is_unassigned"].as_bool().unwrap_or(false);
+        ua.cmp(&ub)
+            .then_with(|| a["project"].as_str().cmp(&b["project"].as_str()))
+    });
+
+    print_project_rows(&rows, json_out)?;
+    Ok(())
+}
+
+fn handle_file_command(store: &mut VaultStore, action: FileCommands) -> Result<()> {
+    match action {
+        FileCommands::Usage { json } => {
+            let usage = store.storage_usage()?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&usage)?);
+            } else {
+                println!(
+                    "Used: {} / {} (max {} / file, {} file(s))",
+                    format_bytes(usage.used_bytes),
+                    format_bytes(usage.max_total_bytes),
+                    format_bytes(usage.max_file_bytes),
+                    usage.file_count,
+                );
+            }
+        }
+        FileCommands::Add {
+            path,
+            title,
+            project,
+            env,
+            tags,
+            notes,
+            json,
+        } => {
+            let vault_id = store.default_personal_vault_id()?;
+            let att = store.store_file_blob_from_path(&vault_id, &path, None, None)?;
+            let resolved_title = clean_opt_str(title.as_deref())
+                .unwrap_or_else(|| att.file_name.clone());
+            let payload = ItemPayload::SecureFile(SecureFilePayload {
+                title: resolved_title.clone(),
+                project: clean_opt_str(project.as_deref()),
+                env: clean_opt_str(env.as_deref()),
+                tags,
+                file: att.clone(),
+                notes: clean_opt_str(notes.as_deref()),
+                attachments: vec![],
+            });
+            let item_id = match store.put_item(&vault_id, None, payload) {
+                Ok(id) => id,
+                Err(e) => {
+                    let _ = store.delete_file_blob(&att.blob_id);
+                    return Err(e.into());
+                }
+            };
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "item_id": item_id,
+                        "title": resolved_title,
+                        "attachment": att,
+                    }))?
+                );
+            } else {
+                println!(
+                    "Stored encrypted file `{}` ({}) -> item_id={}, blob_id={}",
+                    att.file_name,
+                    format_bytes(att.size_bytes),
+                    item_id,
+                    att.blob_id,
+                );
+            }
+        }
+        FileCommands::List {
+            project,
+            query,
+            json,
+        } => {
+            let q_lower = clean_opt_str(query.as_deref()).map(|s| s.to_ascii_lowercase());
+            let mut entries = Vec::new();
+            for (item_id, _vid, _vt, payload) in store.all_unlocked_items()? {
+                let all_atts = payload.all_attachments();
+                if !matches!(payload, ItemPayload::SecureFile(_)) && all_atts.is_empty() {
+                    continue;
+                }
+                let eff_proj = payload.effective_project();
+                if !matches_project_filter(eff_proj.as_deref(), project.as_deref()) {
+                    continue;
+                }
+                if let Some(ref q) = q_lower {
+                    let title_hit = payload.title().to_ascii_lowercase().contains(q);
+                    let att_hit = all_atts
+                        .iter()
+                        .any(|a| a.file_name.to_ascii_lowercase().contains(q));
+                    if !title_hit && !att_hit {
+                        continue;
+                    }
+                }
+                entries.push(serde_json::json!({
+                    "item_id": item_id,
+                    "title": payload.title(),
+                    "kind": payload.kind_name(),
+                    "project": eff_proj,
+                    "env": payload.env(),
+                    "attachments": all_atts,
+                }));
+            }
+            let usage = serde_json::to_value(store.storage_usage()?)?;
+            print_file_entries(&usage, &entries, json)?;
+        }
+        FileCommands::Export { id, out, json } => {
+            let blob_id = match store.get_item(&id) {
+                Ok(ItemPayload::SecureFile(sf)) => sf.file.blob_id,
+                _ => id.clone(),
+            };
+            let exported = store.export_file_blob_to_path(&blob_id, &out)?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "blob_id": blob_id,
+                        "exported_bytes": exported,
+                        "out": out,
+                    }))?
+                );
+            } else {
+                println!(
+                    "Decrypted {} ({}) -> {}",
+                    blob_id,
+                    format_bytes(exported as u64),
+                    out.display()
+                );
+            }
+        }
+        FileCommands::Attach {
+            item_id,
+            path,
+            json,
+        } => {
+            let (att, _) = store.attach_file_to_item_from_path(&item_id, &path, None, None)?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "item_id": item_id,
+                        "attachment": att,
+                    }))?
+                );
+            } else {
+                println!(
+                    "Attached `{}` ({}) -> item_id={}, blob_id={}",
+                    att.file_name,
+                    format_bytes(att.size_bytes),
+                    item_id,
+                    att.blob_id,
+                );
+            }
+        }
+        FileCommands::Detach {
+            item_id,
+            blob_id,
+            json,
+        } => {
+            store.remove_attachment_from_item(&item_id, &blob_id)?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "detached": true,
+                        "item_id": item_id,
+                        "blob_id": blob_id,
+                    }))?
+                );
+            } else {
+                println!("Detached blob `{blob_id}` from item `{item_id}`.");
+            }
+        }
+        FileCommands::Rm { item_id, json } => {
+            store.delete_item(&item_id)?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "deleted": true,
+                        "item_id": item_id,
+                    }))?
+                );
+            } else {
+                println!("Deleted item `{item_id}` and cleaned up orphaned file blobs.");
+            }
+        }
+    }
+    Ok(())
+}
+
+fn sync_blobs_with_relay(
+    rt: &tokio::runtime::Runtime,
+    client: &reqwest::Client,
+    relay: &str,
+    account_id: &str,
+    auth_token_b64: &str,
+    store: &VaultStore,
+) -> Result<(usize, usize)> {
+    let mut blobs_pushed = 0usize;
+    let dirty = store.list_dirty_blobs(false)?;
+    for rec in dirty {
+        if rec.deleted {
+            let st = rt.block_on(async {
+                client
+                    .delete(format!("{relay}/_veyl/sync/blobs/{}", rec.blob_id))
+                    .header("X-Veyl-Account", account_id)
+                    .header("X-Veyl-Auth", auth_token_b64)
+                    .send()
+                    .await
+                    .map(|r| r.status().as_u16())
+            });
+            match st {
+                Ok(200) => {
+                    store.mark_blob_synced(&rec.blob_id)?;
+                    blobs_pushed += 1;
+                }
+                Ok(404) => return Ok((blobs_pushed, 0)),
+                _ => {}
+            }
+        } else {
+            let resp = rt.block_on(async {
+                client
+                    .put(format!("{relay}/_veyl/sync/blobs/{}", rec.blob_id))
+                    .header("X-Veyl-Account", account_id)
+                    .header("X-Veyl-Auth", auth_token_b64)
+                    .json(&serde_json::json!({
+                        "vault_id": rec.vault_id,
+                        "crypto_version": rec.crypto_version,
+                        "nonce_b64": rec.nonce_b64,
+                        "ciphertext_b64": rec.ciphertext_b64,
+                        "size_bytes": rec.size_bytes,
+                        "updated_at": rec.updated_at,
+                    }))
+                    .send()
+                    .await
+            });
+            match resp {
+                Ok(r) if r.status().is_success() => {
+                    store.mark_blob_synced(&rec.blob_id)?;
+                    blobs_pushed += 1;
+                }
+                Ok(r) if r.status().as_u16() == 404 => return Ok((blobs_pushed, 0)),
+                Ok(r) if r.status().as_u16() == 413 => {
+                    bail!("remote relay rejected encrypted file blob (50 MB / 10 MB quota exceeded)")
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let mut blobs_pulled = 0usize;
+    for blob_id in store.missing_local_blob_ids()? {
+        let resp = rt.block_on(async {
+            client
+                .get(format!("{relay}/_veyl/sync/blobs/{blob_id}"))
+                .header("X-Veyl-Account", account_id)
+                .header("X-Veyl-Auth", auth_token_b64)
+                .send()
+                .await
+        });
+        if let Ok(r) = resp {
+            if r.status().is_success() {
+                if let Ok(v) = rt.block_on(r.json::<serde_json::Value>()) {
+                    if let Ok(rec) = serde_json::from_value::<SyncBlobRecord>(v["blob"].clone()) {
+                        store.apply_remote_blob(&rec)?;
+                        blobs_pulled += 1;
+                    }
+                }
+            }
+        }
+    }
+    Ok((blobs_pushed, blobs_pulled))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn handle_project_create(
+    store: &mut VaultStore,
+    name: &str,
+    env: &str,
+    repo: Option<&str>,
+    env_file: Option<&Path>,
+    set_secrets: &[String],
+    set_public: &[String],
+    tags: Vec<String>,
+    json_out: bool,
+) -> Result<()> {
+    let clean_name = name.trim();
+    if clean_name.is_empty() {
+        bail!("project name cannot be empty");
+    }
+    let vault_id = store.default_personal_vault_id()?;
+    let norm_repo = repo
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(normalize_repo_str)
+        .transpose()?;
+
+    if let Some(path) = env_file {
+        if !set_secrets.is_empty() || !set_public.is_empty() {
+            bail!("pass either --env-file or --set/--set-public flags, not both");
+        }
+        let content = Zeroizing::new(
+            fs::read_to_string(path)
+                .with_context(|| format!("failed to read {}", path.display()))?,
+        );
+        let result = import_dotenv_for_project(
+            store,
+            &vault_id,
+            &content,
+            env,
+            norm_repo.as_deref(),
+            Some(clean_name),
+            "imported",
+        )?;
+        let secret_count = result.api_secrets.len();
+        let bundle_count = result.bundle_entries;
+        let _ = store.append_audit(
+            "cli",
+            "project_create",
+            None,
+            None,
+            None,
+            None,
+            Some(200),
+            &serde_json::json!({
+                "project": clean_name,
+                "env": env,
+                "api_secrets": secret_count,
+                "bundle_entries": bundle_count,
+            })
+            .to_string(),
+        );
+        if json_out {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "ok": true,
+                    "project": clean_name,
+                    "env": env,
+                    "api_secrets": secret_count,
+                    "bundle_entries": bundle_count,
+                }))?
+            );
+        } else {
+            println!(
+                "Created/updated project `{clean_name}` ({env}) from {} -> {secret_count} api_secret(s), {bundle_count} env var(s).",
+                path.display()
+            );
+        }
+        return Ok(());
+    }
+
+    let secrets: Vec<(String, String)> = set_secrets
+        .iter()
+        .map(|s| parse_kv_pair(s))
+        .collect::<Result<_>>()?;
+    let public_vars: Vec<(String, String)> = set_public
+        .iter()
+        .map(|s| parse_kv_pair(s))
+        .collect::<Result<_>>()?;
+    let payload = make_env_bundle_payload(
+        None,
+        clean_name.to_string(),
+        env.to_string(),
+        norm_repo.as_deref(),
+        secrets,
+        public_vars,
+        tags,
+    )?;
+    let var_count = match &payload {
+        ItemPayload::EnvBundle(eb) => eb.entries.len(),
+        _ => 0,
+    };
+    let item_id = store.put_item(&vault_id, None, payload)?;
+    let _ = store.append_audit(
+        "cli",
+        "project_create",
+        Some(&item_id),
+        None,
+        None,
+        None,
+        Some(200),
+        &serde_json::json!({
+            "project": clean_name,
+            "env": env,
+            "entries": var_count,
+        })
+        .to_string(),
+    );
+    if json_out {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "ok": true,
+                "item_id": item_id,
+                "project": clean_name,
+                "env": env,
+                "entries": var_count,
+            }))?
+        );
+    } else {
+        println!(
+            "Created project `{clean_name}` ({env}) env_bundle `{item_id}` with {var_count} variable(s)."
+        );
+    }
+    Ok(())
 }

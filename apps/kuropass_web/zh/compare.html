@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2026 密码管理器对比：KuroPass vs 1Password vs Bitwarden vs KeePassXC · KuroPass</title>
-  <meta name="description" content="从开源审计、Argon2id/2SKD 加密模型、桌面内存占用、自建零知识同步与 AI Agent 密钥隔离 12 项核心维度，客观对比 KuroPass、1Password、Bitwarden 与 KeePassXC。" />
+  <title>深度架构对比：KuroPass vs 1Password / Bitwarden / KeePassXC / Doppler · KuroPass</title>
+  <meta name="description" content="从 AI Agent 零明文内存代理、纯主密码 Argon2id + KPR1 恢复码、Git Worktree TOFU 绑定、.kuroshare v2 分信道分享与 Fail-Open 开源主权深度对比五大方案。" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://kuropass.com/zh/compare.html" />
   <link rel="alternate" hreflang="zh-CN" href="https://kuropass.com/zh/compare.html" />
@@ -16,16 +16,16 @@
   <meta property="og:site_name" content="KuroPass" />
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:locale:alternate" content="en_US" />
-  <meta property="og:title" content="2026 密码管理器对比：KuroPass vs 1Password vs Bitwarden vs KeePassXC" />
-  <meta property="og:description" content="12 项工程指标横评四大零知识密码管理器：Rust 零明文内核、自建同步与 Claude/Codex AI 密钥安全代理。" />
+  <meta property="og:title" content="深度架构对比：KuroPass vs 1Password / Bitwarden / KeePassXC / Doppler" />
+  <meta property="og:description" content="5 组运行时交互链路推演、6 个 Rust 核心子系统拆解与 18 项可筛选工程维度矩阵，直击传统密码库在 AI 编码时代的边界缺陷。" />
   <meta property="og:url" content="https://kuropass.com/zh/compare.html" />
   <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="KuroPass 对比 1Password、Bitwarden 与 KeePassXC" />
+  <meta property="og:image:alt" content="KuroPass 深度架构对比：1Password、Bitwarden、KeePassXC 与 Doppler" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="KuroPass vs 1Password vs Bitwarden vs KeePassXC（中文横评）" />
-  <meta name="twitter:description" content="开源 Rust 零明文密码管理器工程对比：加密原语、内存占用、云同步与 AI 代理防外泄。" />
+  <meta name="twitter:title" content="深度架构对比：KuroPass vs 1Password / Bitwarden / KeePassXC / Doppler" />
+  <meta name="twitter:description" content="传统密码库只守住磁盘静态加密，KuroPass 把零明文边界前移至子进程运行时与出站代理内存。" />
   <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="stylesheet" href="/styles.css?v=11" />
@@ -34,9 +34,9 @@
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Article",
-        "headline": "2026 密码管理器对比：KuroPass vs 1Password vs Bitwarden vs KeePassXC",
-        "description": "从加密原语、本地磁盘零明文元数据、原生与 Electron 内存差异、自建同步与 AI Agent 零明文网关横评四大主流密码库。",
+        "@type": "TechArticle",
+        "headline": "深度架构对比：KuroPass vs 1Password、Bitwarden、KeePassXC 与 Doppler / Infisical",
+        "description": "基于 KuroPass 9 个开源 Rust Crate 源码事实，深度对比运行时内存代理注入、主机门控 HTTPS CONNECT、四阶段策略引擎、4 编码流式脱敏、纯主密码 Argon2id + KPR1 恢复码、Git Worktree TOFU、.kuroshare v2 与 Fail-Open 开源主权。",
         "url": "https://kuropass.com/zh/compare.html",
         "inLanguage": "zh-CN",
         "author": { "@type": "Organization", "name": "KuroPass" },
@@ -47,42 +47,66 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "KuroPass 与 1Password 的核心差异是什么？",
+            "name": "当 AI 编程助手可以执行 Shell 命令时，为什么“磁盘静态加密”已经不够了？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "1Password 依赖闭源客户端并锁定自家的官方云同步。KuroPass 使用 MIT/Apache-2.0 开源 Rust 内核，采用 Argon2id + 可选 128 位 VL1 2SKD 派生与 XChaCha20-Poly1305 密文信封，支持一键自建 veyl-relay 同步服务，并原生内置 AI Agent 内存代理注入。"
+              "text": "传统密码管理器只保护磁盘上的数据库；一旦通过 op run、bws run 或 .env 加载器启动任务，真实明文密钥就会直接写入子进程环境变量。只要 Agent 执行 env、打印堆栈或遭遇间接提示词注入，密钥就会泄露到 LLM 上下文或外部主机。KuroPass 把零明文边界前移至运行时：子进程仅获得 veyl_ph_ 随机占位符，真实凭证仅在本地代理内存中瞬时注入。"
             }
           },
           {
             "@type": "Question",
-            "name": "为什么开发者会从 Bitwarden 迁移到 KuroPass？",
+            "name": "KuroPass 的 HTTPS CONNECT 正向代理会不会破坏证书固定或窥探无关浏览流量？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Bitwarden 桌面端基于 Electron 运行时，内存占用相对较高；KuroPass 使用原生 Flutter + 静态链接 Rust FFI，守护进程常驻小于 20 MB RSS，具备 Git Worktree 毫秒级绑定（告别 .env）、.kuroshare 分渠道分享及 MCP 无明文工具。"
+              "text": "KuroPass 默认提供显式反向代理模式（/r/<alias>），对 OpenAI、Anthropic、Stripe、GitHub 等主流 SDK 零需安装根证书。按需开启 HTTPS CONNECT 时，veyl-proxy 会核验目标域名是否在活跃密钥的 allowed_hosts 白名单中；不在白名单内的域名直接建立盲 TCP 透传隧道，零 TLS 拆包，彻底避免干扰银行或系统证书固定。"
             }
           },
           {
             "@type": "Question",
-            "name": "KuroPass 与 KeePassXC 如何选型？",
+            "name": "没有 1Password 那种强制 34 位 Secret Key，KuroPass 如何兼顾安全与忘记密码恢复？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "如果你坚持纯粹离线单文件 .kdbx 并自行通过 Syncthing 同步，KeePassXC 非常成熟；如果你需要全端自动 30 秒加密同步、手机扫码配对、Touch ID/Face ID 远程审批以及 AI 编码工具隔离，KuroPass 更契合现代多端与研发工作流。"
+              "text": "KuroPass 采用纯主密码零知识派生（Argon2id v0x13，64 MiB、t=3、p=4），并通过 HKDF-SHA256 严格域分离本地解密密钥 auk-mp 与中继认证密钥 server-auth-mp。客户端硬编码最低 KDF 参数下限并将规范化 KDF 参数绑定进 AccountKeyset AAD。需要无损兜底时，可启用可选离线 128 位 Crockford Base32 恢复码 KPR1（含 7 位 CRC 校验并容忍 O/0、I/L/1 混淆）。"
             }
           },
           {
             "@type": "Question",
-            "name": "KuroPass 会把真实密钥注入给 AI 模型环境变量吗？",
+            "name": "如果提示词注入诱导 Agent 向合法的 api.stripe.com 发起超额退款怎么办？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "默认不会。kuropass run 仅向大模型或子进程注入随机 veyl_ph_ 占位句柄，真实凭证严格由 127.0.0.1:4789 出站代理在白名单请求的内存中瞬时替换，越权外传直接 HTTP 403 拦截。"
+              "text": "即使目标域名命中白名单，veyl-policy 仍会在内存替换密钥前执行 JSON body_constraints 校验（支持 min_number、max_number、allow_values、deny_values）。例如退款金额超出 $.amount <= 50000 或币种不合法会直接返回 HTTP 403；合法高危写操作则挂起最多 120 秒，通过 X25519 加密推送挑战由 Face ID / Touch ID 签署防重放的 Ed25519 限时限次租约。"
             }
           },
           {
             "@type": "Question",
-            "name": "如何把现有 Bitwarden 或 Google 验证器数据迁入 KuroPass？",
+            "name": "密钥被 Base64 编码或被操作系统管道按 1 字节切分时，流式脱敏器还能拦住吗？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "运行 bash scripts/migrate_bitwarden.sh 可在模式 0700 临时空间自动导入条目与 TOTP 种子并粉碎明文临时文件；客户端也支持扫描 Google Authenticator 迁移二维码。"
+              "text": "可以。StreamingRedactor 基于 Aho-Corasick 自动机为每把活跃密钥同时索引 4 种编码变体：原文、标准 Base64、无填充 Base64URL 与 RFC 3986 百分号编码，并维护长度为 max_pattern_len - 1 的尾部滑动缓冲，确保跨任意 read() 块边界切分的密钥片段不会从子进程 stdout/stderr 或上游 HTTP 响应回显中泄漏。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "从 ~/Downloads 解压的恶意压缩包能否伪造 .git/config 冒领仓库密钥？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "不能。纯 Rust 实现的 git_detect 虽可在 < 0.5 ms 内无 fork 解析 .git/config 与 Git Worktree 的 gitdir/commondir 指针，但只有执行本地 kuropass trust . 将规范化绝对路径 realpath 与 repo_id 写入仅限本机存储的 trusted_workspaces 表后才会激活加载。Shell Hook 仅导出 dev 环境的 veyl_ph_ 占位符。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": ".kuroshare v2 如何同时防服务端窃听并防止外来密钥覆盖个人密钥？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": ".kuroshare v2 与最高 64 MiB 的网页端投递（kuropass.com/share.html）使用双因子密钥派生：HKDF(256 位 URL #fragment 密钥 || Argon2id(KP-XXXX-XXXX 提取码, 64 MiB, t=3, p=1))，并将 kdf_salt 纳入 XChaCha20-Poly1305 AAD。URL #fragment 按 RFC 3986 绝不上送服务器；导入条目强制落入不可变 VaultType::SharedIn，按 Personal (3) > Team (2) > SharedIn (1) 优先级确保永不覆盖个人/团队密钥。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "如果停止付费订阅，或者想脱离官方 sync.kuropass.com，我的数据会被锁死吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "绝不会。全部 9 个 Rust 核心 Crate、客户端与 kuropass-relay 均采用 MIT OR Apache-2.0 双许可开源，Docker 或单二进制自建零限制且无许可证校验。官方托管云严格执行 Fail-Open 主权原则：付费到期（过 7 天宽限期）后，本机解锁、读取、自动填充、本机 AI 代理与导出 100% 永久可用，云端仅优雅退回免费额度（30s 同步、≤3 设备、100 MB）。"
             }
           }
         ]
@@ -91,7 +115,7 @@
         "@type": "BreadcrumbList",
         "itemListElement": [
           { "@type": "ListItem", "position": 1, "name": "首页", "item": "https://kuropass.com/zh/" },
-          { "@type": "ListItem", "position": 2, "name": "横向对比", "item": "https://kuropass.com/zh/compare.html" }
+          { "@type": "ListItem", "position": 2, "name": "深度架构对比", "item": "https://kuropass.com/zh/compare.html" }
         ]
       }
     ]
@@ -120,7 +144,7 @@
           <span class="status-dot" id="relayDot"></span>
           <span id="relayPillText">探测 sync.kuropass.com…</span>
         </a>
-        <a href="/compare.html" class="lang-btn" hreflang="en" aria-label="Switch to English comparison page">EN</a>
+        <a href="/compare.html" class="lang-btn" hreflang="en" aria-label="Switch to English architecture comparison page">EN</a>
         <a href="/downloads.html" class="btn btn-light btn-sm">获取 KuroPass</a>
         <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="打开菜单" aria-expanded="false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -148,45 +172,49 @@
     </div>
   </nav>
 
-  <main>
+  <main data-compare-root data-compare-lang="zh">
     <section class="subhero">
       <div class="wrap subhero-inner">
         <div class="seo-lead-stack">
           <nav class="breadcrumb" aria-label="面包屑导航">
             <a href="/zh/">首页</a>
             <span class="breadcrumb-sep">/</span>
-            <span aria-current="page">密码管理器对比</span>
+            <span aria-current="page">深度架构对比</span>
           </nav>
-          <span class="badge-pill">2026 架构与安全横评</span>
-          <h1 class="subhero-title">KuroPass 对比 1Password、Bitwarden 与 KeePassXC</h1>
+          <span class="badge-pill">深度工程架构对比 · 对齐 Rust 源码实现</span>
+          <h1 class="subhero-title">传统密码库只守住磁盘静态加密，KuroPass 把防线推进到运行时执行。</h1>
           <p class="subhero-lead">
-            从开源透明度、密钥派生协议（KDF）、桌面运行时内存、零知识自建同步及 AI Agent 密钥隔离 12 个维度提供客观对比结论。
+            1Password、Bitwarden、KeePassXC、Doppler 与 Infisical 都把密钥在磁盘里藏得很深，但在执行命令的那一刻，往往还是把明文直接塞进 <code>.env</code> 或子进程环境变量。本页通过 5 组运行时交互推演、6 个 Rust 子系统拆解与 18 项可筛选维度，把关键机制与真实取舍一次讲透。
           </p>
           <div class="geo-tldr">
-            <span class="geo-tldr-label">快速选型建议（TL;DR）</span>
+            <span class="geo-tldr-label">快速选型结论（TL;DR）</span>
             <p>
-              如果您需要兼顾<strong>开源 Rust 轻量核心（守护进程 &lt; 20 MB RSS）</strong>、<strong>可自建零知识同步</strong>以及<strong>不把真实密钥喂给 AI 编程助手的内存级 MCP/代理网关</strong>，请选择 <strong>KuroPass</strong>；如果团队优先闭源商业 SaaS 与企业集成可考虑 1Password，依赖广泛生态或 Vaultwarden 自建生态可选 Bitwarden，坚持纯粹本地单文件离线 <code>.kdbx</code> 主权可选 KeePassXC。
+              如果您日常使用 AI 编程助手（Claude Code、Codex、Cursor），并希望用单个 <code>&lt; 20 MB</code> 的 MIT/Apache-2.0 Rust 内核同时管好人类账密、Passkey、2FA、SSH 与零明文出站代理，请选择 <strong>KuroPass</strong>。需要闭源商业 SaaS 与成熟企业 SSO/SCIM 集成选 <strong>1Password</strong>；看重长期免费生态与 Vaultwarden 社区选 <strong>Bitwarden</strong>；坚持完全离线单文件 <code>.kdbx</code> 选 <strong>KeePassXC</strong>；核心诉求是大规模服务端 K8s/CI/CD 集群注入选 <strong>Doppler / Infisical</strong>。
             </p>
           </div>
           <div class="hero-actions hero-actions-start">
-            <a href="/downloads.html" class="btn btn-light">下载客户端</a>
-            <a href="/migrate.html" class="btn btn-dark">查看零残留迁移指南</a>
+            <a href="#architecture-flows" class="btn btn-light">切换 5 组运行时链路推演</a>
+            <a href="#matrix" class="btn btn-dark">直达 18 项筛选矩阵</a>
           </div>
         </div>
 
         <div data-ui class="reveal">
           <div class="ui-head">
-            <span class="ui-title">KuroPass 工程性能实测指标</span>
-            <span class="ui-tag ui-tag-ok">Rust 静态编译核心</span>
+            <span class="ui-title">已验证 Rust 工作区核心指标</span>
+            <span class="ui-tag ui-tag-ok">MIT / Apache-2.0</span>
           </div>
           <div class="ui-code-box">
-            <div class="ui-code-label">安全与效率红线</div>
-            <pre class="ui-code">开源许可：  9 个 Rust Crate (MIT / Apache-2.0)
-密文信封：  XChaCha20-Poly1305 (AAD 绑定版本与 ID)
-密钥派生：  Argon2id (64 MiB) + 可选 2SKD VL1 SecretKey
-守护内存：  kuropassd &lt; 20 MB RSS · 空闲 0% CPU
-检索解密：  5,000 条目耗时 &lt; 10 ms
-AI 隔离：   veyl_ph_ 句柄 + 127.0.0.1:4789 内存注入</pre>
+            <div class="ui-code-label">源码实际规格（crates/veyl-*）</div>
+            <pre class="ui-code">KDF：    Argon2id v0x13（64 MiB, t=3, p=4）
+         HKDF 域分离：auk-mp 与 server-auth-mp
+离线恢复：可选 128 位 KPR1（7 位 CRC 校验）
+加密信封：XChaCha20-Poly1305（192 位 Nonce + 前缀 AAD）
+守护进程：kuropassd &lt; 20 MB RSS · 空闲 0% CPU
+解锁索引：5,000 条目全量解密 &lt; 10 ms
+Git TOFU：&lt; 0.5 ms 纯 Rust Worktree 解析
+本地代理：127.0.0.1:4789（P99 &lt; 2 ms，零 MITM 透传）
+流式脱敏：Aho-Corasick · 4 编码 · 尾部滑动缓冲
+MCP 网关：4 个 stdio 工具 · 0 明文返回</pre>
           </div>
         </div>
       </div>
@@ -194,179 +222,1188 @@ AI 隔离：   veyl_ph_ 句柄 + 127.0.0.1:4789 内存注入</pre>
 
     <div class="sheet">
       <div class="wrap sheet-stack">
-        <section aria-labelledby="matrixTitleZh">
+        <!-- SECTION 1: INTERACTIVE SCENARIO COMPARATOR -->
+        <section id="architecture-flows" aria-labelledby="flowsTitleZh">
           <div class="highlights-head reveal">
             <div>
-              <h2 id="matrixTitleZh" class="section-heading">12 项技术维度对比详表</h2>
-              <p class="section-sub">移动端可横向滑动对比所有关键架构参数。</p>
+              <h2 id="flowsTitleZh" class="section-heading">同一件事，执行边界完全不同</h2>
+              <p class="section-sub">切换 5 个典型开发与安全场景，逐帧对比传统方案在哪里暴露明文，以及 KuroPass 的 Rust 流水线如何阻断泄漏。</p>
             </div>
           </div>
 
+          <div class="compare-flow-shell reveal">
+            <div class="compare-scenario-tabs" role="tablist" aria-label="架构对比场景">
+              <button type="button" class="compare-scenario-btn is-active" role="tab" aria-selected="true" data-scenario-btn="agent-api">AI Agent 调 API</button>
+              <button type="button" class="compare-scenario-btn" role="tab" aria-selected="false" data-scenario-btn="prompt-injection">提示词注入与退款限额</button>
+              <button type="button" class="compare-scenario-btn" role="tab" aria-selected="false" data-scenario-btn="git-worktree">Git Worktree 与伪造压缩包</button>
+              <button type="button" class="compare-scenario-btn" role="tab" aria-selected="false" data-scenario-btn="team-share">团队与外包安全分享</button>
+              <button type="button" class="compare-scenario-btn" role="tab" aria-selected="false" data-scenario-btn="recovery-sync">恢复与同步主权</button>
+            </div>
+
+            <!-- Panel 1 -->
+            <div class="compare-scenario-panel" role="tabpanel" data-scenario-panel="agent-api">
+              <p class="compare-scenario-summary">
+                目标：让 Claude Code 或本地 SDK 正常调用 OpenAI 与 Stripe 接口，但不把生产密钥漏进大模型上下文、Shell 历史或崩溃日志。
+              </p>
+              <div class="compare-flow-grid">
+                <article class="compare-lane is-legacy">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">1Password / Bitwarden / Doppler CLI</h3>
+                    <span class="ui-tag ui-tag-danger">明文直入子进程</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">启动前直接把真实密钥解进环境变量</span>
+                        <p class="compare-step-desc">封装命令在 <code>exec</code> 前解析引用并把明文 API Key 原样塞给子进程环境表。</p>
+                        <code class="compare-step-code">op run / bws run / doppler run -- claude
+OPENAI_API_KEY=sk-proj-LIVE-RAW-SECRET...</code>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">子进程完全掌握密钥真值</span>
+                        <p class="compare-step-desc">任何工具调用（<code>env</code>、<code>printenv</code>、调试日志或被投毒的 npm 脚本）都能直接读取完整密钥。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">出站请求直连公网，无策略拦截</span>
+                        <p class="compare-step-desc">没有任何目标域名白名单、HTTP 方法限制或请求体约束检查。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">回显密钥永久留存在对话转录里</span>
+                        <p class="compare-step-desc">经 Base64 或 URL 编码的报错信息很容易绕过简单正则，固化进 LLM 上下文。</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-risk">
+                    结论：磁盘加密在命令启动那一秒就结束了，大模型与所有子进程实际持有无限制明文密钥。
+                  </div>
+                </article>
+
+                <article class="compare-lane is-kuro">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">KuroPass（kuropass run + veyl-proxy）</h3>
+                    <span class="ui-tag ui-tag-ok">仅代理内存注入</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">只注入随机占位句柄，绝不传真值</span>
+                        <p class="compare-step-desc">子进程仅获得 <code>veyl_ph_</code> 占位符与本地 <code>127.0.0.1:4789</code> 代理路由。</p>
+                        <code class="compare-step-code">kuropass run -- claude
+OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1</code>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">免证书反代或白名单门控 CONNECT</span>
+                        <p class="compare-step-desc"><code>/r/&lt;alias&gt;</code> 无需安装根证书即可兼容主流 SDK；HTTPS CONNECT 仅拆包白名单域名，其余流量盲 TCP 透传。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">代理内存中替换并流式透传 SSE</span>
+                        <p class="compare-step-desc">只有通过主机与策略校验后才在内存中替换占位符（Tokio 流式转发，<code>P99 &lt; 2 ms</code>）；OAuth 2.1 令牌亦在内存静默续期。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">双向流式脱敏响应与终端输出</span>
+                        <p class="compare-step-desc"><code>redact_and_build_response</code> 与 <code>StreamingRedactor</code> 在字节到达终端前遮罩原文、Base64、Base64URL 与 RFC 3986 编码。</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-safe">
+                    结论：真实密钥只存在于 kuropassd 进程内存；即便子进程完整 dump 环境变量，得到的也只是废占位符。
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <!-- Panel 2 -->
+            <div class="compare-scenario-panel hidden" role="tabpanel" data-scenario-panel="prompt-injection">
+              <p class="compare-scenario-summary">
+                目标：间接提示词注入诱导 Agent 执行两类攻击：（a）把 <code>STRIPE_API_KEY</code> 发往仿冒域名 <code>api.stripe.com.attacker.com</code>；（b）向真实 <code>api.stripe.com</code> 发起 <code>$999,999</code> 巨额退款。
+              </p>
+              <div class="compare-flow-grid">
+                <article class="compare-lane is-legacy">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">传统密码库 + CLI / .env</h3>
+                    <span class="ui-tag ui-tag-danger">混淆代理人攻击得手</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">没有出站目标主机校验</span>
+                        <p class="compare-step-desc">仿冒域名 <code>api.stripe.com.attacker.com</code> 会直接从 <code>curl</code> 或脚本收到完整的真实密钥。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">没有 JSON 请求体参数护栏</span>
+                        <p class="compare-step-desc">哪怕请求打向真实 Stripe 域名，生物解锁或 <code>bws run</code> 也完全不检查 <code>$.amount</code> 或 <code>$.currency</code>。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">会话级一刀切授权</span>
+                        <p class="compare-step-desc">解锁一次 CLI 会话通常放开全部权限直到超时，极易引发审批疲劳与盲点通过。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">缺少本地防篡改审计凭证</span>
+                        <p class="compare-step-desc">普通文本日志可被随意篡改，没有哈希链记录每一次越权外传尝试。</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-risk">
+                    结论：外传密钥与超额生产写操作都会在零人工提醒下直接执行成功。
+                  </div>
+                </article>
+
+                <article class="compare-lane is-kuro">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">KuroPass（veyl-policy + ApprovalVerifier）</h3>
+                    <span class="ui-tag ui-tag-ok">四阶段纵深拦截</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">阶段 1：精确域名白名单铁律</span>
+                        <p class="compare-step-desc"><code>find_placeholder_extended</code> 扫描 Header、Query 与 Body；仿冒域名匹配失败，绝不替换密钥。</p>
+                        <code class="compare-step-code">HTTP 403 Veyl Exfiltration Blocked -> 审计事件: exfil_blocked</code>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">阶段 2：JSON body_constraints 内容约束</span>
+                        <p class="compare-step-desc">即使命中真实 <code>api.stripe.com</code>，<code>PolicyEngine</code> 也在替换前校验 <code>min_number</code>、<code>max_number</code>、<code>allow_values</code> 与 <code>deny_values</code>。</p>
+                        <code class="compare-step-code">$.amount = 999999 &gt; max_number 50000 -> BodyConstraintViolated (403)</code>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">阶段 3：限时限次 Ed25519 生物租约</span>
+                        <p class="compare-step-desc">合规高危写操作挂起最多 120s，推送 <code>X25519</code> 加密挑战（展示调用进程、域名、路径、原因）；审批后签发带 <code>nonce</code> 防重放、<code>TTL</code> 与 <code>max_uses</code> 的租约。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">阶段 4：SHA-256 哈希链审计账本</span>
+                        <p class="compare-step-desc">所有阻断、放行与租约链入 SQLite <code>audit_log</code> 的 <code>prev_hash</code>，随时可通过 <code>kuropass audit-verify</code> 校验完整性。</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-safe">
+                    结论：仿冒外传与越界参数请求在碰触内存密钥前即被 403 截断；合规高危写必须经防重放生物识别租约放行。
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <!-- Panel 3 -->
+            <div class="compare-scenario-panel hidden" role="tabpanel" data-scenario-panel="git-worktree">
+              <p class="compare-scenario-summary">
+                目标：在多个并行 Git Worktree 之间切换时秒级绑定对应开发环境占位符，同时防止 <code>~/Downloads</code> 里伪造 <code>origin</code> 的恶意压缩包骗取真实密钥。
+              </p>
+              <div class="compare-flow-grid">
+                <article class="compare-lane is-legacy">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">手动 .env / op:// / direnv 脚本</h3>
+                    <span class="ui-tag ui-tag-danger">漂移与伪造风险</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">每个 Worktree 复制一份明文 .env</span>
+                        <p class="compare-step-desc">多分支并行开发在磁盘留下多份明文副本，误提交与泄漏面成倍放大。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Shell Hook 频繁 fork 子进程卡顿</span>
+                        <p class="compare-step-desc">每次切换目录都调起外部 <code>git</code> 和 CLI 二进制，带来明显终端延迟。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">缺乏远端地址伪造防护</span>
+                        <p class="compare-step-desc">只读取 <code>git remote get-url origin</code> 的脚本会被恶意压缩包里伪造的 <code>.git/config</code> 欺骗。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">外来分享包可能静默遮蔽主密钥</span>
+                        <p class="compare-step-desc">扁平化检索没有信任层级，同名条目可能误导脚本使用错误环境的凭证。</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-risk">
+                    结论：开发者最终退回常驻明文 .env，并在拉取未知仓库时暴露窃密风险。
+                  </div>
+                </article>
+
+                <article class="compare-lane is-kuro">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">KuroPass（git_detect + TOFU + 优先级）</h3>
+                    <span class="ui-tag ui-tag-ok">&lt; 0.5 ms 零 Fork</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">纯 Rust 解析 .git 与 Worktree 指针</span>
+                        <p class="compare-step-desc"><code>detect_git_workspace</code> 直接解析 <code>.git/config</code> 与 <code>gitdir</code> / <code>commondir</code>，耗时 <code>&lt; 0.5 ms</code>，零 <code>git</code> 子进程 fork。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">仅限本机的 TOFU 工作区钉扎</span>
+                        <p class="compare-step-desc"><code>kuropass trust .</code> 把规范化 <code>workspace_realpath</code> 与 <code>repo_id</code> 写入本机 <code>trusted_workspaces</code>（不同步云端），未知压缩包零注入。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Shell Hook 仅导出 dev 占位符</span>
+                        <p class="compare-step-desc"><code>eval "$(kuropass hook zsh)"</code> 严格只导 <code>dev</code> 环境的 <code>veyl_ph_</code> 句柄；触碰 <code>prod</code> 必须显式指定 <code>--env prod</code>。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">严格库优先级防遮蔽</span>
+                        <p class="compare-step-desc">解析器固定按 <code>Personal (3) &gt; Team (2) &gt; SharedIn (1)</code> 排序，外部分享冲突时主动告警且绝不覆盖个人/团队密钥。</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-safe">
+                    结论：彻底告别 Worktree 明文 .env，目录切换毫秒无感，同时封死伪造仓库窃密路径。
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <!-- Panel 4 -->
+            <div class="compare-scenario-panel hidden" role="tabpanel" data-scenario-panel="team-share">
+              <p class="compare-scenario-summary">
+                目标：把测试环境 API 密钥或 GitHub Token 交给同事或外包协作者，不留在微信/Slack 聊天记录里，且协作结束后可秒级收回权限。
+              </p>
+              <div class="compare-flow-grid">
+                <article class="compare-lane is-legacy">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">1Password 链接 / Bitwarden Send / 聊天粘贴</h3>
+                    <span class="ui-tag ui-tag-danger">经服务端或难吊销</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">强依赖厂商云端托管分享链接</span>
+                        <p class="compare-step-desc">1Password 链接与 Bitwarden Send 必须经由托管中继分发，暴露访问时间与频次元数据。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">接收方直接拿到原始密钥副本</span>
+                        <p class="compare-step-desc">一旦点开，外包方即可永久保存明文副本；链接过期只能阻止再次打开，无法收回已复制的值。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">单信道泄露即全盘暴露</span>
+                        <p class="compare-step-desc">转发一条链接或泄露一份附件即可直接解密，缺少独立第二信道提取码隔离。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">只读/外包协作者按全价席位收费</span>
+                        <p class="compare-step-desc">不少商业方案对临时外包或只读审阅成员同样按正式活跃成员计费。</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-risk">
+                    结论：成员离场后只能手工轮换每一把上游密钥，因为明文早已落在对方设备上。
+                  </div>
+                </article>
+
+                <article class="compare-lane is-kuro">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">KuroPass（.kuroshare v2 + Delegated Proxy）</h3>
+                    <span class="ui-tag ui-tag-ok">双因子分传 + 1s 吊销</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">v2 信封双因子密钥合成</span>
+                        <p class="compare-step-desc"><code>seal_share_drop_with_key</code> 通过 <code>HKDF(256 位 #fragment || Argon2id(KP-XXXX-XXXX))</code> 派生加密密钥，并把 <code>kdf_salt</code> 绑定进 AAD。</p>
+                        <code class="compare-step-code">share.html?id=...#&lt;256-bit-key&gt;  +  带外发送 KP-XXXX-XXXX</code>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">RFC 3986 #片段绝不上送服务器</span>
+                        <p class="compare-step-desc">最高 <code>64 MiB</code> 的网页投递与离线 <code>.kuroshare</code> 包将密钥片段严格留在浏览器本地，中继永不可见。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">落地不可变 SharedIn 低信任沙箱</span>
+                        <p class="compare-step-desc">接收快照强制归入 <code>VaultType::SharedIn</code>，与个人库和团队主库彻底隔离。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">团队托管代理（每付费席赠 2 个免费客座）</span>
+                        <p class="compare-step-desc">Team 版向外包下发 <code>veyl_del_...</code> 代理凭证，在边缘节点内存注入真值，支持 <code>&lt; 1s</code> 吊销，每付费活跃席赠 2 个只读/外包席。</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-safe">
+                    结论：服务端拿不到解密因子，个人库绝不被覆盖，外包授权可在 1 秒内即时截断。
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <!-- Panel 5 -->
+            <div class="compare-scenario-panel hidden" role="tabpanel" data-scenario-panel="recovery-sync">
+              <p class="compare-scenario-summary">
+                目标：新设备登录顺畅无阻力、防止中继篡改或降级 KDF 参数、忘记主密码可离线无损找回，且停费或自建时数据 100% 归你所有。
+              </p>
+              <div class="compare-flow-grid">
+                <article class="compare-lane is-legacy">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">1Password / 闭源 SaaS / 手工 .kdbx</h3>
+                    <span class="ui-tag ui-tag-danger">门槛高或云绑定</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">强制 34 位 Secret Key 或仍用 PBKDF2</span>
+                        <p class="compare-step-desc">1Password 每台新设备都必须输入 128 位 Secret Key，底层拉伸仍以 PBKDF2 为主。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">闭源客户端与强制官方云</span>
+                        <p class="compare-step-desc">1Password 不开放客户端源码且无法自建；KeePassXC 虽无云绑定，但手机端需自行折腾 Syncthing 或 WebDAV。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">订阅过期限制编辑与写入流程</span>
+                        <p class="compare-step-desc">不少商业 SaaS 会在账单到期后冻结为只读模式，影响日常凭据更新。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Electron 内存占用或多组件运维成本</span>
+                        <p class="compare-step-desc">Bitwarden 桌面端携带 Chromium 运行时开销；Infisical 自建需维护 Postgres + Redis 栈。</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-risk">
+                    结论：用户不得不在“登录繁琐、闭源锁云、运行时笨重、手机同步折腾”之间做妥协。
+                  </div>
+                </article>
+
+                <article class="compare-lane is-kuro">
+                  <div class="compare-lane-head">
+                    <h3 class="compare-lane-title">KuroPass（Argon2id + KPR1 + Fail-Open）</h3>
+                    <span class="ui-tag ui-tag-ok">零锁定主权</span>
+                  </div>
+                  <ol class="compare-step-list">
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">纯主密码 Argon2id + KDF 防降级 AAD</span>
+                        <p class="compare-step-desc">邮箱 + 主密码即可登录（<code>Argon2id 64 MiB, t=3, p=4</code>）；<code>validate_floor</code> 拒绝降级参数，<code>keyset_aad</code> 绑定规范化 KDF 信息。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">可选离线 KPR1 恢复码</span>
+                        <p class="compare-step-desc"><code>KPR1-XXXXXX-...</code> 采用 128 位 Crockford Base32 + 7 位 CRC 校验（容忍 <code>O→0</code> 与 <code>I/L→1</code>），wrap/auth 密钥由 HKDF 严格域分离。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">单二进制 MIT/Apache-2.0 同步中继</span>
+                        <p class="compare-step-desc">免费用 <code>sync.kuropass.com</code> 30s 同步（≤3 设备/100 MB），Pro 解锁 WSS，或通过 Docker 一键自建零限制、无授权校验的 <code>kuropass-relay</code>。</p>
+                      </div>
+                    </li>
+                    <li class="compare-step">
+                      <span class="compare-step-dot" aria-hidden="true"></span>
+                      <div class="compare-step-body">
+                        <span class="compare-step-title">Fail-Open 数据主权保障</span>
+                        <p class="compare-step-desc">订阅到期并过 7 天宽限期后，本机库解密、自动填充、本机 AI 代理与全量导出依然 100% 永久解锁。</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div class="compare-lane-verdict is-safe">
+                    结论：纯主密码顺畅登录、密码学级防降级、离线无损找回，且永不被云厂商绑架。
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 2: 6 CORE MECHANISMS UNDER THE HOOD -->
+        <section id="core-mechanisms" aria-labelledby="mechTitleZh">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="mechTitleZh" class="section-heading">KuroPass Rust 核心里的六大硬核机制</h2>
+              <p class="section-sub">以下每一项设计均直接对应 <code>crates/veyl-*</code> 中的已落地模块，而不是空泛的宣传词。</p>
+            </div>
+          </div>
+
+          <div class="mech-grid">
+            <article class="mech-card reveal">
+              <div class="mech-head">
+                <h3>双模式内存代理与零 MITM 透传</h3>
+                <span class="mech-crate">veyl-proxy</span>
+              </div>
+              <p>传统密码管理器从不站在出站 HTTP 路径上。KuroPass 内置本地 Tokio 代理（<code>127.0.0.1:4789</code>，<code>P99 &lt; 2 ms</code>），在不劫持无关流量的前提下于内存中完成密钥注入。</p>
+              <ul class="mech-list">
+                <li><strong>显式反代模式（<code>/r/&lt;alias&gt;</code>）：</strong>零需安装根证书，将 <code>OPENAI_BASE_URL</code>、Anthropic、Stripe 或 GitHub SDK 指向本机即可开箱使用。</li>
+                <li><strong>主机门控 HTTPS CONNECT：</strong>目标域名若<em>不在</em>任何活跃密钥的 <code>allowed_hosts</code> 白名单内，<code>handle_connect_request</code> 直接建立盲 TCP 透传隧道，零 TLS 拆包，绝不破坏银行或系统证书固定。</li>
+                <li><strong>全位置防外泄扫描：</strong><code>find_placeholder_extended</code> 扫描 Header、Query 与 Body，只要 <code>veyl_ph_</code> 飞向陌生域名立即返回 <code>HTTP 403</code>。</li>
+              </ul>
+              <div class="mech-contrast">
+                <strong>对比 op run / bws run / Doppler：</strong>这些工具把明文塞进进程环境后就退出了，根本不存在出站主机门控层。
+              </div>
+            </article>
+
+            <article class="mech-card reveal">
+              <div class="mech-head">
+                <h3>四阶段策略引擎、MCP 与 OAuth 静默续期</h3>
+                <span class="mech-crate">veyl-policy · veyl-mcp</span>
+              </div>
+              <p>仅仅放行域名仍可能遭遇混淆代理人越权。KuroPass 在内存中替换密钥前先核验 HTTP 语义与 JSON 参数，并暴露 4 个协议级零明文 MCP 工具。</p>
+              <ul class="mech-list">
+                <li><strong>JSON <code>body_constraints</code>：</strong>强制校验 <code>min_number</code>、<code>max_number</code>、<code>allow_values</code> 与 <code>deny_values</code>（例如限制 <code>$.amount &lt;= 50000</code>、<code>$.currency in ["usd","eur"]</code>）。</li>
+                <li><strong>防重放生物识别租约：</strong>高危写操作推送 <code>X25519</code> 加密审批挑战，手机 Face ID / Mac Touch ID 签署带 nonce 去重、<code>TTL</code> 与 <code>max_uses</code> 的 <code>Ed25519</code> 租约（<code>AllowByGrant</code>）。</li>
+                <li><strong>4 个零明文 MCP 工具：</strong><code>veyl_list_handles</code>、<code>veyl_http_request</code>、<code>veyl_request_lease</code>、<code>veyl_status</code> 从协议上杜绝返回真实密钥；OAuth 2.1 令牌在代理内存自动静默续期。</li>
+              </ul>
+              <div class="mech-contrast">
+                <strong>对比 Bitwarden / KeePassXC：</strong>均缺少 JSON 请求体策略校验、防重放限时审批租约与原生零明文 MCP 网关。
+              </div>
+            </article>
+
+            <article class="mech-card reveal">
+              <div class="mech-head">
+                <h3>4 编码尾部缓冲流式脱敏器</h3>
+                <span class="mech-crate">StreamingRedactor</span>
+              </div>
+              <p>普通行级正则一旦遇到 Base64、URL 编码或操作系统 <code>read()</code> 跨块截断就会瞬间漏网。KuroPass 同时清洗子进程输出流与上游 HTTP 响应回显。</p>
+              <ul class="mech-list">
+                <li><strong>Aho-Corasick 多模式自动机：</strong>为每把活跃密钥同步索引 4 种变体（<code>raw</code>、标准 <code>Base64</code>、无填充 <code>Base64URL</code> 与 RFC 3986 <code>%XX</code> 编码），采用 <code>LeftmostLongest</code> 匹配。</li>
+                <li><strong>尾部滑动缓冲（<code>max_pattern_len - 1</code>）：</strong>保留末尾可能处于半匹配状态的字节拼接到下一块再扫描，即便按 1 字节切分也绝不漏出密钥前缀，统一替换为 <code>[REDACTED:veyl:&lt;handle&gt;]</code>。</li>
+                <li><strong>无换行快速刷新：</strong>不含换行符的模式会在完整行到达时立即 flush，保证交互式终端与 SSE 流式吐字零阻塞。</li>
+              </ul>
+              <div class="mech-contrast">
+                <strong>对比 Shell 封装与 .env：</strong>上游报错回显和编码转储会原封不动进入 LLM 对话记录。
+              </div>
+            </article>
+
+            <article class="mech-card reveal">
+              <div class="mech-head">
+                <h3>纯 Rust Git Worktree TOFU 与库优先级</h3>
+                <span class="mech-crate">veyl-store · git_detect</span>
+              </div>
+              <p>用零 fork 的 Git 自动识别替代散落各目录的 <code>.env</code> 文件，并以本机工作区钉扎与确定性优先级堵死冒领与覆盖漏洞。</p>
+              <ul class="mech-list">
+                <li><strong><code>&lt; 0.5 ms</code> Worktree 解析：</strong>纯 Rust 读取 <code>.git/config</code> 以及 Worktree 的 <code>gitdir</code> / <code>commondir</code> 指针，零 <code>git</code> 子进程 fork、零网络 I/O。</li>
+                <li><strong>防伪造 <code>trusted_workspaces</code>：</strong>执行 <code>kuropass trust .</code> 将规范化 <code>workspace_realpath</code> 与归一化 <code>repo_id</code> 仅保存在本机数据库（绝不同步云端），恶意解压包无法冒充 <code>origin</code>。</li>
+                <li><strong><code>Personal (3) &gt; Team (2) &gt; SharedIn (1)</code>：</strong>Shell Hook 严格仅导出 <code>dev</code> 占位符，外来分享包永不能覆盖或遮蔽个人/团队密钥。</li>
+              </ul>
+              <div class="mech-contrast">
+                <strong>对比 op:// 模板与 direnv：</strong>彻底消除多分支磁盘明文副本、提示符卡顿与跨源同名覆盖隐患。
+              </div>
+            </article>
+
+            <article class="mech-card reveal">
+              <div class="mech-head">
+                <h3>纯主密码 Argon2id、前缀 AAD 与 KPR1 恢复</h3>
+                <span class="mech-crate">veyl-crypto · kdf/aead/recovery</span>
+              </div>
+              <p>告别 1Password 每次新设备都必须敲 34 位 Secret Key 的繁琐，同时用硬下限校验与长度前缀 AAD 封死中继 KDF 降级与密文掉包攻击。</p>
+              <ul class="mech-list">
+                <li><strong>域分离派生：</strong><code>Argon2id v0x13</code>（<code>64 MiB</code>、<code>t=3</code>、<code>p=4</code>）经 <code>HKDF-SHA256</code> 拆分为绝不出端的 <code>auk-mp</code> 与服务端再哈希的 <code>server-auth-mp</code>。</li>
+                <li><strong>抗降级下限与前缀 AAD：</strong><code>validate_floor</code> 拒绝任何低于基线的参数；<code>item_aad</code> 绑定 <code>vault_id || item_id || revision || crypto_version</code>，<code>keyset_aad</code> 绑定规范化 KDF 参数。SQLite 磁盘零可读标题或网址元数据。</li>
+                <li><strong>离线 <code>KPR1</code> 恢复与审计链：</strong>128 位 Crockford Base32 恢复码附 7 位 CRC 校验（容忍 <code>O→0</code>、<code>I/L→1</code>），另有 SHA-256 <code>prev_hash</code> 审计账本供 <code>kuropass audit-verify</code> 随时核验。</li>
+              </ul>
+              <div class="mech-contrast">
+                <strong>对比 1Password / Bitwarden：</strong>避开 PBKDF2 + 强制 Secret Key（1Password）及 AES-CBC 历史包袱（Bitwarden），磁盘元数据全密文封装。
+              </div>
+            </article>
+
+            <article class="mech-card reveal">
+              <div class="mech-head">
+                <h3>分信道 .kuroshare v2 与轻量守护内核</h3>
+                <span class="mech-crate">veyl-crypto · share &amp; kuropassd</span>
+              </div>
+              <p>单个静态链接 Rust 守护进程（<code>&lt; 20 MB RSS</code>、空闲 <code>0% CPU</code>）统一承载 7 类密钥、浏览器自动填充、SSH Agent、分信道分享与原子自更新。</p>
+              <ul class="mech-list">
+                <li><strong><code>.kuroshare</code> v2 双因子信封：</strong>合成 256 位 URL <code>#fragment</code>（绝不上送 HTTP）与带外 <code>KP-XXXX-XXXX</code> 提取码（<code>Argon2id 64 MiB</code> + <code>kdf_salt</code> AAD），网页支持最高 <code>64 MiB</code>，导入直落 <code>SharedIn</code> 沙箱。</li>
+                <li><strong>7 类统一条目 + 内置 SSH Agent：</strong>覆盖 <code>login</code>、ES256 <code>passkey</code>、<code>api_secret</code>、<code>oauth_credential</code>、<code>env_bundle</code>、<code>ssh_key</code>（直供 <code>~/.kuropass/ssh-agent.sock</code>）与 <code>secure_note</code> + 实时 TOTP。</li>
+                <li><strong>强隔离本机边界：</strong>Chrome MV3 仅走本地 stdio Native Messaging（<code>com.kuropass.native</code>、<code>Alt+Shift+V</code>、<code>0</code> 远程外连、易失 <code>storage.session</code>）；Unix Socket（<code>0600</code>）校验内核 <code>peer_cred</code> UID；<code>kuropass update</code> 强制 SHA-256 校验后原子替换。</li>
+              </ul>
+              <div class="mech-contrast">
+                <strong>对比 Electron 与分散工具栈：</strong>用单个可审计 Rust 二进制替代数百 MB 浏览器封装及零散的 SSH/TOTP/密钥软件。
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- SECTION 3: FILTERABLE 18-DIMENSION ENGINEERING MATRIX -->
+        <section id="matrix" aria-labelledby="matrixTitleZh">
+          <div class="highlights-head reveal">
+            <div>
+              <h2 id="matrixTitleZh" class="section-heading">18 项工程维度对比矩阵</h2>
+              <p class="section-sub">按安全域快速筛选，或横向滑动查看 5 套方案全貌；滚动时首列保持固定。</p>
+            </div>
+          </div>
+
+          <div class="matrix-toolbar reveal">
+            <div class="matrix-filter-group" role="group" aria-label="筛选对比维度">
+              <button type="button" class="matrix-filter-btn is-active" aria-pressed="true" data-matrix-filter="all">全部 (18)</button>
+              <button type="button" class="matrix-filter-btn" aria-pressed="false" data-matrix-filter="agent">AI 代理与隔离 (5)</button>
+              <button type="button" class="matrix-filter-btn" aria-pressed="false" data-matrix-filter="crypto">密码学与存储 (5)</button>
+              <button type="button" class="matrix-filter-btn" aria-pressed="false" data-matrix-filter="dev">开发与浏览器 (4)</button>
+              <button type="button" class="matrix-filter-btn" aria-pressed="false" data-matrix-filter="sovereignty">同步、分享与主权 (4)</button>
+            </div>
+            <span class="matrix-count" data-matrix-count>当前显示 18 / 18 项工程维度</span>
+          </div>
+
           <div class="compare-table-wrap reveal">
-            <table class="compare-table">
+            <table class="compare-table compare-table-deep">
               <thead>
                 <tr>
-                  <th>对比维度</th>
+                  <th>工程维度</th>
                   <th class="compare-col-kuro">KuroPass</th>
                   <th>1Password</th>
                   <th>Bitwarden</th>
                   <th>KeePassXC</th>
+                  <th>Doppler / Infisical</th>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>开源与审计透明度</td>
-                  <td class="compare-col-kuro"><strong>Open-Core Rust（MIT / Apache-2.0）</strong></td>
-                  <td>闭源商业软件（依赖第三方审计）</td>
-                  <td>开源（GPLv3 / AGPL）</td>
-                  <td>完全开源（GPLv3）</td>
+                <tr class="compare-group-row" data-group-cat="agent">
+                  <td colspan="6">AI Agent 与运行时代理隔离</td>
                 </tr>
-                <tr>
-                  <td>对称加密协议</td>
-                  <td class="compare-col-kuro"><strong>XChaCha20-Poly1305（严格 AAD 绑定）</strong></td>
-                  <td>AES-256-GCM</td>
-                  <td>AES-256-CBC + HMAC</td>
-                  <td>AES-256 / ChaCha20</td>
+                <tr data-cat="agent">
+                  <td>子进程环境变量暴露</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">零明文句柄</span>
+                    <span class="cell-detail">仅注入随机 <code>veyl_ph_</code> 占位符，真值只留在 <code>kuropassd</code> 内存中。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-bad">明文环境变量</span>
+                    <span class="cell-detail"><code>op run</code> 直接将解密明文注入子进程环境。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-bad">明文环境变量</span>
+                    <span class="cell-detail"><code>bws run</code> 将明文解密后塞入子进程内存环境。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">无原生机制</span>
+                    <span class="cell-detail">依赖手工脚本输出至标准输出或环境变量。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-bad">明文环境变量</span>
+                    <span class="cell-detail">CLI 注入器直接把线上明文值传进进程内存。</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>密钥派生算法（KDF）</td>
-                  <td class="compare-col-kuro"><strong>Argon2id (64 MiB) + 可选 128 位 VL1 2SKD</strong></td>
-                  <td>PBKDF2 + 强制 128 位 Secret Key</td>
-                  <td>Argon2id 或 PBKDF2</td>
-                  <td>可调 Argon2d 或 AES-KDF</td>
+                <tr data-cat="agent">
+                  <td>出站白名单与代理模式</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">双模式 + 403</span>
+                    <span class="cell-detail"><code>/r/&lt;alias&gt;</code>（免 CA）+ 域名门控 CONNECT（非白名单盲 TCP 透传）；陌生域名直接 403。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">无</span>
+                    <span class="cell-detail">无本机出站代理，任何目标站点均可接收被泄露的密钥。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">无</span>
+                    <span class="cell-detail">无运行时目标域名强校验层。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">无</span>
+                    <span class="cell-detail">无出站 HTTP 代理或域名白名单。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">无</span>
+                    <span class="cell-detail">开发机侧无阻止密钥外传的代理网关。</span>
+                  </td>
                 </tr>
-                <tr>
+                <tr data-cat="agent">
+                  <td>JSON 请求体策略护栏</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">字段级规则</span>
+                    <span class="cell-detail">支持 <code>min_number</code>、<code>max_number</code>、<code>allow_values</code>、<code>deny_values</code>（如 <code>$.amount &lt;= 50000</code>）。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">无</span>
+                    <span class="cell-detail">无法检查出站 HTTP 方法、路径与 JSON 载荷。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">无</span>
+                    <span class="cell-detail">无出站请求体约束评估引擎。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">无</span>
+                    <span class="cell-detail">无 HTTP 请求体检查能力。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">无</span>
+                    <span class="cell-detail">权限仅控制在拉取密钥阶段，不检查单次 API 调用。</span>
+                  </td>
+                </tr>
+                <tr data-cat="agent">
+                  <td>高危写操作审批租约</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">Ed25519 限时租约</span>
+                    <span class="cell-detail">X25519 推送至 Face ID / Touch ID 签署防重放租约（<code>nonce</code>、<code>TTL</code>、<code>max_uses</code>）。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">会话级解锁</span>
+                    <span class="cell-detail">生物识别仅用于解锁 CLI 访问，不细化到单次写配额。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">库解锁会话</span>
+                    <span class="cell-detail">仅管理密码库解锁状态，无按请求签名租约。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">桌面弹窗</span>
+                    <span class="cell-detail">本机确认提示，无移动端 E2EE 签名审批。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">RBAC 拉取审批</span>
+                    <span class="cell-detail">面向项目/环境读取权限审批，非实时 API 请求审批。</span>
+                  </td>
+                </tr>
+                <tr data-cat="agent">
+                  <td>MCP 工具集与流式脱敏</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">4 工具 + 4 编码</span>
+                    <span class="cell-detail"><code>veyl_list_handles</code> 等 4 个零明文工具 + Aho-Corasick 尾缓冲覆盖原文/B64/B64U/URL。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">未内置</span>
+                    <span class="cell-detail">无原生零明文 MCP 代理或跨块安全流式脱敏器。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">未内置</span>
+                    <span class="cell-detail">无原生 MCP 网关或多编码流式清洗能力。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">未内置</span>
+                    <span class="cell-detail">无 MCP 服务或流式输出脱敏。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">部分/需自建</span>
+                    <span class="cell-detail">聚焦拉取与注入，缺少 4 编码尾缓冲 HTTP/stdout 双向脱敏。</span>
+                  </td>
+                </tr>
+
+                <tr class="compare-group-row" data-group-cat="crypto">
+                  <td colspan="6">密码学、离线恢复与本地存储</td>
+                </tr>
+                <tr data-cat="crypto">
+                  <td>对称 AEAD 与上下文绑定</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">XChaCha20 + 前缀 AAD</span>
+                    <span class="cell-detail">192 位 Nonce；长度前缀 AAD 绑定 <code>vault_id || item_id || revision || v1</code> 防掉包与回滚。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">AES-256-GCM</span>
+                    <span class="cell-detail">成熟的认证加密与信封绑定结构。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">AES-256-CBC + HMAC</span>
+                    <span class="cell-detail">沿用历史 EtM 方案，逐步向新格式演进。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">AES-256 / ChaCha20</span>
+                    <span class="cell-detail"><code>.kdbx</code> 4.x 单文件内强认证加密。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">云 KMS / GCM</span>
+                    <span class="cell-detail">Doppler 依赖云端 KMS；Infisical 支持 AES-256-GCM。</span>
+                  </td>
+                </tr>
+                <tr data-cat="crypto">
+                  <td>KDF、防降级下限与域分离</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">Argon2id + 硬下限</span>
+                    <span class="cell-detail"><code>Argon2id v0x13</code>（64 MiB、t=3、p=4）；<code>validate_floor</code> + <code>keyset_aad</code>；HKDF 拆分 <code>auk-mp</code> 与 <code>server-auth-mp</code>。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">PBKDF2 + Secret Key</span>
+                    <span class="cell-detail">以 PBKDF2-SHA256 配合强制 128 位 Secret Key 补偿强度。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Argon2id / PBKDF2</span>
+                    <span class="cell-detail">支持切换 Argon2id（推荐 64 MiB）或 PBKDF2。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">Argon2d / AES-KDF</span>
+                    <span class="cell-detail">本地可调内存硬 Argon2d 或 Argon2id 参数。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">服务端 Token</span>
+                    <span class="cell-detail">主要依赖服务 Token 与云鉴权，非客户端 KDF 派生模型。</span>
+                  </td>
+                </tr>
+                <tr data-cat="crypto">
                   <td>本地磁盘元数据保护</td>
-                  <td class="compare-col-kuro"><strong>零明文元数据（标题、网址、规则全密文）</strong></td>
-                  <td>本地密文库加密</td>
-                  <td>本地加密缓存库</td>
-                  <td>单文件加密 <code>.kdbx</code></td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">零明文元数据</span>
+                    <span class="cell-detail">标题、网址、环境变量、标签与规则全封装于 SQLite AEAD 密文信封内。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">本地加密库</span>
+                    <span class="cell-detail">条目存储在系统加密数据库容器中。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">加密缓存</span>
+                    <span class="cell-detail">本地缓存由用户库密钥加密保存。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">单文件 .kdbx</span>
+                    <span class="cell-detail">全库内容封入单一离线加密文件。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">缓存 / 云端面板</span>
+                    <span class="cell-detail">键名与项目元数据通常展示在云端控制台或本地回退缓存中。</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>桌面端架构与资源开销</td>
-                  <td class="compare-col-kuro"><strong>原生 Flutter + Rust FFI（守护 &lt; 20 MB RSS）</strong></td>
-                  <td>各系统原生桌面客户端</td>
-                  <td>Electron（Chromium 封装，内存偏大）</td>
-                  <td>原生 C++ / Qt 架构</td>
+                <tr data-cat="crypto">
+                  <td>登录阻力与离线恢复</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">纯主密码 + KPR1</span>
+                    <span class="cell-detail">无需强制 34 位 Secret Key；可选 128 位 Crockford <code>KPR1</code>（7 位 CRC、容忍 <code>O/0 I/L/1</code>）。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">强制 Secret Key</span>
+                    <span class="cell-detail">每台新设备登录均需 Emergency Kit / 34 位 Secret Key。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">纯主密码</span>
+                    <span class="cell-detail">主密码直接登录；依赖密码提示或企业管理员协助恢复。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">密码 / 密钥文件</span>
+                    <span class="cell-detail">灵活组合主密码与离线 Keyfile 或硬件密钥。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">SSO / 云重置</span>
+                    <span class="cell-detail">依托团队 SSO 或邮箱登录与管理员权限重置。</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>零知识云同步与自建</td>
-                  <td class="compare-col-kuro"><strong>免费公共节点 30s 同步（≤ 3 设备 / 100 MB），Pro 解锁 WSS，或无限制自建 <code>veyl-relay</code></strong>（<a href="/zh/pricing.html" class="text-link">查看定价</a>）</td>
-                  <td>仅限 1Password 官方云</td>
-                  <td>Bitwarden 云或 Docker 自建 / Vaultwarden</td>
-                  <td>纯离线文件，依赖第三方网盘或 Syncthing</td>
+                <tr data-cat="crypto">
+                  <td>本地防篡改审计哈希链</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">SHA-256 哈希链</span>
+                    <span class="cell-detail">SQLite <code>audit_log</code> 以 <code>prev_hash</code> 串联事件，运行 <code>kuropass audit-verify</code> 即时校验。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">云端事件 API</span>
+                    <span class="cell-detail">企业审计位于 1Password 云端，非本机哈希链。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">组织事件日志</span>
+                    <span class="cell-detail">付费团队/企业版提供服务端事件日志。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">无</span>
+                    <span class="cell-detail">仅保留条目修改时间戳，无密码学哈希链。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">云端审计流</span>
+                    <span class="cell-detail">具备完善的服务端 CI/CD 访问与 RBAC 审计日志。</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>Passkey 与内置 2FA</td>
-                  <td class="compare-col-kuro"><strong>原生 ES256 Passkey + 实时 TOTP + 截屏扫码</strong></td>
-                  <td>完整支持</td>
-                  <td>支持（内置 TOTP 需付费版或自建）</td>
-                  <td>支持 TOTP；Passkey 需搭配扩展</td>
+
+                <tr class="compare-group-row" data-group-cat="dev">
+                  <td colspan="6">开发工作流、内存开销与浏览器体验</td>
                 </tr>
-                <tr>
-                  <td>AI Agent 密钥零明文隔离</td>
-                  <td class="compare-col-kuro"><strong>veyl-proxy + 4 个零明文 MCP 工具（模型不可见真值）</strong></td>
-                  <td>CLI 将明文环境变量传给子进程</td>
-                  <td>Secrets CLI 解密后传给进程环境</td>
-                  <td>无原生 AI 代理或 MCP 网关</td>
+                <tr data-cat="dev">
+                  <td>桌面端架构与常驻开销</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">&lt; 20 MB RSS · 0% 空闲</span>
+                    <span class="cell-detail">原生 Flutter + Rust FFI；5,000 条目解锁 <code>&lt; 10 ms</code>；零辅助功能树轮询。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">原生客户端</span>
+                    <span class="cell-detail">各平台原生体验成熟（内存大于纯 Rust 守护进程）。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Electron 封装</span>
+                    <span class="cell-detail">内置 Chromium 运行时（桌面常驻通常达百兆级 RAM）。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">原生 C++ / Qt</span>
+                    <span class="cell-detail">极其轻量的离线桌面应用，无后台云守护进程。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">CLI / 网页端</span>
+                    <span class="cell-detail">Web 控制台加命令行，无原生桌面密码库客户端。</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>高危写操作生物审批</td>
-                  <td class="compare-col-kuro"><strong>Face ID / Touch ID 限时 Ed25519 签名租约</strong></td>
-                  <td>本地 CLI 生物解锁</td>
-                  <td>会话解锁状态</td>
-                  <td>本地弹窗确认</td>
+                <tr data-cat="dev">
+                  <td>Git Worktree 自动绑定与 TOFU</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">&lt; 0.5 ms 纯 Rust</span>
+                    <span class="cell-detail">解析 <code>.git/config</code> 与 <code>commondir</code>；<code>kuropass trust .</code> 本机钉扎；仅导 <code>dev</code> 占位符。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">手动 op://</span>
+                    <span class="cell-detail">需在仓库维护模板并手动包装启动命令。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">项目 Token</span>
+                    <span class="cell-detail">基于机器令牌区分项目，无本机 Git TOFU 钉扎。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">手工脚本</span>
+                    <span class="cell-detail">依赖外部 Secret Service 或自写 Shell 脚本。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">目录绑定命令</span>
+                    <span class="cell-detail">需按目录执行关联，缺少防恶意压缩包 TOFU 检查。</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>Git Worktree 密钥绑定</td>
-                  <td class="compare-col-kuro"><strong>&lt; 0.5 ms 纯 Rust TOFU 自动加载 + 输出脱敏</strong></td>
-                  <td>需手动维护模板</td>
-                  <td>项目 Token 调用</td>
-                  <td>需自行编写外部脚本</td>
+                <tr data-cat="dev">
+                  <td>统一条目类型与内置 SSH Agent</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">7 类 + SSH Socket</span>
+                    <span class="cell-detail"><code>login</code>、ES256 <code>passkey</code>、<code>api_secret</code>、<code>oauth_credential</code>、<code>env_bundle</code>、<code>ssh_key</code>（<code>ssh-agent.sock</code>）、<code>secure_note</code> + TOTP。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">完备 + SSH Agent</span>
+                    <span class="cell-detail">覆盖账密、Passkey、TOTP、API 凭证、笔记与成熟 SSH Agent。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">产品线拆分</span>
+                    <span class="cell-detail">密码/Passkey/SSH 与付费 TOTP、独立 Secrets Manager 分离。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">本地 + SSH Agent</span>
+                    <span class="cell-detail"><code>.kdbx</code> 内支持账密、TOTP、笔记及 SSH Agent 联动。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-bad">仅应用密钥</span>
+                    <span class="cell-detail">不管理网页账密、Passkey、TOTP 验证器或个人 SSH Agent。</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>无服务端安全分享</td>
-                  <td class="compare-col-kuro"><strong>.kuroshare 分片 + #fragment Web 64 MiB 投递</strong></td>
-                  <td>依赖官网云端分享链接</td>
-                  <td>Bitwarden Send（经由服务端）</td>
-                  <td>手动导出密码库副本</td>
+                <tr data-cat="dev">
+                  <td>浏览器扩展网络边界</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">0 远程外连</span>
+                    <span class="cell-detail">Chrome MV3 仅走本地 stdio Native Messaging（<code>com.kuropass.native</code>、<code>Alt+Shift+V</code>）与易失 <code>storage.session</code>。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">桥接 / 云端</span>
+                    <span class="cell-detail">通过桌面桥接或扩展直连官方云同步。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">扩展直连 HTTPS</span>
+                    <span class="cell-detail">浏览器扩展直接向官方或自建服务端同步。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">本地 Native Msg</span>
+                    <span class="cell-detail">仅经本地 Native Messaging 与 KeePassXC 桌面通信。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">无浏览器扩展</span>
+                    <span class="cell-detail">不提供日常网页登录自动填充扩展。</span>
+                  </td>
                 </tr>
-                <tr>
-                  <td>离线恢复与账户重置</td>
-                  <td class="compare-col-kuro"><strong>KPR1 离线恢复码 + 生物识别重设密码</strong></td>
-                  <td>Emergency Kit PDF</td>
-                  <td>密码提示 / 组织管理员接管</td>
-                  <td>Keyfile / 数据库备份</td>
+
+                <tr class="compare-group-row" data-group-cat="sovereignty">
+                  <td colspan="6">同步架构、协作分享、开源与数据主权</td>
+                </tr>
+                <tr data-cat="sovereignty">
+                  <td>同步架构与自建门槛</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">免费 30s + 单二进制</span>
+                    <span class="cell-detail">开源自建：单二进制 SQLite 3（<code>kuropass-relay</code>，用户自管备份）。官方托管 <code>sync.kuropass.com</code>：每 6h WAL 热备 + AES-256 密钥包 + 每周空盘恢复演练（Free ≤3 设备/100 MB；Pro WSS）。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-bad">仅限官方云</span>
+                    <span class="cell-detail">强制依赖 1Password 官方云，不支持自建同步服务。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">官方云 / 自建</span>
+                    <span class="cell-detail">支持官方云、Docker 自建及成熟的 Vaultwarden 社区服务。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">手动文件同步</span>
+                    <span class="cell-detail">需自行配置 Syncthing、Nextcloud、WebDAV 或 U 盘同步。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">SaaS / 重型栈</span>
+                    <span class="cell-detail">Doppler 仅限 SaaS；Infisical 自建需维护 Postgres + Redis + K8s/Docker。</span>
+                  </td>
+                </tr>
+                <tr data-cat="sovereignty">
+                  <td>分信道分享与沙箱隔离</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">.kuroshare v2</span>
+                    <span class="cell-detail"><code>#fragment</code> + <code>KP-XXXX-XXXX</code>（64 MiB 网页投递）落入 <code>SharedIn</code>；团队版享 1s 吊销 <code>Delegated Proxy</code>。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">云端链接</span>
+                    <span class="cell-detail">托管分享链接与团队库，接收方拿到原始副本。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">Bitwarden Send</span>
+                    <span class="cell-detail">经由服务端转发的临时链接，接收方可见原文。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-neutral">手工导出</span>
+                    <span class="cell-detail">手工拆分导出子 <code>.kdbx</code> 通过聊天/邮件传递。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">RBAC + 临时链</span>
+                    <span class="cell-detail">服务端 RBAC 项目权限与一次性链接（仍展示明文）。</span>
+                  </td>
+                </tr>
+                <tr data-cat="sovereignty">
+                  <td>开源许可与二进制完整性</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">MIT / Apache-2.0</span>
+                    <span class="cell-detail">9 个 Rust Crate、客户端与中继开源；<code>kuropass update</code> SHA-256 原子替换；IPC 校验内核 <code>peer_cred</code> UID。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-bad">闭源商业软件</span>
+                    <span class="cell-detail">客户端与服务端闭源，依赖第三方付费审计报告。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">GPLv3 / AGPL</span>
+                    <span class="cell-detail">开源社区成熟、经多轮独立安全审计。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">GPLv3</span>
+                    <span class="cell-detail">完全开源，支持社区可复现构建校验。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">混合模式</span>
+                    <span class="cell-detail">Doppler 闭源 SaaS；Infisical 核心 MIT，企业特性商业授权。</span>
+                  </td>
+                </tr>
+                <tr data-cat="sovereignty">
+                  <td>到期策略与定价模型</td>
+                  <td class="compare-col-kuro">
+                    <span class="verdict-chip verdict-ok">永久 Fail-Open</span>
+                    <span class="cell-detail">到期不锁本地库/代理/导出。Pro <code>¥88/年</code>（创始锁价 <code>¥58/年</code>），Team <code>¥24/席/月</code>（赠 2 客座）。<a href="/zh/pricing.html" class="text-link">查看定价</a></span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">冻结只读</span>
+                    <span class="cell-detail">个人约 $36/年、团队约 $8/席/月；逾期冻结新增与编辑。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">个人免费宽裕</span>
+                    <span class="cell-detail">低价 Premium（约 $10/年），Secrets Manager 单独按席计费。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-ok">完全免费</span>
+                    <span class="cell-detail">无订阅费，无云端服务依赖。</span>
+                  </td>
+                  <td>
+                    <span class="verdict-chip verdict-warn">团队高客单</span>
+                    <span class="cell-detail">团队 DevOps 档约 $18–$21/席/月，不含个人密码与 2FA 库。</span>
+                  </td>
                 </tr>
               </tbody>
             </table>
           </div>
         </section>
 
-        <section aria-labelledby="oneVsOneZh">
+        <!-- SECTION 4: HONEST HEAD-TO-HEAD TRADE-OFFS -->
+        <section id="tradeoffs" aria-labelledby="tradeoffsTitleZh">
           <div class="highlights-head reveal">
-            <h2 id="oneVsOneZh" class="section-heading">一对一核心权衡解析</h2>
+            <div>
+              <h2 id="tradeoffsTitleZh" class="section-heading">坦诚的一对一取舍解析</h2>
+              <p class="section-sub">没有银弹工具，每种架构都在解决特定约束。下面明确列出 KuroPass 的真实优势，以及何时仍该选对手。</p>
+            </div>
           </div>
 
-          <div class="grid-3">
-            <article class="surface-card reveal">
+          <div class="tradeoff-grid">
+            <article class="tradeoff-card reveal">
               <h3>KuroPass vs 1Password</h3>
-              <p>
-                1Password 首创了主密码 + Secret Key 的双秘材理念，商业化体验与企业 SSO/SCIM 集成相当完善；但其客户端不开源，且无法自建同步服务器。
-              </p>
-              <p>
-                KuroPass 采用抗 GPU 硬件暴力破解更强的 <code>Argon2id (64 MiB)</code> 搭配可选 128 位 <code>VL1</code> SecretKey，关键加密与代理 Crate 开源可审计，同时解决 AI 助手读取明文 Key 的新痛点。
-              </p>
+              <p>两者都强调安全工学与原生体验，但在开源透明度、密钥拉伸、自建自由度与 AI 编码代理边界上路径迥异。</p>
+              <div class="tradeoff-split">
+                <div class="tradeoff-box is-kuro">
+                  <span class="tradeoff-label">KuroPass 胜出的地方</span>
+                  <p>MIT/Apache-2.0 可审计 Rust 内核、纯主密码 <code>Argon2id (64 MiB)</code> + 可选离线 <code>KPR1</code>（免去 34 位 Secret Key 登录负担）、支持自建 <code>kuropass-relay</code>，以及用内存代理与 JSON 限额替代 <code>op run</code> 明文注入。</p>
+                </div>
+                <div class="tradeoff-box is-alt">
+                  <span class="tradeoff-label">以下情况建议选 1Password</span>
+                  <p>企业强制要求成熟 SSO/SCIM、Watchtower 泄露监控面板、多年闭源商业 SLA 支持以及开箱即用的家庭订阅体系。</p>
+                </div>
+              </div>
             </article>
 
-            <article class="surface-card reveal">
+            <article class="tradeoff-card reveal">
               <h3>KuroPass vs Bitwarden</h3>
-              <p>
-                Bitwarden 拥有庞大的开源社区与 Vaultwarden 轻量服务端方案；但其桌面客户端基于 Electron 构建，长驻后台往往占用百兆级内存，且原生缺少 AI 出站代理拦截。
-              </p>
-              <p>
-                KuroPass 提供零明文残余的一键 Bitwarden 迁移脚本（<code>scripts/migrate_bitwarden.sh</code>），带来常驻 &lt; 20 MB 的 Rust 内核与 Git 仓库自动脱敏。
-              </p>
+              <p>Bitwarden 是久经验证的开源标杆。KuroPass 面向厌倦了 Electron 内存占用与明文 CLI 注入的开发者与 AI 研发团队。</p>
+              <div class="tradeoff-split">
+                <div class="tradeoff-box is-kuro">
+                  <span class="tradeoff-label">KuroPass 胜出的地方</span>
+                  <p>常驻 <code>&lt; 20 MB</code> 的 Rust 守护进程替代 Electron 百兆内存、<code>XChaCha20-Poly1305</code> 前缀 AAD 替代历史 AES-CBC 默认方案、同库内置 TOTP/SSH Agent/MCP 代理，以及 <code>&lt; 0.5 ms</code> Git Worktree TOFU 绑定（附 <code>scripts/migrate_bitwarden.sh</code> 零残留迁移）。</p>
+                </div>
+                <div class="tradeoff-box is-alt">
+                  <span class="tradeoff-label">以下情况建议选 Bitwarden</span>
+                  <p>只需要约 $10/年 的成熟个人云端服务、全系统 Firefox/Safari 浏览器扩展即刻就绪，或公司已有稳定运行的 Vaultwarden 集群。</p>
+                </div>
+              </div>
             </article>
 
-            <article class="surface-card reveal">
+            <article class="tradeoff-card reveal">
               <h3>KuroPass vs KeePassXC</h3>
-              <p>
-                KeePassXC 非常适合把 <code>.kdbx</code> 单文件彻底握在自己手中且不愿接触任何云账号的离线用户，但在 iPhone、Android、Mac 之间无缝实时同步往往需要折腾 Syncthing 或 WebDAV。
-              </p>
-              <p>
-                KuroPass 在保持本地磁盘零明文元数据与空闲 0% CPU 的前提下，开箱即享 30 秒多端盲化同步与浏览器快捷填充。
-              </p>
+              <p>两者都信奉本地优先与极轻原生开销，差别在于多端自动化协同与 AI 运行时安全边界。</p>
+              <div class="tradeoff-split">
+                <div class="tradeoff-box is-kuro">
+                  <span class="tradeoff-label">KuroPass 胜出的地方</span>
+                  <p>免折腾 Syncthing / WebDAV 冲突即可在 macOS、iOS、Android、Windows、Linux 与 Chrome MV3 之间自动 30s 加密同步，同时提供移动端 Face ID 远程审批、<code>.kuroshare</code> v2 分信道分享与零明文代理护栏。</p>
+                </div>
+                <div class="tradeoff-box is-alt">
+                  <span class="tradeoff-label">以下情况建议选 KeePassXC</span>
+                  <p>你追求绝对物理隔离、零后台守护进程、零邮箱账号体系的纯离线单文件 <code>.kdbx</code> 保管方案。</p>
+                </div>
+              </div>
+            </article>
+
+            <article class="tradeoff-card reveal">
+              <h3>KuroPass vs Doppler / Infisical</h3>
+              <p>Doppler 与 Infisical 擅长服务端 CI/CD 与 Kubernetes 大规模集群分发；KuroPass 专注解决开发机、人类凭证与 AI Agent 运行时盲区。</p>
+              <div class="tradeoff-split">
+                <div class="tradeoff-box is-kuro">
+                  <span class="tradeoff-label">KuroPass 胜出的地方</span>
+                  <p>用 <code>veyl_ph_</code> 占位符与本地代理消除开发机 <code>process.env</code> 明文暴露，同库统一 Passkey/2FA/AutoFill/SSH，100% 离线可用，单二进制即可自建，且团队版每付费席赠送 2 个免费只读/外包席。</p>
+                </div>
+                <div class="tradeoff-box is-alt">
+                  <span class="tradeoff-label">以下情况建议选 Doppler / Infisical</span>
+                  <p>你的首要任务是给数百个 Kubernetes Pod、Terraform 流水线或大型云原生 CI/CD 环境做服务端动态密钥自动轮换。</p>
+                </div>
+              </div>
             </article>
           </div>
         </section>
 
-        <section aria-labelledby="compareFaqZh">
+        <!-- SECTION 5: TECHNICAL COMPARISON FAQ -->
+        <section id="faq" aria-labelledby="compareFaqZh">
           <div class="highlights-head reveal">
-            <h2 id="compareFaqZh" class="section-heading">对比选型常见问题</h2>
-            <a href="/zh/faq.html" class="text-link">查看全部 16 条 FAQ</a>
+            <h2 id="compareFaqZh" class="section-heading">深度架构与对比问答</h2>
+            <a href="/zh/faq.html" class="text-link">查看全部 16 条通用 FAQ</a>
           </div>
           <div class="faq-list reveal">
             <details class="faq-item">
-              <summary>KuroPass 与 1Password 的核心差异是什么？</summary>
-              <div class="faq-answer"><p>1Password 依赖闭源客户端并锁定自家的官方云同步。KuroPass 使用 MIT/Apache-2.0 开源 Rust 内核，采用 Argon2id + 可选 128 位 VL1 2SKD 派生与 XChaCha20-Poly1305 密文信封，支持一键自建 <code>veyl-relay</code> 同步服务，并原生内置 AI Agent 内存代理注入。</p></div>
+              <summary>当 AI 编程助手可以执行 Shell 命令时，为什么“磁盘静态加密”已经不够了？</summary>
+              <div class="faq-answer"><p>传统密码管理器只保护磁盘上的数据库；一旦通过 <code>op run</code>、<code>bws run</code> 或 <code>.env</code> 加载器启动任务，真实明文密钥就会直接写入子进程环境变量。只要 Agent 执行 <code>env</code>、打印堆栈或遭遇间接提示词注入，密钥就会泄露到 LLM 上下文或外部主机。KuroPass 把零明文边界前移至运行时：子进程仅获得 <code>veyl_ph_</code> 随机占位符，真实凭证仅在本地代理内存中瞬时注入。</p></div>
             </details>
             <details class="faq-item">
-              <summary>为什么开发者会从 Bitwarden 迁移到 KuroPass？</summary>
-              <div class="faq-answer"><p>Bitwarden 桌面端基于 Electron 运行时，内存占用相对较高；KuroPass 使用原生 Flutter + 静态链接 Rust FFI，守护进程常驻小于 20 MB RSS，具备 Git Worktree 毫秒级绑定（告别 <code>.env</code>）、<code>.kuroshare</code> 分渠道分享及 MCP 无明文工具。</p></div>
+              <summary>KuroPass 的 HTTPS CONNECT 正向代理会不会破坏证书固定或窥探无关浏览流量？</summary>
+              <div class="faq-answer"><p>KuroPass 默认提供显式反向代理模式（<code>/r/&lt;alias&gt;</code>），对 OpenAI、Anthropic、Stripe、GitHub 等主流 SDK 零需安装根证书。按需开启 HTTPS CONNECT 时，<code>veyl-proxy</code> 会核验目标域名是否在活跃密钥的 <code>allowed_hosts</code> 白名单中；不在白名单内的域名直接建立盲 TCP 透传隧道，零 TLS 拆包，彻底避免干扰银行或系统证书固定。</p></div>
             </details>
             <details class="faq-item">
-              <summary>KuroPass 与 KeePassXC 如何选型？</summary>
-              <div class="faq-answer"><p>如果你坚持纯粹离线单文件 <code>.kdbx</code> 并自行通过 Syncthing 同步，KeePassXC 非常成熟；如果你需要全端自动 30 秒加密同步、手机扫码配对、Touch ID/Face ID 远程审批以及 AI 编码工具隔离，KuroPass 更契合现代多端与研发工作流。</p></div>
+              <summary>没有 1Password 那种强制 34 位 Secret Key，KuroPass 如何兼顾安全与忘记密码恢复？</summary>
+              <div class="faq-answer"><p>KuroPass 采用纯主密码零知识派生（<code>Argon2id v0x13</code>，<code>64 MiB</code>、<code>t=3</code>、<code>p=4</code>），并通过 <code>HKDF-SHA256</code> 严格域分离本地解密密钥 <code>auk-mp</code> 与中继认证密钥 <code>server-auth-mp</code>。客户端硬编码最低 KDF 参数下限并将规范化 KDF 参数绑定进 <code>AccountKeyset</code> AAD。需要无损兜底时，可启用可选离线 128 位 Crockford Base32 恢复码 <code>KPR1</code>（含 7 位 CRC 校验并容忍 <code>O/0</code>、<code>I/L/1</code> 混淆）。</p></div>
             </details>
             <details class="faq-item">
-              <summary>KuroPass 会把真实密钥注入给 AI 模型环境变量吗？</summary>
-              <div class="faq-answer"><p>默认不会。<code>kuropass run</code> 仅向大模型或子进程注入随机 <code>veyl_ph_</code> 占位句柄，真实凭证严格由 <code>127.0.0.1:4789</code> 出站代理在白名单请求的内存中瞬时替换，越权外传直接 HTTP 403 拦截。</p></div>
+              <summary>如果提示词注入诱导 Agent 向合法的 api.stripe.com 发起超额退款怎么办？</summary>
+              <div class="faq-answer"><p>即使目标域名命中白名单，<code>veyl-policy</code> 仍会在内存替换密钥前执行 JSON <code>body_constraints</code> 校验（支持 <code>min_number</code>、<code>max_number</code>、<code>allow_values</code>、<code>deny_values</code>）。例如退款金额超出 <code>$.amount &lt;= 50000</code> 或币种不合法会直接返回 HTTP 403；合法高危写操作则挂起最多 120 秒，通过 <code>X25519</code> 加密推送挑战由 Face ID / Touch ID 签署防重放的 <code>Ed25519</code> 限时限次租约。</p></div>
             </details>
             <details class="faq-item">
-              <summary>如何把现有 Bitwarden 或 Google 验证器数据迁入 KuroPass？</summary>
-              <div class="faq-answer"><p>运行 <code>bash scripts/migrate_bitwarden.sh</code> 可在模式 0700 临时空间自动导入条目与 TOTP 种子并粉碎明文临时文件；客户端也支持扫描 Google Authenticator 迁移二维码。</p></div>
+              <summary>密钥被 Base64 编码或被操作系统管道按 1 字节切分时，流式脱敏器还能拦住吗？</summary>
+              <div class="faq-answer"><p>可以。<code>StreamingRedactor</code> 基于 Aho-Corasick 自动机为每把活跃密钥同时索引 4 种编码变体：原文、标准 Base64、无填充 Base64URL 与 RFC 3986 百分号编码，并维护长度为 <code>max_pattern_len - 1</code> 的尾部滑动缓冲，确保跨任意 <code>read()</code> 块边界切分的密钥片段不会从子进程 stdout/stderr 或上游 HTTP 响应回显中泄漏。</p></div>
             </details>
+            <details class="faq-item">
+              <summary>从 ~/Downloads 解压的恶意压缩包能否伪造 .git/config 冒领仓库密钥？</summary>
+              <div class="faq-answer"><p>不能。纯 Rust 实现的 <code>git_detect</code> 虽可在 <code>&lt; 0.5 ms</code> 内无 fork 解析 <code>.git/config</code> 与 Git Worktree 的 <code>gitdir</code>/<code>commondir</code> 指针，但只有执行本地 <code>kuropass trust .</code> 将规范化绝对路径 realpath 与 <code>repo_id</code> 写入仅限本机存储的 <code>trusted_workspaces</code> 表后才会激活加载。Shell Hook 仅导出 <code>dev</code> 环境的 <code>veyl_ph_</code> 占位符。</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>.kuroshare v2 如何同时防服务端窃听并防止外来密钥覆盖个人密钥？</summary>
+              <div class="faq-answer"><p><code>.kuroshare</code> v2 与最高 <code>64 MiB</code> 的网页端投递（<a href="/share.html" class="text-link">kuropass.com/share.html</a>）使用双因子密钥派生：<code>HKDF(256 位 URL #fragment 密钥 || Argon2id(KP-XXXX-XXXX 提取码, 64 MiB, t=3, p=1))</code>，并将 <code>kdf_salt</code> 纳入 <code>XChaCha20-Poly1305</code> AAD。URL <code>#fragment</code> 按 RFC 3986 绝不上送服务器；导入条目强制落入不可变 <code>VaultType::SharedIn</code>，按 <code>Personal (3) &gt; Team (2) &gt; SharedIn (1)</code> 优先级确保永不覆盖个人/团队密钥。</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>如果停止付费订阅，或者想脱离官方 sync.kuropass.com，我的数据会被锁死吗？</summary>
+              <div class="faq-answer"><p>绝不会。全部 9 个 Rust 核心 Crate、客户端与 <code>kuropass-relay</code> 均采用 MIT OR Apache-2.0 双许可开源，Docker 或单二进制自建零限制且无许可证校验。官方托管云严格执行 Fail-Open 主权原则：付费到期（过 7 天宽限期）后，本机解锁、读取、自动填充、本机 AI 代理与导出 100% 永久可用，云端仅优雅退回免费额度（30s 同步、≤3 设备、100 MB）。</p></div>
+            </details>
+          </div>
+        </section>
+
+        <!-- SECTION 6: EXPLORE NEXT -->
+        <section aria-labelledby="compareNextZh">
+          <div class="highlights-head reveal">
+            <h2 id="compareNextZh" class="section-heading">继续深入了解</h2>
+          </div>
+          <div class="hub-links-grid-4">
+            <a href="/zh/ai-agent-secrets.html" class="hub-card reveal">
+              <h3>AI Agent 密钥隔离与 MCP 网关</h3>
+              <p>查看 Claude Code、Codex 与 Cursor 的零明文接入配置与 <code>P99 &lt; 2 ms</code> 代理路由细节。</p>
+              <span class="text-link">查看代理架构</span>
+            </a>
+            <a href="/security.html" class="hub-card reveal">
+              <h3>密码学规范与威胁模型</h3>
+              <p>核验 Argon2id 参数、HKDF 域分离、AAD 信封结构及交互式策略模拟器。</p>
+              <span class="text-link">阅读安全白皮书</span>
+            </a>
+            <a href="/zh/pricing.html" class="hub-card reveal">
+              <h3>定价方案与 Fail-Open 承诺</h3>
+              <p>免费 30s 同步、无限 MIT/Apache-2.0 自建、¥58/年 创始锁价及团队外包代理。</p>
+              <span class="text-link">对比所有档位</span>
+            </a>
+            <a href="/zh/migrate.html" class="hub-card reveal">
+              <h3>零残留迁移指南</h3>
+              <p>从 Bitwarden JSON/CSV、1Password、Chrome、Google 验证器二维码及 <code>.env</code>/<code>~/.ssh</code> 平滑迁入。</p>
+              <span class="text-link">开始迁移</span>
+            </a>
           </div>
         </section>
       </div>
@@ -409,6 +1446,7 @@ AI 隔离：   veyl_ph_ 句柄 + 127.0.0.1:4789 内存注入</pre>
           <h2 class="footer-group-title">校验与语言</h2>
           <div class="footer-group-links">
             <a href="/privacy.html">隐私政策</a>
+            <a href="/terms.html">服务条款与退款</a>
             <a href="/downloads/checksums.txt">SHA-256 校验清单</a>
             <a href="https://sync.kuropass.com/_veyl/sync/health">中继健康状态</a>
             <a href="/compare.html" hreflang="en">English Compare</a>
@@ -417,7 +1455,7 @@ AI 隔离：   veyl_ph_ 句柄 + 127.0.0.1:4789 内存注入</pre>
       </div>
       <div class="footer-bottom">
         <span>kuropass.com · sync.kuropass.com · © 2026 KuroPass</span>
-        <span>Argon2id · 2SKD · XChaCha20-Poly1305</span>
+        <span>Argon2id · KPR1 · XChaCha20-Poly1305</span>
       </div>
     </div>
   </footer>

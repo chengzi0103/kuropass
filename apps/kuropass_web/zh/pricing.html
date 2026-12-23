@@ -116,10 +116,10 @@
           },
           {
             "@type": "Question",
-            "name": "为什么不在 iPhone/Mac App 内直接内购，而统一走官网？",
+            "name": "可选官方云端托管与免费本地/自建有什么区别？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "统一走 kuropass.com 官网结算可规避 15%–30% 应用商店抽成，把省下的通道费直接让利给用户（国内 PPP 仅 ¥58–¥88/年）；客户端登录账户后会自动同步 Ed25519 签名的离线权益凭证。"
+              "text": "KuroPass 核心代码采用 MIT / Apache-2.0 开源协议，本地加密库与自建 veyl-relay 节点永久免费且无设备上限；可选的 sync.kuropass.com 托管方案覆盖云端中继运维、WSS 实时同步、自动灾备快照与团队协作，并提供透明年付及国内 PPP 定价（¥58–¥88/年）。"
             }
           }
         ]
@@ -337,7 +337,7 @@
               </ul>
               <div class="pricing-card-foot">
                 <a href="#early-access" class="btn btn-light btn-block" data-select-plan="founder">抢占创始席位（¥58/年）</a>
-                <p class="pricing-foot-note">官网直接结算 · 零应用商店 30% 抽成 · <a href="/terms.html#refund" class="text-link">14 天全额退款</a></p>
+                <p class="pricing-foot-note">可选云端托管 · 透明年付 PPP 定价 · <a href="/terms.html#refund" class="text-link">14 天全额退款</a></p>
               </div>
             </article>
 
@@ -493,6 +493,13 @@
                   <td>自行脚本备份</td>
                 </tr>
                 <tr>
+                  <td>存储引擎、备份与恢复演练</td>
+                  <td>SQLite 3 WAL · 6h 热备（14 天）+ 每周空盘恢复演练</td>
+                  <td class="compare-col-kuro"><strong>SQLite 3 WAL（PG+R2 扩容路径）· 6h 热备 + AES-256 密钥包 + 每周恢复演练 + 30 天零知识日志</strong></td>
+                  <td><strong>SQLite 3 WAL（PG+R2 扩容路径）· 6h 热备 + AES-256 密钥包 + 每周恢复演练 + 30 天零知识日志</strong></td>
+                  <td>内嵌 SQLite 3 WAL · 用户自管备份与演练</td>
+                </tr>
+                <tr>
                   <td><strong>4. 审批与团队协同</strong> · 官方 Blind APNs/FCM 手机 Face ID 审批</td>
                   <td>本机生物识别或自配推送</td>
                   <td class="compare-col-kuro"><strong>包含（官方高可用盲推网关）</strong></td>
@@ -544,9 +551,9 @@
             </article>
 
             <article class="surface-card reveal">
-              <h3>官网直售免苹果税 + 诚意 PPP</h3>
+              <h3>透明年付 + 诚意区域 PPP 定价</h3>
               <p>
-                全部订阅通过 <code>kuropass.com</code> 官网统一结算，避开 15%–30% 应用商店抽成，从而将国内个人年付压低至 <code>¥88/年</code>（创始锁价 <code>¥58/年</code>），App 登录自动同步权益。
+                可选官方托管云中继方案通过 <code>kuropass.com</code> 统一管理，国内个人年付 <code>¥88/年</code>（创始锁价 <code>¥58/年</code>），并提供 14 天无理由全额退款保障。
               </p>
             </article>
           </div>
@@ -644,9 +651,9 @@
             </details>
 
             <details class="faq-item">
-              <summary>为什么不在 iOS / macOS App 内直接购买，而走官网？</summary>
+              <summary>可选官方云端托管与免费本地/自建有什么区别？</summary>
               <div class="faq-answer">
-                <p>统一走官网结算可以省下 15%–30% 应用商店通道税，把价格直接打到 <code>¥58–¥88/年</code>；各端客户端登录账号后会自动拉取并本地验签 Ed25519 权益凭证。</p>
+                <p>本地加密库与开源自建 <code>veyl-relay</code> 节点永久免费且无任何设备限制；可选的 <code>sync.kuropass.com</code> 托管方案覆盖云端中继服务器、WSS 秒级同步、自动灾备快照与团队共享库，提供透明年付及国内 PPP 定价（<code>¥58–¥88/年</code>）。</p>
               </div>
             </details>
           </div>
