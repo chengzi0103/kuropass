@@ -68,6 +68,16 @@ pub fn item_aad(vault_id: &str, item_id: &str, revision: u64, crypto_version: u1
     out
 }
 
+/// Length-prefixed AAD binding every detached encrypted file blob to its vault, blob ID, and crypto version.
+pub fn blob_aad(vault_id: &str, blob_id: &str, crypto_version: u16) -> Vec<u8> {
+    let mut out = Vec::with_capacity(24 + vault_id.len() + blob_id.len());
+    out.extend_from_slice(b"veyl:v1:blob");
+    push_lp(&mut out, vault_id.as_bytes());
+    push_lp(&mut out, blob_id.as_bytes());
+    out.extend_from_slice(&crypto_version.to_be_bytes());
+    out
+}
+
 /// Length-prefixed AAD binding the encrypted AccountKeyset to account ID, keyset version, KDF params, and email.
 pub fn keyset_aad(
     account_id: &str,

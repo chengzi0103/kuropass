@@ -553,6 +553,16 @@ class VaultController extends ChangeNotifier {
     _maybeBackgroundSync();
   }
 
+  Future<int> exportFileBlob(String blobId, String destPath) async {
+    final b = _backend!;
+    final res = await b.call('export_file_blob', {
+      'blob_id': blobId,
+      'dest_path': destPath,
+    });
+    showToast('已解密并导出文件');
+    return (res['size_bytes'] as num?)?.toInt() ?? 0;
+  }
+
   Future<Map<String, dynamic>> importEnv(String content, {String? repoId, String env = 'dev'}) async {
     final res = await _backend!.call('import_env', {
       'content': content,

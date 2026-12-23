@@ -729,6 +729,8 @@ fn main() -> Result<()> {
                 &vault_id,
                 None,
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: title.clone(),
                     env,
                     tags: vec![],

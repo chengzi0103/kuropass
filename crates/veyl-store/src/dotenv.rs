@@ -149,6 +149,7 @@ pub fn import_dotenv_into_vault(
             vault_id,
             existing_bundle_id.as_deref(),
             ItemPayload::EnvBundle(EnvBundlePayload {
+                attachments: Vec::new(),
                 title: bundle_title,
                 project: project_name,
                 env: env_name.to_string(),
@@ -327,6 +328,8 @@ fn classify_api_secret(
 
     if value.starts_with("sk-ant-") {
         return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            project: None,
             title: format!("Anthropic ({key})"),
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "anthropic".into()],
@@ -348,6 +351,8 @@ fn classify_api_secret(
 
     if value.starts_with("sk_live_") || value.starts_with("rk_live_") {
         return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            project: None,
             title: format!("Stripe Live ({key})"),
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "stripe".into()],
@@ -384,6 +389,8 @@ fn classify_api_secret(
 
     if value.starts_with("sk_test_") || value.starts_with("rk_test_") {
         return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            project: None,
             title: format!("Stripe Test ({key})"),
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "stripe".into()],
@@ -405,6 +412,8 @@ fn classify_api_secret(
 
     if value.starts_with("sk-proj-") || value.starts_with("sk-") {
         return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            project: None,
             title: format!("OpenAI ({key})"),
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "openai".into()],
@@ -430,6 +439,8 @@ fn classify_api_secret(
         || value.starts_with("ghu_")
     {
         return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            project: None,
             title: format!("GitHub Token ({key})"),
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "github".into()],
@@ -451,6 +462,8 @@ fn classify_api_secret(
 
     if value.starts_with("AKIA") && value.len() >= 16 {
         return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            project: None,
             title: format!("AWS IAM ({key})"),
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "aws".into()],
@@ -478,6 +491,8 @@ fn classify_api_secret(
 
     if value.starts_with("xoxb-") || value.starts_with("xoxp-") {
         return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            project: None,
             title: format!("Slack Token ({key})"),
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "slack".into()],
@@ -499,6 +514,8 @@ fn classify_api_secret(
 
     if value.starts_with("re_") && key.to_ascii_uppercase().contains("RESEND") {
         return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            project: None,
             title: format!("Resend ({key})"),
             env: env_name.to_string(),
             tags: vec!["imported-env".into(), "resend".into()],

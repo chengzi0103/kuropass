@@ -12,7 +12,7 @@ use uuid::Uuid;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use veyl_crypto::{
-    decrypt_aead, derive_account_keys, derive_recovery_keys, ed25519_public_from_seed,
+    blob_aad, decrypt_aead, derive_account_keys, derive_recovery_keys, ed25519_public_from_seed,
     encrypt_aead, generate_share_key, item_aad, normalize_share_key, open_from_sender,
     open_passcode_layer, open_share_drop_with_key, seal_for_recipient, seal_passcode_layer,
     seal_share_drop, seal_share_drop_with_key, sign_device_cert, sign_ed25519, unwrap_keyset,
@@ -23,11 +23,13 @@ use veyl_crypto::{
 
 use crate::{
     detect_git_workspace, AccountSharePubkeyBundle, AuditLogRecord, BiometricUnlockBundle,
-    ChangePasswordResult, DirectSharePreview, ExportedProtectedShare, GeneratorDraftRecord,
-    InjectMode, ItemPayload, ItemSummary, RawCiphertextBlob, RecoverySetupResult, ResolvedEnvVar,
-    SealedDirectShare, ShareBundle, ShareItemPreview, SharePreviewResult, ShareRole, StoreError,
-    SyncAccountBundle, SyncApplyResult, SyncConflictCopy, SyncExportState, SyncItemRecord,
-    SyncMetaSnapshot, SyncVaultRecord, TotpItemRecord, TrustedWorkspace, VaultMeta, VaultType,
+    ChangePasswordResult, DirectSharePreview, ExportedProtectedShare, FileAttachment,
+    GeneratorDraftRecord, InjectMode, ItemPayload, ItemSummary, RawCiphertextBlob,
+    RecoverySetupResult, ResolvedEnvVar, SealedDirectShare, ShareBundle, ShareItemPreview,
+    SharePreviewResult, ShareRole, StorageUsageSnapshot, StoreError, SyncAccountBundle,
+    SyncApplyResult, SyncConflictCopy, SyncExportState, SyncItemRecord, SyncMetaSnapshot,
+    SyncVaultRecord, TotpItemRecord, TrustedWorkspace, VaultMeta, VaultType, MAX_FILE_BYTES,
+    MAX_TOTAL_FILE_BYTES,
 };
 
 #[derive(Clone, Zeroize, ZeroizeOnDrop)]
@@ -302,6 +304,19 @@ impl VaultStore {
             CREATE INDEX IF NOT EXISTS idx_items_vault_dirty ON items(vault_id, dirty);
             CREATE INDEX IF NOT EXISTS idx_items_vault_rev ON items(vault_id, revision);
 
+            CREATE TABLE IF NOT EXISTS file_blobs (
+                blob_id             TEXT PRIMARY KEY,
+                vault_id            TEXT NOT NULL REFERENCES vaults(vault_id) ON DELETE CASCADE,
+                crypto_version      INTEGER NOT NULL DEFAULT 1,
+                nonce               BLOB NOT NULL,
+                ciphertext          BLOB NOT NULL,
+                size_bytes          INTEGER NOT NULL,
+                deleted             INTEGER NOT NULL DEFAULT 0,
+                dirty               INTEGER NOT NULL DEFAULT 1,
+                updated_at          INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_file_blobs_vault_dirty ON file_blobs(vault_id, dirty);
+
             CREATE TABLE IF NOT EXISTS grants (
                 grant_id            TEXT PRIMARY KEY,
                 item_id             TEXT NOT NULL REFERENCES items(item_id) ON DELETE CASCADE,
@@ -376,6 +391,165 @@ impl VaultStore {
 
     pub fn is_unlocked(&self) -> bool {
         self.unlocked.is_some()
+    }
+
+    pub fn stored_item_count(&self) -> Result<usize, StoreError> {
+        let count: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM items WHERE deleted = 0", [], |row| {
+                row.get(0)
+            })?;
+        Ok(count.max(0) as usize)
+    }
+
+    pub fn storage_usage(&self) -> Result<StorageUsageSnapshot, StoreError> {
+        self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+        let (used_i64, count_i64): (i64, i64) = self.conn.query_row(
+            "SELECT COALESCE(SUM(size_bytes), 0), COUNT(*) FROM file_blobs WHERE deleted = 0",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        Ok(StorageUsageSnapshot {
+            used_bytes: used_i64.max(0) as u64,
+            max_total_bytes: MAX_TOTAL_FILE_BYTES,
+            max_file_bytes: MAX_FILE_BYTES,
+            file_count: count_i64.max(0) as usize,
+        })
+    }
+
+    pub fn store_file_blob(
+        &mut self,
+        vault_id: &str,
+        file_name: &str,
+        mime_type: Option<&str>,
+        data: &[u8],
+    ) -> Result<FileAttachment, StoreError> {
+        let safe_name = file_name
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or(file_name)
+            .trim()
+            .to_string();
+        if safe_name.is_empty() {
+            return Err(StoreError::InvalidInput("文件名不能为空".into()));
+        }
+        let size_bytes = data.len() as u64;
+        if size_bytes > MAX_FILE_BYTES {
+            return Err(StoreError::InvalidInput("单个文件大小不能超过 10 MB".into()));
+        }
+        let usage = self.storage_usage()?;
+        if usage.used_bytes.saturating_add(size_bytes) > MAX_TOTAL_FILE_BYTES {
+            return Err(StoreError::InvalidInput(
+                "文件总存储空间将超过 50 MB 上限，请先删除不需要的文件或附件".into(),
+            ));
+        }
+
+        let resolved_mime = mime_type
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string)
+            .unwrap_or_else(|| infer_mime_type(&safe_name));
+        let sha256_hex = to_hex(&Sha256::digest(data));
+        let blob_id = Uuid::now_v7().to_string();
+        let now = now_unix();
+
+        {
+            let state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+            let vault = state
+                .vaults
+                .get(vault_id)
+                .ok_or_else(|| StoreError::NotFound(vault_id.to_string()))?;
+            let aad = blob_aad(vault_id, &blob_id, 1);
+            let env = encrypt_aead(&vault.key, data, &aad)?;
+            self.conn.execute(
+                "INSERT INTO file_blobs (blob_id, vault_id, crypto_version, nonce, ciphertext, size_bytes, deleted, dirty, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 1, ?7)",
+                params![
+                    blob_id,
+                    vault_id,
+                    env.crypto_version,
+                    env.nonce.as_slice(),
+                    env.ciphertext,
+                    size_bytes as i64,
+                    now
+                ],
+            )?;
+        }
+
+        let _ = self.append_audit(
+            "app",
+            "file_blob_stored",
+            None,
+            None,
+            None,
+            None,
+            Some(200),
+            &serde_json::json!({ "blob_id": blob_id, "size_bytes": size_bytes }).to_string(),
+        );
+
+        Ok(FileAttachment {
+            blob_id,
+            file_name: safe_name,
+            mime_type: resolved_mime,
+            size_bytes,
+            sha256_hex,
+            created_at: now,
+        })
+    }
+
+    pub fn read_file_blob(&self, blob_id: &str) -> Result<Zeroizing<Vec<u8>>, StoreError> {
+        let state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+        let row: Option<(String, u16, Vec<u8>, Vec<u8>)> = self
+            .conn
+            .query_row(
+                "SELECT vault_id, crypto_version, nonce, ciphertext FROM file_blobs WHERE blob_id = ?1 AND deleted = 0",
+                params![blob_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .optional()?;
+        let Some((vault_id, crypto_version, nonce_vec, ciphertext)) = row else {
+            return Err(StoreError::NotFound(format!("file blob {blob_id}")));
+        };
+        let vault = state
+            .vaults
+            .get(&vault_id)
+            .ok_or_else(|| StoreError::NotFound(vault_id.clone()))?;
+        let nonce: [u8; 24] = nonce_vec
+            .try_into()
+            .map_err(|_| veyl_crypto::CryptoError::InvalidKeyMaterial)?;
+        let env = EncryptedEnvelope {
+            crypto_version,
+            nonce,
+            ciphertext,
+        };
+        let aad = blob_aad(&vault_id, blob_id, crypto_version);
+        let pt = decrypt_aead(&vault.key, &env, &aad)?;
+        Ok(pt)
+    }
+
+    pub fn export_file_blob_to_path(
+        &self,
+        blob_id: &str,
+        dest_path: &Path,
+    ) -> Result<usize, StoreError> {
+        let pt = self.read_file_blob(blob_id)?;
+        if let Some(parent) = dest_path.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent)?;
+            }
+        }
+        fs::write(dest_path, &*pt)?;
+        Ok(pt.len())
+    }
+
+    pub fn delete_file_blob(&mut self, blob_id: &str) -> Result<(), StoreError> {
+        self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+        let now = now_unix();
+        self.conn.execute(
+            "UPDATE file_blobs SET nonce = X'', ciphertext = X'', size_bytes = 0, deleted = 1, dirty = 1, updated_at = ?1 WHERE blob_id = ?2",
+            params![now, blob_id],
+        )?;
+        Ok(())
     }
 
     pub fn lock(&mut self) {
@@ -1062,6 +1236,10 @@ impl VaultStore {
                         .tags()
                         .iter()
                         .any(|t| t.to_ascii_lowercase().contains(q_str));
+                    let matches_project = it
+                        .payload
+                        .explicit_project()
+                        .is_some_and(|p| p.to_ascii_lowercase().contains(q_str));
                     let matches_extra = match &it.payload {
                         ItemPayload::Login(l) => {
                             l.username.to_ascii_lowercase().contains(q_str)
@@ -1078,18 +1256,38 @@ impl VaultStore {
                                     .as_deref()
                                     .is_some_and(|u| u.to_ascii_lowercase().contains(q_str))
                         }),
+                        ItemPayload::SecureFile(sf) => {
+                            sf.file.file_name.to_ascii_lowercase().contains(q_str)
+                                || sf
+                                    .notes
+                                    .as_deref()
+                                    .is_some_and(|n| n.to_ascii_lowercase().contains(q_str))
+                                || sf
+                                    .project
+                                    .as_deref()
+                                    .is_some_and(|p| p.to_ascii_lowercase().contains(q_str))
+                        }
                         _ => false,
                     };
                     if !hay_title.contains(q_str)
                         && !matches_host
                         && !matches_repo
                         && !matches_tag
+                        && !matches_project
                         && !matches_extra
                     {
                         continue;
                     }
                 }
             }
+            let (file_name, file_size, mime_type) = match &it.payload {
+                ItemPayload::SecureFile(sf) => (
+                    Some(sf.file.file_name.clone()),
+                    Some(sf.file.size_bytes),
+                    Some(sf.file.mime_type.clone()),
+                ),
+                _ => (None, None, None),
+            };
             results.push(ItemSummary {
                 item_id: it.item_id.clone(),
                 vault_id: it.vault_id.clone(),
@@ -1097,6 +1295,7 @@ impl VaultStore {
                 revision: it.revision,
                 kind: it.payload.kind_name().to_string(),
                 title: it.payload.title().to_string(),
+                project: it.payload.explicit_project().map(ToString::to_string),
                 env: it.payload.env().map(ToString::to_string),
                 allowed_hosts: it.payload.allowed_hosts().to_vec(),
                 git_repos: it
@@ -1111,6 +1310,10 @@ impl VaultStore {
                     ItemPayload::Login(l) => Some(l.username.clone()),
                     _ => None,
                 },
+                attachment_count: it.payload.all_attachments().len(),
+                file_name,
+                file_size,
+                mime_type,
             });
         }
         results.sort_by(|a, b| a.title.cmp(&b.title));
@@ -3874,6 +4077,7 @@ impl VaultStore {
         tx.execute_batch(
             "
             DELETE FROM grants;
+            DELETE FROM file_blobs;
             DELETE FROM items;
             DELETE FROM vaults;
             DELETE FROM devices;
@@ -3896,6 +4100,38 @@ impl VaultStore {
 
 fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+pub fn infer_mime_type(file_name: &str) -> String {
+    let ext = file_name
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    match ext.as_str() {
+        "pem" | "key" => "application/x-pem-file",
+        "crt" | "cer" => "application/x-x509-ca-cert",
+        "p12" | "pfx" => "application/x-pkcs12",
+        "jks" => "application/x-java-keystore",
+        "json" => "application/json",
+        "yaml" | "yml" => "application/yaml",
+        "toml" => "application/toml",
+        "env" | "txt" | "conf" | "cfg" | "ini" => "text/plain",
+        "md" => "text/markdown",
+        "csv" => "text/csv",
+        "xml" => "application/xml",
+        "pdf" => "application/pdf",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "zip" => "application/zip",
+        "tar" => "application/x-tar",
+        "gz" => "application/gzip",
+        _ => "application/octet-stream",
+    }
+    .to_string()
 }
 
 fn vault_key_aad(vault_id: &str) -> Vec<u8> {
@@ -3996,6 +4232,8 @@ mod tests {
                 &vault_id,
                 None,
                 ItemPayload::Login(LoginPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "SuperSecretBank".into(),
                     tags: vec!["finance".into()],
                     username: "alice_vip".into(),
@@ -4015,6 +4253,8 @@ mod tests {
                 &vault_id,
                 None,
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "StripeProdKey".into(),
                     env: "prod".into(),
                     tags: vec![],
@@ -4064,6 +4304,8 @@ mod tests {
                 &vault_id,
                 None,
                 ItemPayload::SecureNote(SecureNotePayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "AWS Root".into(),
                     tags: vec![],
                     markdown: "local-edit-value".into(),
@@ -4074,6 +4316,8 @@ mod tests {
 
         // Simulate another device pushed revision 2 to relay
         let server_payload = ItemPayload::SecureNote(SecureNotePayload {
+            attachments: Vec::new(),
+            project: None,
             title: "AWS Root".into(),
             tags: vec![],
             markdown: "remote-server-value".into(),
@@ -4130,6 +4374,7 @@ mod tests {
                 &vault_id,
                 None,
                 ItemPayload::EnvBundle(EnvBundlePayload {
+                    attachments: Vec::new(),
                     title: "Org App".into(),
                     project: "prod-app".into(),
                     env: "dev".into(),
@@ -4207,6 +4452,7 @@ mod tests {
                 &alice_vault,
                 None,
                 ItemPayload::EnvBundle(EnvBundlePayload {
+                    attachments: Vec::new(),
                     title: "Alice Demo".into(),
                     project: "demo".into(),
                     env: "dev".into(),
@@ -4245,6 +4491,7 @@ mod tests {
                 &ev_vault,
                 None,
                 ItemPayload::EnvBundle(EnvBundlePayload {
+                    attachments: Vec::new(),
                     title: "Evil Override".into(),
                     project: "prod".into(),
                     env: "dev".into(),
@@ -4274,6 +4521,7 @@ mod tests {
             &bob_personal,
             None,
             ItemPayload::EnvBundle(EnvBundlePayload {
+                attachments: Vec::new(),
                 title: "Bob Prod".into(),
                 project: "prod".into(),
                 env: "dev".into(),
@@ -4295,6 +4543,7 @@ mod tests {
             &bob_personal,
             None,
             ItemPayload::EnvBundle(EnvBundlePayload {
+                attachments: Vec::new(),
                 title: "Bob Override For Alice App".into(),
                 project: "app".into(),
                 env: "dev".into(),
@@ -4388,6 +4637,8 @@ mod tests {
                     &vault_id,
                     None,
                     ItemPayload::Login(LoginPayload {
+                        attachments: Vec::new(),
+                        project: None,
                         title: format!("Service #{i}"),
                         tags: vec!["perf".into()],
                         username: format!("user_{i}@example.com"),
@@ -4433,6 +4684,8 @@ mod tests {
                 &v_id,
                 None,
                 ItemPayload::Login(LoginPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "GitHub".into(),
                     tags: vec!["dev".into()],
                     username: "chenzi".into(),
@@ -4455,6 +4708,8 @@ mod tests {
                 &v_id,
                 None,
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Stripe".into(),
                     env: "prod".into(),
                     tags: vec![],
@@ -4515,6 +4770,8 @@ mod tests {
                 &v_id,
                 None,
                 ItemPayload::SecureNote(SecureNotePayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Secret".into(),
                     tags: vec![],
                     markdown: "confidential".into(),
@@ -4554,6 +4811,8 @@ mod tests {
                 &b_personal,
                 None,
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Stripe Secret".into(),
                     env: "dev".into(),
                     tags: vec![],
@@ -4695,6 +4954,8 @@ mod tests {
                 &a_personal,
                 None,
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "A Personal Stripe".into(),
                     env: "dev".into(),
                     tags: vec![],
@@ -4730,6 +4991,7 @@ mod tests {
                 &b_personal,
                 None,
                 ItemPayload::EnvBundle(EnvBundlePayload {
+                    attachments: Vec::new(),
                     title: "Shared Stripe Env".into(),
                     project: "accept-a-payment".into(),
                     env: "dev".into(),
@@ -4823,6 +5085,8 @@ mod tests {
                 &v_id,
                 None,
                 ItemPayload::SecureNote(SecureNotePayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "PasswordOnly Note".into(),
                     tags: vec![],
                     markdown: "zero-residue-ok".into(),
@@ -4868,6 +5132,8 @@ mod tests {
                 &v_id,
                 None,
                 ItemPayload::SecureNote(SecureNotePayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "FaceID Item".into(),
                     tags: vec![],
                     markdown: "biometric-secret".into(),
@@ -4924,6 +5190,8 @@ mod tests {
                 &v_id,
                 None,
                 ItemPayload::SecureNote(SecureNotePayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "220 Secret Notes".into(),
                     tags: vec![],
                     markdown: "bio-reset-survives".into(),
@@ -4956,6 +5224,8 @@ mod tests {
                 &v_id,
                 None,
                 ItemPayload::SecureNote(SecureNotePayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Critical Recovery Note".into(),
                     tags: vec![],
                     markdown: "survives-normal-rotations".into(),
@@ -5006,6 +5276,8 @@ mod tests {
                 &v_id,
                 None,
                 ItemPayload::SecureNote(SecureNotePayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Unchanged Note".into(),
                     tags: vec![],
                     markdown: "must-not-change".into(),
@@ -5062,6 +5334,8 @@ mod tests {
                 &sender_vault,
                 None,
                 ItemPayload::Login(LoginPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Prod Admin Login".into(),
                     tags: vec!["ops".into()],
                     username: "root@prod".into(),
@@ -5088,6 +5362,8 @@ mod tests {
                 &sender_vault,
                 None,
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "OpenAI Prod Key".into(),
                     env: "prod".into(),
                     tags: vec![],
@@ -5113,6 +5389,8 @@ mod tests {
                 &sender_vault,
                 None,
                 ItemPayload::SshKey(SshKeyPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Deploy Key".into(),
                     tags: vec![],
                     algorithm: "ed25519".into(),
@@ -5154,6 +5432,8 @@ mod tests {
                 &sender_vault,
                 Some(&login_id),
                 ItemPayload::Login(LoginPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Prod Admin Login (Updated)".into(),
                     tags: vec!["ops".into()],
                     username: "root@prod".into(),
@@ -5169,6 +5449,8 @@ mod tests {
                 &sender_vault,
                 Some(&api_id),
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "OpenAI Prod Key".into(),
                     env: "prod".into(),
                     tags: vec![],
@@ -5193,6 +5475,8 @@ mod tests {
                 &sender_vault,
                 Some(&ssh_id),
                 ItemPayload::SshKey(SshKeyPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Deploy Key".into(),
                     tags: vec![],
                     algorithm: "ed25519".into(),
@@ -5303,6 +5587,8 @@ mod tests {
                 &alice_vault,
                 None,
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Stripe Live".into(),
                     env: "dev".into(),
                     tags: vec![],
@@ -5344,6 +5630,8 @@ mod tests {
                 &alice_vault,
                 Some(&item_id),
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Stripe Live".into(),
                     env: "dev".into(),
                     tags: vec![],
@@ -5425,5 +5713,111 @@ mod tests {
             panic!("expected api_secret");
         };
         assert_eq!(got.value, "sk_snapshot_v1");
+    }
+
+    #[test]
+    fn secure_file_and_attachments_roundtrip_and_locked_count() {
+        let dir = TempDir::new().unwrap();
+        let db_path = dir.path().join("secure_files.db");
+        let pw = "SecureFilePass#2026!";
+
+        let mut store = VaultStore::open(&db_path).unwrap();
+        store
+            .init_account("files@kuropass.com", pw, "Mac", "macos")
+            .unwrap();
+        let vault_id = store.default_personal_vault_id().unwrap();
+
+        let primary_bytes = b"-----BEGIN CERT-----\nDEMO-CERT\n-----END CERT-----\n";
+        let primary_att = store
+            .store_file_blob(&vault_id, "prod.pem", None, primary_bytes)
+            .unwrap();
+        assert_eq!(primary_att.mime_type, "application/x-pem-file");
+
+        let extra_bytes = b"attachment-secret-content";
+        let extra_att = store
+            .store_file_blob(&vault_id, "notes.txt", None, extra_bytes)
+            .unwrap();
+        assert_eq!(extra_att.mime_type, "text/plain");
+
+        let sf_id = store
+            .put_item(
+                &vault_id,
+                None,
+                ItemPayload::SecureFile(crate::SecureFilePayload {
+                    title: "Prod TLS Cert".to_string(),
+                    project: Some("kuropass".to_string()),
+                    env: Some("prod".to_string()),
+                    tags: vec!["tls".to_string()],
+                    file: primary_att.clone(),
+                    notes: Some("rotate yearly".to_string()),
+                    attachments: Vec::new(),
+                }),
+            )
+            .unwrap();
+
+        let login_id = store
+            .put_item(
+                &vault_id,
+                None,
+                ItemPayload::Login(LoginPayload {
+                    title: "Cloud Console".to_string(),
+                    project: Some("infra".to_string()),
+                    tags: vec![],
+                    username: "admin@kuropass.com".to_string(),
+                    password: "pw".to_string(),
+                    uris: vec![],
+                    totp: None,
+                    notes: None,
+                    attachments: vec![extra_att.clone()],
+                }),
+            )
+            .unwrap();
+
+        store.lock();
+        assert_eq!(store.stored_item_count().unwrap(), 2);
+
+        store.unlock(pw).unwrap();
+        let summaries = store.list_summaries(None, None).unwrap();
+        assert_eq!(summaries.len(), 2);
+        let sf_sum = summaries.iter().find(|s| s.item_id == sf_id).unwrap();
+        assert_eq!(sf_sum.kind, "secure_file");
+        assert_eq!(sf_sum.project.as_deref(), Some("kuropass"));
+        assert_eq!(sf_sum.file_name.as_deref(), Some("prod.pem"));
+        assert_eq!(sf_sum.file_size, Some(primary_bytes.len() as u64));
+        assert_eq!(sf_sum.attachment_count, 1);
+
+        let login_sum = summaries.iter().find(|s| s.item_id == login_id).unwrap();
+        assert_eq!(login_sum.project.as_deref(), Some("infra"));
+        assert_eq!(login_sum.attachment_count, 1);
+
+        let ItemPayload::SecureFile(sf) = store.get_item(&sf_id).unwrap() else {
+            panic!("expected secure_file");
+        };
+        assert_eq!(sf.notes.as_deref(), Some("rotate yearly"));
+        assert_eq!(&*store.read_file_blob(&sf.file.blob_id).unwrap(), primary_bytes);
+
+        let export_path = dir.path().join("exported/prod.pem");
+        let n = store
+            .export_file_blob_to_path(&sf.file.blob_id, &export_path)
+            .unwrap();
+        assert_eq!(n, primary_bytes.len());
+        assert_eq!(std::fs::read(&export_path).unwrap(), primary_bytes);
+
+        let ItemPayload::Login(login) = store.get_item(&login_id).unwrap() else {
+            panic!("expected login");
+        };
+        assert_eq!(login.project.as_deref(), Some("infra"));
+        assert_eq!(login.attachments.len(), 1);
+        assert_eq!(
+            &*store.read_file_blob(&login.attachments[0].blob_id).unwrap(),
+            extra_bytes
+        );
+
+        let usage = store.storage_usage().unwrap();
+        assert_eq!(usage.file_count, 2);
+        assert_eq!(
+            usage.used_bytes,
+            (primary_bytes.len() + extra_bytes.len()) as u64
+        );
     }
 }

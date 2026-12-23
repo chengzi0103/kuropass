@@ -10,6 +10,7 @@ use url::Url;
 use veyl_store::{totp, ItemPayload, LoginPayload, LoginUri, TotpConfig, UriMatchMode, VaultStore};
 
 pub const DEFAULT_CHROME_EXTENSION_ID: &str = "hieaflimiejemeenlmlnmoaffinlfmnf";
+pub const STORE_CHROME_EXTENSION_ID: &str = "mgnijabmmeifggloicngnhidmifokfpm";
 pub const NATIVE_HOST_NAME: &str = "com.kuropass.native";
 const MAX_NATIVE_MSG_BYTES: usize = 1_048_576;
 
@@ -383,6 +384,8 @@ impl NativeHostState {
                             &personal_vault_id,
                             None,
                             ItemPayload::Login(LoginPayload {
+                                attachments: Vec::new(),
+                                project: None,
                                 title: title.clone(),
                                 tags: vec!["browser".into()],
                                 username,
@@ -450,6 +453,8 @@ impl NativeHostState {
                             &vault_id,
                             None,
                             ItemPayload::Login(LoginPayload {
+                                attachments: Vec::new(),
+                                project: None,
                                 title: title.clone(),
                                 tags: vec!["2fa".into(), "browser".into()],
                                 username: acct.clone(),
@@ -575,7 +580,10 @@ pub fn install_chrome_native_host(
     host_binary: &Path,
     extra_extension_ids: &[String],
 ) -> Result<Vec<PathBuf>> {
-    let mut allowed = vec![format!("chrome-extension://{DEFAULT_CHROME_EXTENSION_ID}/")];
+    let mut allowed = vec![
+        format!("chrome-extension://{DEFAULT_CHROME_EXTENSION_ID}/"),
+        format!("chrome-extension://{STORE_CHROME_EXTENSION_ID}/"),
+    ];
     for id in extra_extension_ids {
         let trimmed = id.trim();
         if !trimmed.is_empty() {

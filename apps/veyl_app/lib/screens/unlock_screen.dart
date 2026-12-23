@@ -829,18 +829,6 @@ class _UnlockScreenState extends State<UnlockScreen> {
                         ),
                       ),
                     ],
-                    if (status.dbPath.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        '数据库: ${status.dbPath}',
-                        style: Theme.of(context)
-                            .textTheme
-                            .labelSmall
-                            ?.copyWith(color: muted),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
                   ],
                 ),
               ),

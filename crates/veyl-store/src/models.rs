@@ -162,9 +162,45 @@ pub struct SecretHistoryEntry {
     pub rotated_at: i64,
 }
 
+pub const MAX_FILE_BYTES: u64 = 10 * 1024 * 1024;
+pub const MAX_TOTAL_FILE_BYTES: u64 = 50 * 1024 * 1024;
+
+fn default_mime_type() -> String {
+    "application/octet-stream".to_string()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FileAttachment {
+    pub blob_id: String,
+    pub file_name: String,
+    #[serde(default = "default_mime_type")]
+    pub mime_type: String,
+    pub size_bytes: u64,
+    pub sha256_hex: String,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SecureFilePayload {
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    pub file: FileAttachment,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<FileAttachment>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LoginPayload {
     pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
     pub username: String,
@@ -175,11 +211,15 @@ pub struct LoginPayload {
     pub totp: Option<TotpConfig>,
     #[serde(default)]
     pub notes: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<FileAttachment>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PasskeyPayload {
     pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
     pub rp_id: String,
@@ -189,11 +229,15 @@ pub struct PasskeyPayload {
     pub credential_id: String,
     pub private_key_pkcs8: String,
     pub sign_count: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<FileAttachment>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ApiSecretPayload {
     pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     #[serde(default = "default_env")]
     pub env: String,
     #[serde(default)]
@@ -220,6 +264,8 @@ pub struct ApiSecretPayload {
     pub git_repos: Vec<GitRepoBinding>,
     #[serde(default)]
     pub rules: Vec<PolicyRule>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<FileAttachment>,
 }
 
 fn default_env() -> String {
@@ -229,6 +275,8 @@ fn default_env() -> String {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct OAuthCredentialPayload {
     pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     pub provider: String,
     pub token_url: String,
     pub client_id: String,
@@ -245,6 +293,8 @@ pub struct OAuthCredentialPayload {
     pub git_repos: Vec<GitRepoBinding>,
     #[serde(default)]
     pub rules: Vec<PolicyRule>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<FileAttachment>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -271,6 +321,8 @@ pub struct EnvBundlePayload {
     pub git_repos: Vec<GitRepoBinding>,
     #[serde(default)]
     pub entries: Vec<EnvEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<FileAttachment>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -293,6 +345,8 @@ pub struct SshHostConfig {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SshKeyPayload {
     pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
     pub algorithm: String,
@@ -308,6 +362,8 @@ pub struct SshKeyPayload {
     pub hosts: Vec<SshHostConfig>,
     #[serde(default)]
     pub notes: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<FileAttachment>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -321,11 +377,15 @@ pub struct CustomField {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SecureNotePayload {
     pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
     pub markdown: String,
     #[serde(default)]
     pub custom_fields: Vec<CustomField>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<FileAttachment>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -338,6 +398,7 @@ pub enum ItemPayload {
     EnvBundle(EnvBundlePayload),
     SshKey(SshKeyPayload),
     SecureNote(SecureNotePayload),
+    SecureFile(SecureFilePayload),
 }
 
 impl ItemPayload {
@@ -350,6 +411,7 @@ impl ItemPayload {
             ItemPayload::EnvBundle(_) => "env_bundle",
             ItemPayload::SshKey(_) => "ssh_key",
             ItemPayload::SecureNote(_) => "secure_note",
+            ItemPayload::SecureFile(_) => "secure_file",
         }
     }
 
@@ -362,6 +424,7 @@ impl ItemPayload {
             ItemPayload::EnvBundle(p) => &p.title,
             ItemPayload::SshKey(p) => &p.title,
             ItemPayload::SecureNote(p) => &p.title,
+            ItemPayload::SecureFile(p) => &p.title,
         }
     }
 
@@ -374,6 +437,7 @@ impl ItemPayload {
             ItemPayload::EnvBundle(p) => p.title = new_title,
             ItemPayload::SshKey(p) => p.title = new_title,
             ItemPayload::SecureNote(p) => p.title = new_title,
+            ItemPayload::SecureFile(p) => p.title = new_title,
         }
     }
 
@@ -386,6 +450,7 @@ impl ItemPayload {
             ItemPayload::EnvBundle(p) => &p.tags,
             ItemPayload::SshKey(p) => &p.tags,
             ItemPayload::SecureNote(p) => &p.tags,
+            ItemPayload::SecureFile(p) => &p.tags,
         }
     }
 
@@ -393,6 +458,7 @@ impl ItemPayload {
         match self {
             ItemPayload::ApiSecret(p) => Some(&p.env),
             ItemPayload::EnvBundle(p) => Some(&p.env),
+            ItemPayload::SecureFile(p) => p.env.as_deref().map(str::trim).filter(|s| !s.is_empty()),
             _ => None,
         }
     }
@@ -413,6 +479,52 @@ impl ItemPayload {
             _ => &[],
         }
     }
+
+    pub fn explicit_project(&self) -> Option<&str> {
+        let raw = match self {
+            ItemPayload::Login(p) => p.project.as_deref(),
+            ItemPayload::Passkey(p) => p.project.as_deref(),
+            ItemPayload::ApiSecret(p) => p.project.as_deref(),
+            ItemPayload::OauthCredential(p) => p.project.as_deref(),
+            ItemPayload::EnvBundle(p) => Some(p.project.as_str()),
+            ItemPayload::SshKey(p) => p.project.as_deref(),
+            ItemPayload::SecureNote(p) => p.project.as_deref(),
+            ItemPayload::SecureFile(p) => p.project.as_deref(),
+        };
+        raw.map(str::trim).filter(|s| !s.is_empty())
+    }
+
+    pub fn attachments(&self) -> &[FileAttachment] {
+        match self {
+            ItemPayload::Login(p) => &p.attachments,
+            ItemPayload::Passkey(p) => &p.attachments,
+            ItemPayload::ApiSecret(p) => &p.attachments,
+            ItemPayload::OauthCredential(p) => &p.attachments,
+            ItemPayload::EnvBundle(p) => &p.attachments,
+            ItemPayload::SshKey(p) => &p.attachments,
+            ItemPayload::SecureNote(p) => &p.attachments,
+            ItemPayload::SecureFile(p) => &p.attachments,
+        }
+    }
+
+    pub fn all_attachments(&self) -> Vec<&FileAttachment> {
+        let mut out = Vec::new();
+        if let ItemPayload::SecureFile(sf) = self {
+            out.push(&sf.file);
+        }
+        out.extend(self.attachments().iter());
+        out
+    }
+
+    pub fn blob_ids(&self) -> Vec<String> {
+        let mut ids = Vec::new();
+        for att in self.all_attachments() {
+            if !ids.iter().any(|existing| existing == &att.blob_id) {
+                ids.push(att.blob_id.clone());
+            }
+        }
+        ids
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -430,6 +542,8 @@ pub struct ItemSummary {
     pub revision: u64,
     pub kind: String,
     pub title: String,
+    #[serde(default)]
+    pub project: Option<String>,
     pub env: Option<String>,
     pub allowed_hosts: Vec<String>,
     pub git_repos: Vec<String>,
@@ -438,6 +552,34 @@ pub struct ItemSummary {
     pub has_totp: bool,
     #[serde(default)]
     pub username: Option<String>,
+    #[serde(default)]
+    pub attachment_count: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_size: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mime_type: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct StorageUsageSnapshot {
+    pub used_bytes: u64,
+    pub max_total_bytes: u64,
+    pub max_file_bytes: u64,
+    pub file_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SyncBlobRecord {
+    pub blob_id: String,
+    pub vault_id: String,
+    pub crypto_version: u16,
+    pub nonce_b64: String,
+    pub ciphertext_b64: String,
+    pub size_bytes: u64,
+    pub deleted: bool,
+    pub updated_at: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

@@ -276,6 +276,8 @@ fn convert_bw_json(
                 };
 
                 payloads.push(ItemPayload::Login(LoginPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title,
                     tags,
                     username: login.username.unwrap_or_default(),
@@ -294,6 +296,8 @@ fn convert_bw_json(
                     md = format!("# {title}");
                 }
                 payloads.push(ItemPayload::SecureNote(SecureNotePayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title,
                     tags,
                     markdown: md,
@@ -317,6 +321,8 @@ fn convert_bw_json(
                 }
                 tags.push("card".into());
                 payloads.push(ItemPayload::SecureNote(SecureNotePayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title,
                     tags,
                     markdown: item.notes.unwrap_or_default(),
@@ -343,6 +349,8 @@ fn convert_bw_json(
                 }
                 tags.push("identity".into());
                 payloads.push(ItemPayload::SecureNote(SecureNotePayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title,
                     tags,
                     markdown: item.notes.unwrap_or_default(),
@@ -364,6 +372,8 @@ fn convert_bw_json(
                 }
                 .to_string();
                 payloads.push(ItemPayload::SshKey(SshKeyPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title,
                     tags,
                     algorithm: algo,
@@ -462,6 +472,8 @@ fn convert_bw_csv(csv_text: &str) -> Result<(BitwardenPreview, Vec<ItemPayload>)
                 md.push_str(&fields_raw);
             }
             payloads.push(ItemPayload::SecureNote(SecureNotePayload {
+                attachments: Vec::new(),
+                project: None,
                 title,
                 tags,
                 markdown: md,
@@ -492,6 +504,8 @@ fn convert_bw_csv(csv_text: &str) -> Result<(BitwardenPreview, Vec<ItemPayload>)
                 combined_notes.push_str(&fields_raw);
             }
             payloads.push(ItemPayload::Login(LoginPayload {
+                attachments: Vec::new(),
+                project: None,
                 title,
                 tags,
                 username: get_col(row, i_user),

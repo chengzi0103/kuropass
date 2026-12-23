@@ -35,12 +35,17 @@ class ItemSummary {
   final int revision;
   final String kind;
   final String title;
+  final String? project;
   final String? env;
   final List<String> allowedHosts;
   final List<String> gitRepos;
   final List<String> tags;
   final bool hasTotp;
   final String? username;
+  final int attachmentCount;
+  final String? fileName;
+  final int? fileSize;
+  final String? mimeType;
 
   const ItemSummary({
     required this.itemId,
@@ -49,12 +54,17 @@ class ItemSummary {
     required this.revision,
     required this.kind,
     required this.title,
+    this.project,
     this.env,
     this.allowedHosts = const [],
     this.gitRepos = const [],
     this.tags = const [],
     this.hasTotp = false,
     this.username,
+    this.attachmentCount = 0,
+    this.fileName,
+    this.fileSize,
+    this.mimeType,
   });
 
   factory ItemSummary.fromJson(Map<String, dynamic> j) => ItemSummary(
@@ -64,12 +74,17 @@ class ItemSummary {
         revision: (j['revision'] as num?)?.toInt() ?? 1,
         kind: j['kind'] as String,
         title: j['title'] as String,
+        project: j['project'] as String?,
         env: j['env'] as String?,
         allowedHosts: List<String>.from(j['allowed_hosts'] ?? const []),
         gitRepos: List<String>.from(j['git_repos'] ?? const []),
         tags: List<String>.from(j['tags'] ?? const []),
         hasTotp: j['has_totp'] as bool? ?? false,
         username: j['username'] as String?,
+        attachmentCount: (j['attachment_count'] as num?)?.toInt() ?? 0,
+        fileName: j['file_name'] as String?,
+        fileSize: (j['file_size'] as num?)?.toInt(),
+        mimeType: j['mime_type'] as String?,
       );
 
   bool get isSshHost => tags.contains('ssh-host');
@@ -84,6 +99,7 @@ class ItemSummary {
       'env_bundle' => '环境变量集',
       'ssh_key' => 'SSH 密钥',
       'secure_note' => '安全笔记',
+      'secure_file' => '安全文件',
       _ => kind,
     };
   }

@@ -8,7 +8,7 @@ pub mod share;
 use serde::{Deserialize, Serialize};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
-pub use aead::{decrypt_aead, encrypt_aead, item_aad, keyset_aad, recovery_keyset_aad, EncryptedEnvelope};
+pub use aead::{blob_aad, decrypt_aead, encrypt_aead, item_aad, keyset_aad, recovery_keyset_aad, EncryptedEnvelope};
 pub use asymmetric::{
     ed25519_public_from_seed, open_from_sender, open_share_drop, seal_for_recipient,
     seal_share_drop, sign_device_cert, sign_ed25519, unwrap_keyset, verify_device_cert,

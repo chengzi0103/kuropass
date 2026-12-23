@@ -340,6 +340,27 @@ class _AddItemFormState extends State<_AddItemForm> {
           if (init?['notes'] != null) 'notes': init!['notes'],
         };
         break;
+      case 'secure_file':
+        final existing = widget.existingPayload;
+        if (existing == null || existing['file'] is! Map) {
+          setState(() => _error = '当前界面仅支持编辑已有安全文件元数据');
+          return;
+        }
+        payload = {
+          'kind': 'secure_file',
+          'title': title,
+          if (existing['project'] != null) 'project': existing['project'],
+          if (existing['env'] != null) 'env': existing['env'],
+          'tags': tags,
+          'file': existing['file'],
+          'notes': _notesCtrl.text.trim().isEmpty
+              ? null
+              : _notesCtrl.text.trim(),
+          if (existing['attachments'] is List &&
+              (existing['attachments'] as List).isNotEmpty)
+            'attachments': existing['attachments'],
+        };
+        break;
       case 'secure_note':
       default:
         payload = {
@@ -350,6 +371,20 @@ class _AddItemFormState extends State<_AddItemForm> {
           'custom_fields': <Map<String, dynamic>>[],
         };
         break;
+    }
+
+    final existing = widget.existingPayload;
+    if (existing != null) {
+      if (_kind != 'env_bundle' &&
+          !payload.containsKey('project') &&
+          existing['project'] != null) {
+        payload['project'] = existing['project'];
+      }
+      if (!payload.containsKey('attachments') &&
+          existing['attachments'] is List &&
+          (existing['attachments'] as List).isNotEmpty) {
+        payload['attachments'] = existing['attachments'];
+      }
     }
 
     setState(() {
@@ -376,12 +411,13 @@ class _AddItemFormState extends State<_AddItemForm> {
   Widget build(BuildContext context) {
     final isEdit = widget.existingItemId != null;
     final muted = VeylTheme.mutedOf(context);
-    const kinds = [
+    final kinds = [
       ('login', '网页登录'),
       ('api_secret', 'API 密钥'),
       ('env_bundle', '.env 配置'),
       ('ssh_key', 'SSH 密钥'),
       ('secure_note', '安全笔记'),
+      if (isEdit && _kind == 'secure_file') ('secure_file', '安全文件'),
     ];
 
     return SingleChildScrollView(
@@ -707,6 +743,28 @@ class _AddItemFormState extends State<_AddItemForm> {
             TextField(
               controller: _sshPassCtrl,
               decoration: const InputDecoration(labelText: '私钥口令 (可选)'),
+            ),
+          ] else if (_kind == 'secure_file') ...[
+            if (widget.existingPayload?['file'] is Map)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: VeylColors.cobaltSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '文件: ${(widget.existingPayload!['file'] as Map)['file_name'] ?? ''}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _notesCtrl,
+              maxLines: 4,
+              decoration: const InputDecoration(labelText: '文件备注 (可选)'),
             ),
           ] else ...[
             TextField(

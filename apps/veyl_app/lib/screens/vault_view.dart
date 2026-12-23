@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../models/vault_models.dart';
@@ -178,6 +179,7 @@ class _FilterBar extends StatelessWidget {
       ('env_bundle', '.env'),
       ('ssh_key', 'SSH'),
       ('secure_note', '笔记'),
+      ('secure_file', '文件'),
     ];
 
     return Padding(
@@ -391,6 +393,7 @@ class _KindIconBadge extends StatelessWidget {
             'api_secret' => Icons.vpn_key_outlined,
             'env_bundle' => Icons.layers_outlined,
             'ssh_key' => Icons.terminal_outlined,
+            'secure_file' => Icons.insert_drive_file_outlined,
             'oauth' => Icons.verified_outlined,
             _ => Icons.description_outlined,
           };
@@ -952,14 +955,143 @@ class _DetailContainerState extends State<_DetailContainer> {
                 child: SelectableText(payload['notes'] as String),
               ),
             ],
+          ] else if (kind == 'secure_file' && payload['file'] is Map) ...[
+            () {
+              final f = payload['file'] as Map;
+              final blobId = f['blob_id'] as String? ?? '';
+              final fileName = f['file_name'] as String? ?? title;
+              final sizeBytes = (f['size_bytes'] as num?)?.toInt() ?? 0;
+              final mimeType =
+                  f['mime_type'] as String? ?? 'application/octet-stream';
+              final shaHex = f['sha256_hex'] as String? ?? '';
+              return _SectionCard(
+                title: '加密文件详情',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SelectableText(
+                      fileName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '大小: ${_formatBytes(sizeBytes)} · 类型: $mimeType',
+                      style: TextStyle(fontSize: 12.5, color: muted),
+                    ),
+                    if ((payload['project'] as String?)?.trim().isNotEmpty ==
+                        true)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          '项目: ${payload['project']}${(payload['env'] as String?)?.trim().isNotEmpty == true ? ' · ${payload['env']}' : ''}',
+                          style: TextStyle(fontSize: 12.5, color: muted),
+                        ),
+                      ),
+                    if (shaHex.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: SelectableText(
+                          'SHA-256: $shaHex',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 11.5,
+                            color: muted,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: blobId.isEmpty
+                          ? null
+                          : () => _exportBlob(context, ctrl, blobId, fileName),
+                      icon: const Icon(Icons.download_outlined, size: 17),
+                      label: const Text('解密并导出文件'),
+                    ),
+                  ],
+                ),
+              );
+            }(),
+            if ((payload['notes'] as String?)?.trim().isNotEmpty == true) ...[
+              const SizedBox(height: 10),
+              _SectionCard(
+                title: '文件备注',
+                child: SelectableText(payload['notes'] as String),
+              ),
+            ],
           ] else ...[
             _SectionCard(
               title: '安全笔记内容',
               child: SelectableText(payload['markdown'] as String? ?? ''),
             ),
           ],
+          if ((payload['attachments'] as List?)?.isNotEmpty == true) ...[
+            const SizedBox(height: 10),
+            _SectionCard(
+              title: '加密附件',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: (payload['attachments'] as List).map((raw) {
+                  final att = raw as Map;
+                  final blobId = att['blob_id'] as String? ?? '';
+                  final fileName = att['file_name'] as String? ?? 'attachment';
+                  final sizeBytes = (att['size_bytes'] as num?)?.toInt() ?? 0;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.attach_file, size: 16),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '$fileName (${_formatBytes(sizeBytes)})',
+                            style: const TextStyle(fontSize: 13),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: blobId.isEmpty
+                              ? null
+                              : () =>
+                                  _exportBlob(context, ctrl, blobId, fileName),
+                          icon: const Icon(Icons.download_outlined, size: 16),
+                          label: const Text('导出'),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+String _formatBytes(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+}
+
+Future<void> _exportBlob(
+  BuildContext context,
+  VaultController ctrl,
+  String blobId,
+  String fileName,
+) async {
+  try {
+    final loc = await getSaveLocation(suggestedName: fileName);
+    if (loc == null) return;
+    await ctrl.exportFileBlob(blobId, loc.path);
+  } catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('导出失败: $e')),
     );
   }
 }

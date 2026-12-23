@@ -66,7 +66,7 @@ async function bootstrap() {
       $("statusPill").textContent = "已锁定";
       $("statusPill").className = "pill pill-soft";
       $("unlockSub").textContent = `${st.email || "本地保险库"} · 共享同一零明文库`;
-      $("dbCaption").textContent = `数据库: ${st.db_path || ""}`;
+      $("dbCaption").textContent = "端到端零知识加密 · 仅通过本机 Native Messaging 通信";
       $("unlockErr").classList.add("hidden");
       showView("unlockView");
       $("masterPwInput").focus();

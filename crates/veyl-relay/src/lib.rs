@@ -2971,6 +2971,8 @@ mod tests {
                 &v_a,
                 None,
                 ItemPayload::Login(LoginPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "SensitiveGitHub".into(),
                     tags: vec!["dev".into()],
                     username: "chenzi".into(),
@@ -3106,6 +3108,8 @@ mod tests {
             &v_a,
             Some(&item_id),
             ItemPayload::Login(LoginPayload {
+                attachments: Vec::new(),
+                project: None,
                 title: "GitHub From Mac".into(),
                 tags: vec![],
                 username: "chenzi".into(),
@@ -3147,6 +3151,8 @@ mod tests {
             &v_a,
             Some(&item_id),
             ItemPayload::Login(LoginPayload {
+                attachments: Vec::new(),
+                project: None,
                 title: "GitHub From iPhone".into(),
                 tags: vec![],
                 username: "chenzi".into(),
@@ -3248,6 +3254,8 @@ mod tests {
             &v_id,
             None,
             ItemPayload::Login(LoginPayload {
+                attachments: Vec::new(),
+                project: None,
                 title: "TopSecretBank".into(),
                 tags: vec![],
                 username: "alice".into(),
@@ -3491,6 +3499,8 @@ mod tests {
                 &v_a,
                 None,
                 ItemPayload::Login(LoginPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "ProductionSSH".into(),
                     tags: vec![],
                     username: "root".into(),
@@ -4051,6 +4061,8 @@ mod tests {
                 &b_vault,
                 None,
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Stripe Secret".into(),
                     env: "dev".into(),
                     tags: vec![],
@@ -4319,6 +4331,8 @@ mod tests {
                 &b_vault,
                 None,
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "OpenAI".into(),
                     env: "dev".into(),
                     tags: vec![],
@@ -4462,6 +4476,8 @@ mod tests {
                 &v_a,
                 None,
                 ItemPayload::Login(LoginPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Cloud Recovery Secret".into(),
                     tags: vec![],
                     username: "chenzi".into(),
@@ -4914,6 +4930,8 @@ mod tests {
                 &alice_vault,
                 None,
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Shared OpenAI Key".into(),
                     env: "dev".into(),
                     tags: vec![],
@@ -4938,6 +4956,8 @@ mod tests {
                 &alice_vault,
                 None,
                 ItemPayload::Login(LoginPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Shared Console".into(),
                     tags: vec![],
                     username: "ops@alice.dev".into(),
@@ -5127,6 +5147,8 @@ mod tests {
                 &alice_vault,
                 Some(&api_id),
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Shared OpenAI Key".into(),
                     env: "dev".into(),
                     tags: vec![],
@@ -5151,6 +5173,8 @@ mod tests {
                 &alice_vault,
                 Some(&login_id),
                 ItemPayload::Login(LoginPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Shared Console".into(),
                     tags: vec![],
                     username: "ops@alice.dev".into(),
@@ -5280,6 +5304,8 @@ mod tests {
                 &alice_vault,
                 Some(&api_id),
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Shared OpenAI Key".into(),
                     env: "dev".into(),
                     tags: vec![],
@@ -5474,6 +5500,8 @@ mod tests {
                 &alice_vault,
                 None,
                 ItemPayload::SecureNote(veyl_store::SecureNotePayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Large Project File Snapshot".into(),
                     tags: vec![],
                     markdown: big_note,

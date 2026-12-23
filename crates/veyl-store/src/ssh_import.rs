@@ -840,6 +840,8 @@ pub fn import_local_ssh_into_vault(
         );
 
         let payload = ItemPayload::SshKey(SshKeyPayload {
+            attachments: Vec::new(),
+            project: None,
             title: title.clone(),
             tags,
             algorithm: k.algorithm,
@@ -897,6 +899,8 @@ pub fn import_local_ssh_into_vault(
 
         let alias = h.alias.clone();
         let payload = ItemPayload::Login(LoginPayload {
+            attachments: Vec::new(),
+            project: None,
             title: format!("SSH 账户 · {alias}"),
             tags: vec![
                 "ssh".to_string(),

@@ -589,6 +589,8 @@ mod tests {
                 &vid,
                 None,
                 ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "Local Echo".into(),
                     env: "dev".into(),
                     tags: vec![],

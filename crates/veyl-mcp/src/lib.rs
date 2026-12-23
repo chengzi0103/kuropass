@@ -875,6 +875,8 @@ mod tests {
                 &vid,
                 None,
                 veyl_store::ItemPayload::ApiSecret(ApiSecretPayload {
+                    attachments: Vec::new(),
+                    project: None,
                     title: "OpenAI Dev".into(),
                     env: "dev".into(),
                     tags: vec![],

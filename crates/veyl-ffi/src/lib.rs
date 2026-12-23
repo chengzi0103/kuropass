@@ -114,7 +114,7 @@ fn dispatch_command(h: &VeylHandle, req: FfiRequest) -> Result<Value, String> {
             let item_count = if unlocked {
                 store.list_summaries(None, None).map(|v| v.len()).unwrap_or(0)
             } else {
-                0
+                store.stored_item_count().unwrap_or(0)
             };
             Ok(json!({
                 "initialized": initialized,
@@ -946,6 +946,31 @@ fn dispatch_command(h: &VeylHandle, req: FfiRequest) -> Result<Value, String> {
                 .inspect_raw_ciphertext_blobs(limit)
                 .map_err(|e| e.to_string())?;
             Ok(json!({ "blobs": blobs }))
+        }
+        "storage_usage" => {
+            let usage = store.storage_usage().map_err(|e| e.to_string())?;
+            Ok(serde_json::to_value(usage).map_err(|e| e.to_string())?)
+        }
+        "read_file_blob" => {
+            let blob_id = req_str(&args, "blob_id")?;
+            let pt = store.read_file_blob(&blob_id).map_err(|e| e.to_string())?;
+            Ok(json!({
+                "blob_id": blob_id,
+                "data_b64": STANDARD.encode(&*pt),
+                "size_bytes": pt.len(),
+            }))
+        }
+        "export_file_blob" => {
+            let blob_id = req_str(&args, "blob_id")?;
+            let dest_path = req_str(&args, "dest_path")?;
+            let n = store
+                .export_file_blob_to_path(&blob_id, Path::new(&dest_path))
+                .map_err(|e| e.to_string())?;
+            Ok(json!({
+                "blob_id": blob_id,
+                "dest_path": dest_path,
+                "size_bytes": n,
+            }))
         }
         other => Err(format!("unknown FFI command `{other}`")),
     }
