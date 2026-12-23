@@ -12,6 +12,8 @@ use crate::{CryptoError, SecretBytes32};
 pub const MIN_ARGON2_MEM_KIB: u32 = 65_536;
 pub const MIN_ARGON2_ITERATIONS: u32 = 3;
 pub const MIN_ARGON2_PARALLELISM: u32 = 1;
+pub const KDF_ALG_V1: &str = "argon2id-v19";
+pub const KDF_ALG_PASSWORD_ONLY_V1: &str = "argon2id-v19-pw";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct KdfParams {
@@ -24,7 +26,7 @@ pub struct KdfParams {
 impl Default for KdfParams {
     fn default() -> Self {
         Self {
-            alg: "argon2id-v19".to_string(),
+            alg: KDF_ALG_V1.to_string(),
             mem_kib: MIN_ARGON2_MEM_KIB,
             iterations: MIN_ARGON2_ITERATIONS,
             parallelism: 4,
@@ -34,7 +36,8 @@ impl Default for KdfParams {
 
 impl KdfParams {
     pub fn validate_floor(&self, pinned: Option<&KdfParams>) -> Result<(), CryptoError> {
-        if self.alg != "argon2id-v19"
+        let valid_alg = self.alg == KDF_ALG_V1 || self.alg == KDF_ALG_PASSWORD_ONLY_V1;
+        if !valid_alg
             || self.mem_kib < MIN_ARGON2_MEM_KIB
             || self.iterations < MIN_ARGON2_ITERATIONS
             || self.parallelism < MIN_ARGON2_PARALLELISM
@@ -53,11 +56,19 @@ impl KdfParams {
     }
 
     pub fn canonical_bytes(&self) -> Vec<u8> {
-        format!(
-            "{}|{}|{}|{}|mp",
-            self.alg, self.mem_kib, self.iterations, self.parallelism
-        )
-        .into_bytes()
+        if self.alg == KDF_ALG_PASSWORD_ONLY_V1 {
+            format!(
+                "{}|{}|{}|{}",
+                self.alg, self.mem_kib, self.iterations, self.parallelism
+            )
+            .into_bytes()
+        } else {
+            format!(
+                "{}|{}|{}|{}|mp",
+                self.alg, self.mem_kib, self.iterations, self.parallelism
+            )
+            .into_bytes()
+        }
     }
 }
 
@@ -108,8 +119,13 @@ pub fn derive_account_keys(
         .hash_password_into(master_password.as_bytes(), &mp_salt.0, &mut *mp_stretched)
         .map_err(|e| CryptoError::KdfFailed(e.to_string()))?;
 
-    let auk = hkdf_sha256_32(&*mp_stretched, account_salt, b"veyl:v1:auk-mp")?;
-    let server_auth_key = hkdf_sha256_32(&*mp_stretched, account_salt, b"veyl:v1:server-auth-mp")?;
+    let (auk_info, auth_info): (&[u8], &[u8]) = if params.alg == KDF_ALG_PASSWORD_ONLY_V1 {
+        (b"veyl:v2-pw:auk", b"veyl:v2-pw:server-auth")
+    } else {
+        (b"veyl:v1:auk-mp", b"veyl:v1:server-auth-mp")
+    };
+    let auk = hkdf_sha256_32(&*mp_stretched, account_salt, auk_info)?;
+    let server_auth_key = hkdf_sha256_32(&*mp_stretched, account_salt, auth_info)?;
 
     Ok(DerivedAccountKeys {
         auk,
@@ -163,6 +179,15 @@ mod tests {
 
         let keys_a = derive_account_keys("MyStrong#Pass2026", "Chenzi@Test.dev", &salt, &mp_params, None)
             .expect("password-only derivation works");
+        let to_hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+        assert_eq!(
+            to_hex(&keys_a.auk.0),
+            "ce95a0bd1b255160d99d4f89a9cea4c4505e92b0d70c4510808f242ca018d94e"
+        );
+        assert_eq!(
+            to_hex(&keys_a.server_auth_key.0),
+            "1ed9a616a325747a1f4a30fddf0ee447c07ee96fc5bba2dc0576c8a46ed955a2"
+        );
         let keys_b = derive_account_keys("MyStrong#Pass2026", "chenzi@test.dev ", &salt, &mp_params, None)
             .unwrap();
         assert_eq!(keys_a.auk.0, keys_b.auk.0);
@@ -181,5 +206,154 @@ mod tests {
         assert!(unwrap_keyset(&keys_a.auk, &env, "acct-mp", 1, &altered, "chenzi@test.dev").is_err());
         let unwrapped = unwrap_keyset(&keys_a.auk, &env, "acct-mp", 1, &mp_params, "chenzi@test.dev").unwrap();
         assert_eq!(unwrapped.master_vault_key.0, ks.master_vault_key.0);
+    }
+
+    #[test]
+    fn legacy_v19_pw_kdf_derives_isolated_keys_and_binds_aad() {
+        let salt = [0x33u8; 32];
+        let legacy_json =
+            r#"{"alg":"argon2id-v19-pw","mem_kib":65536,"iterations":3,"parallelism":4}"#;
+        let legacy_params: KdfParams = serde_json::from_str(legacy_json).unwrap();
+        assert!(legacy_params.validate_floor(None).is_ok());
+        assert_eq!(
+            legacy_params.canonical_bytes(),
+            b"argon2id-v19-pw|65536|3|4"
+        );
+
+        let keys_legacy = derive_account_keys(
+            "MyStrong#Pass2026",
+            "Chenzi@Test.dev",
+            &salt,
+            &legacy_params,
+            None,
+        )
+        .expect("legacy password-only derivation works");
+        let to_hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+        assert_eq!(
+            to_hex(&keys_legacy.auk.0),
+            "accd984a14f2a672f881949a37e31e48adb982cba54e4dd0421709a5a79ba54d"
+        );
+        assert_eq!(
+            to_hex(&keys_legacy.server_auth_key.0),
+            "e6e53ab777929c566a20a4fb57a5b65f72061ea31659509955e7a7859cd89276"
+        );
+        let keys_legacy_norm = derive_account_keys(
+            "MyStrong#Pass2026",
+            "chenzi@test.dev ",
+            &salt,
+            &legacy_params,
+            None,
+        )
+        .unwrap();
+        assert_eq!(keys_legacy.auk.0, keys_legacy_norm.auk.0);
+        assert_eq!(
+            keys_legacy.server_auth_key.0,
+            keys_legacy_norm.server_auth_key.0
+        );
+        assert_ne!(keys_legacy.auk.0, keys_legacy.server_auth_key.0);
+
+        let keys_v1 = derive_account_keys(
+            "MyStrong#Pass2026",
+            "chenzi@test.dev",
+            &salt,
+            &KdfParams::default(),
+            None,
+        )
+        .unwrap();
+        assert_ne!(keys_legacy.auk.0, keys_v1.auk.0);
+        assert_ne!(keys_legacy.server_auth_key.0, keys_v1.server_auth_key.0);
+
+        let ks = AccountKeyset::generate();
+        let env = wrap_keyset(
+            &keys_legacy.auk,
+            &ks,
+            "acct-legacy-pw",
+            &legacy_params,
+            "chenzi@test.dev",
+        )
+        .unwrap();
+        let mut altered = legacy_params.clone();
+        altered.iterations = 4;
+        assert!(unwrap_keyset(
+            &keys_legacy.auk,
+            &env,
+            "acct-legacy-pw",
+            1,
+            &altered,
+            "chenzi@test.dev"
+        )
+        .is_err());
+        let unwrapped = unwrap_keyset(
+            &keys_legacy.auk,
+            &env,
+            "acct-legacy-pw",
+            1,
+            &legacy_params,
+            "chenzi@test.dev",
+        )
+        .unwrap();
+        assert_eq!(unwrapped.master_vault_key.0, ks.master_vault_key.0);
+    }
+
+    #[test]
+    fn kdf_validate_floor_rejects_unknown_alg_and_downgrades() {
+        for bad_alg in ["argon2id-v18", "pbkdf2", "argon2id-v19-unknown", ""] {
+            let p = KdfParams {
+                alg: bad_alg.to_string(),
+                mem_kib: MIN_ARGON2_MEM_KIB,
+                iterations: MIN_ARGON2_ITERATIONS,
+                parallelism: 4,
+            };
+            assert_eq!(
+                p.validate_floor(None),
+                Err(CryptoError::KdfDowngradeRejected)
+            );
+        }
+        let low_mem = KdfParams {
+            alg: KDF_ALG_PASSWORD_ONLY_V1.to_string(),
+            mem_kib: MIN_ARGON2_MEM_KIB - 1,
+            iterations: MIN_ARGON2_ITERATIONS,
+            parallelism: 4,
+        };
+        assert_eq!(
+            low_mem.validate_floor(None),
+            Err(CryptoError::KdfDowngradeRejected)
+        );
+        let low_iter = KdfParams {
+            alg: KDF_ALG_PASSWORD_ONLY_V1.to_string(),
+            mem_kib: MIN_ARGON2_MEM_KIB,
+            iterations: MIN_ARGON2_ITERATIONS - 1,
+            parallelism: 4,
+        };
+        assert_eq!(
+            low_iter.validate_floor(None),
+            Err(CryptoError::KdfDowngradeRejected)
+        );
+        let low_par = KdfParams {
+            alg: KDF_ALG_PASSWORD_ONLY_V1.to_string(),
+            mem_kib: MIN_ARGON2_MEM_KIB,
+            iterations: MIN_ARGON2_ITERATIONS,
+            parallelism: 0,
+        };
+        assert_eq!(
+            low_par.validate_floor(None),
+            Err(CryptoError::KdfDowngradeRejected)
+        );
+        let pinned = KdfParams {
+            alg: KDF_ALG_PASSWORD_ONLY_V1.to_string(),
+            mem_kib: MIN_ARGON2_MEM_KIB,
+            iterations: MIN_ARGON2_ITERATIONS + 1,
+            parallelism: 4,
+        };
+        let downgraded = KdfParams {
+            alg: KDF_ALG_PASSWORD_ONLY_V1.to_string(),
+            mem_kib: MIN_ARGON2_MEM_KIB,
+            iterations: MIN_ARGON2_ITERATIONS,
+            parallelism: 4,
+        };
+        assert_eq!(
+            downgraded.validate_floor(Some(&pinned)),
+            Err(CryptoError::KdfDowngradeRejected)
+        );
     }
 }

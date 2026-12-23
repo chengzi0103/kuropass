@@ -8,6 +8,8 @@ const CURRENT_CRYPTO_VERSION = 1;
 const MIN_ARGON2_MEM_KIB = 65536;
 const MIN_ARGON2_ITERATIONS = 3;
 const MIN_ARGON2_PARALLELISM = 1;
+const KDF_ALG_V1 = "argon2id-v19";
+const KDF_ALG_PASSWORD_ONLY_V1 = "argon2id-v19-pw";
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -164,7 +166,7 @@ export function generateStrongPassword(length = 20, symbols = true) {
 
 function defaultKdfParams() {
   return {
-    alg: "argon2id-v19",
+    alg: KDF_ALG_V1,
     mem_kib: MIN_ARGON2_MEM_KIB,
     iterations: MIN_ARGON2_ITERATIONS,
     parallelism: 4,
@@ -172,9 +174,9 @@ function defaultKdfParams() {
 }
 
 function validateKdfFloor(kdf, pinned = null) {
+  const validAlg = kdf && (kdf.alg === KDF_ALG_V1 || kdf.alg === KDF_ALG_PASSWORD_ONLY_V1);
   if (
-    !kdf ||
-    kdf.alg !== "argon2id-v19" ||
+    !validAlg ||
     kdf.mem_kib < MIN_ARGON2_MEM_KIB ||
     kdf.iterations < MIN_ARGON2_ITERATIONS ||
     kdf.parallelism < MIN_ARGON2_PARALLELISM
@@ -191,8 +193,15 @@ function validateKdfFloor(kdf, pinned = null) {
   }
 }
 
+function canonicalKdfString(kdfParams) {
+  if (kdfParams.alg === KDF_ALG_PASSWORD_ONLY_V1) {
+    return `${kdfParams.alg}|${kdfParams.mem_kib}|${kdfParams.iterations}|${kdfParams.parallelism}`;
+  }
+  return `${kdfParams.alg}|${kdfParams.mem_kib}|${kdfParams.iterations}|${kdfParams.parallelism}|mp`;
+}
+
 function keysetAad(accountId, keysetVersion, kdfParams, emailNorm) {
-  const canonicalKdf = `${kdfParams.alg}|${kdfParams.mem_kib}|${kdfParams.iterations}|${kdfParams.parallelism}|mp`;
+  const canonicalKdf = canonicalKdfString(kdfParams);
   const chunks = [utf8("veyl:v1:keyset")];
   pushLp(chunks, utf8(accountId));
   chunks.push(u32be(keysetVersion));
@@ -250,8 +259,21 @@ export async function deriveAccountKeys({
     outputType: "binary",
   });
 
-  const auk = hkdf(sha256, mpStretched, accountSaltBytes, utf8("veyl:v1:auk-mp"), 32);
-  const serverAuthKey = hkdf(sha256, mpStretched, accountSaltBytes, utf8("veyl:v1:server-auth-mp"), 32);
+  const isLegacyPw = kdfParams.alg === KDF_ALG_PASSWORD_ONLY_V1;
+  const auk = hkdf(
+    sha256,
+    mpStretched,
+    accountSaltBytes,
+    utf8(isLegacyPw ? "veyl:v2-pw:auk" : "veyl:v1:auk-mp"),
+    32,
+  );
+  const serverAuthKey = hkdf(
+    sha256,
+    mpStretched,
+    accountSaltBytes,
+    utf8(isLegacyPw ? "veyl:v2-pw:server-auth" : "veyl:v1:server-auth-mp"),
+    32,
+  );
 
   return { auk, serverAuthKey };
 }

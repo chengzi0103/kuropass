@@ -16,8 +16,8 @@ pub use asymmetric::{
 };
 pub use kdf::{
     derive_account_keys, hash_server_auth_key, hkdf_sha256_32, verify_server_auth_key,
-    DerivedAccountKeys, KdfParams, MIN_ARGON2_ITERATIONS, MIN_ARGON2_MEM_KIB,
-    MIN_ARGON2_PARALLELISM,
+    DerivedAccountKeys, KdfParams, KDF_ALG_PASSWORD_ONLY_V1, KDF_ALG_V1, MIN_ARGON2_ITERATIONS,
+    MIN_ARGON2_MEM_KIB, MIN_ARGON2_PARALLELISM,
 };
 pub use password::{
     evaluate_password_strength, validate_email, validate_master_password, PasswordStrengthReport,
