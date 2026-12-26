@@ -533,6 +533,10 @@ run_web_downloads() {
     echo "    packaged: $mac_zip (from $mac_app)"
   fi
 
+  if [ "$(uname -s)" = "Darwin" ] && [ -f "$REPO_ROOT/scripts/build_macos_cli.sh" ]; then
+    OUT_DIR="$DL_DIR" bash "$REPO_ROOT/scripts/build_macos_cli.sh"
+  fi
+
   local apk_src="$APP_DIR/build/app/outputs/flutter-apk/app-release.apk"
   if [ -f "$apk_src" ]; then
     cp -f "$apk_src" "$DL_DIR/KuroPass-android-arm64.apk"
@@ -545,9 +549,25 @@ run_web_downloads() {
     package_chrome_zip
   fi
 
+  local seed_manifest="$DL_DIR/latest.json"
+  local seed_checksums="$DL_DIR/checksums.txt"
+  local seed_args=()
+  if [ -f "$seed_manifest" ]; then
+    seed_args+=(--seed-manifest "$seed_manifest")
+  fi
+  if [ -f "$seed_checksums" ]; then
+    seed_args+=(--seed-checksums "$seed_checksums")
+  fi
+  local rel_version
+  rel_version="$(python3 -c 'import pathlib, re; t = pathlib.Path("Cargo.toml").read_text(); m = re.search(r"\[workspace\.package\][^\[]*version\s*=\s*\"([^\"]+)\"", t, re.S); print(m.group(1))')"
+  local rel_notes="${KUROPASS_RELEASE_NOTES:-KuroPass v${rel_version} release: autonomous 16-tool zero-plaintext MCP & global Skill, unified 0600 App/CLI IPC, same-LAN E2EE phone Face ID unlock, and SHA-256 verified installers.}"
+  python3 "$REPO_ROOT/scripts/generate_release_manifest.py" \
+    --downloads-dir "$DL_DIR" \
+    --notes "$rel_notes" \
+    "${seed_args[@]}"
+
   python3 - "$REPO_ROOT" "$DL_DIR" <<'PY'
-import hashlib
-import os
+import json
 import re
 import sys
 from pathlib import Path
@@ -555,101 +575,64 @@ from pathlib import Path
 repo_root = Path(sys.argv[1])
 dl_dir = Path(sys.argv[2])
 web_dir = repo_root / "apps" / "kuropass_web"
-checksums_path = dl_dir / "checksums.txt"
+manifest = json.loads((dl_dir / "latest.json").read_text(encoding="utf-8"))
+version = manifest["version"]
+platforms = manifest["platforms"]
 
-artifacts = [
-    ("KuroPass-macos-arm64.zip", "macos", "dl.mac.meta1", "macOS:", "arm64"),
-    ("KuroPass-android-arm64.apk", "android", "dl.and.meta1", "Android:", "arm64-v8a"),
-    ("KuroPass-chrome-mv3.zip", "chrome", "dl.chr.meta1", "Chrome:", "MV3"),
+specs = [
+    ("macos-arm64", "KuroPass-macos-arm64.zip", "dl.mac.meta1", "macOS:", "arm64"),
+    ("macos-cli-arm64", "KuroPass-cli-macos-arm64.tar.gz", "dl.maccli.meta1", "macOS CLI:", "arm64"),
+    ("linux-x86_64", "KuroPass-linux-x86_64.tar.gz", "dl.lin.meta1", "Linux GUI:", "x86_64"),
+    ("linux-cli-x86_64", "KuroPass-cli-linux-x86_64.tar.gz", "dl.lincli.meta1", "Linux CLI:", "x86_64"),
+    ("windows-x64", "KuroPass-windows-x64.zip", "dl.winbin.meta1", "Windows:", "x64"),
+    ("android-arm64", "KuroPass-android-arm64.apk", "dl.and.meta1", "Android:", "arm64-v8a"),
+    ("chrome-mv3", "KuroPass-chrome-mv3.zip", "dl.chr.meta1", "Chrome:", "MV3"),
 ]
-
-old_hashes = {}
-if checksums_path.exists():
-    for line in checksums_path.read_text(encoding="utf-8").splitlines():
-        parts = line.strip().split()
-        if len(parts) == 2:
-            old_hashes[parts[1]] = parts[0]
-
-def human_size(num_bytes: int) -> str:
-    if num_bytes >= 1024 * 1024:
-        return f"{num_bytes / (1024 * 1024):.1f} MB"
-    return f"{max(1, round(num_bytes / 1024))} KB"
-
-meta = {}
-lines = []
-for filename, data_os, i18n_key, index_label, index_arch in artifacts:
-    p = dl_dir / filename
-    if not p.exists():
-        if filename in old_hashes:
-            lines.append(f"{old_hashes[filename]}  {filename}")
-        continue
-    digest = hashlib.sha256(p.read_bytes()).hexdigest()
-    size_str = human_size(p.stat().st_size)
-    meta[filename] = {
-        "hash": digest,
-        "hash10": digest[:10],
-        "size": size_str,
-        "old_hash": old_hashes.get(filename, ""),
-        "data_os": data_os,
-        "i18n_key": i18n_key,
-        "index_label": index_label,
-        "index_arch": index_arch,
-    }
-    lines.append(f"{digest}  {filename}")
-    print(f"    {filename}: {size_str} | sha256={digest}")
-
-checksums_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 # 1. Update downloads.html
 dl_html_path = web_dir / "downloads.html"
 dl_html = dl_html_path.read_text(encoding="utf-8")
 
-for filename, info in meta.items():
-    h = info["hash"]
-    sz = info["size"]
-    data_os = info["data_os"]
-    i18n_key = info["i18n_key"]
+dl_html, badge_count = re.subn(
+    r'(<span[^>]*id="dlVersionBadge"[^>]*>)v[^<]+(</span>)',
+    rf'\g<1>v{version} · SHA-256\2',
+    dl_html,
+    count=1,
+)
+if badge_count != 1:
+    raise RuntimeError(f"Expected 1 dlVersionBadge in downloads.html, got {badge_count}")
+
+for platform_key, filename, i18n_key, _index_label, _index_arch in specs:
+    info = platforms.get(platform_key)
+    if not info:
+        continue
+    h = info["sha256"]
+    sz = info.get("size_human", "-")
 
     card_re = re.compile(
-        rf'(<article class="dl-card[^"]*" data-os="{re.escape(data_os)}">.*?</article>)',
+        rf'(<article\b[^>]*data-platform="{re.escape(platform_key)}"[^>]*>.*?</article>)',
         re.DOTALL,
     )
     def update_card(m: re.Match) -> str:
         block = m.group(1)
-        prev_m = re.search(r'data-copy="([0-9a-f]{64})"', block)
-        prev_hash = prev_m.group(1) if prev_m else info["old_hash"]
-
         block = re.sub(
-            rf'(<span data-i18n="{re.escape(i18n_key)}">)Size: [^<]+(</span>)',
+            r'(<span[^>]*data-dl-size[^>]*>)Size: [^<]+(</span>)',
             rf'\g<1>Size: {sz}\2',
             block,
         )
+        block = re.sub(r'title="[0-9a-f]{64}"', f'title="{h}"', block)
+        block = re.sub(r'SHA256: [0-9a-f]{64}', f'SHA256: {h}', block)
+        block = re.sub(r'data-copy="[0-9a-f]{64}"', f'data-copy="{h}"', block)
         block = re.sub(
-            r'title="[0-9a-f]{64}"',
-            f'title="{h}"',
+            rf'(href="downloads/{re.escape(filename)})(?:\?v=[^"]*)?(")',
+            rf'\g<1>?v={version}\2',
             block,
         )
-        block = re.sub(
-            r'SHA256: [0-9a-f]{64}',
-            f'SHA256: {h}',
-            block,
-        )
-        block = re.sub(
-            r'data-copy="[0-9a-f]{64}"',
-            f'data-copy="{h}"',
-            block,
-        )
-        if prev_hash and prev_hash != h:
-            href_re = re.compile(rf'(href="downloads/{re.escape(filename)})(?:\?v=(\d+))?(")')
-            def bump_ver(hm: re.Match) -> str:
-                ver = int(hm.group(2)) + 1 if hm.group(2) else 2
-                return f'{hm.group(1)}?v={ver}{hm.group(3)}'
-            block = href_re.sub(bump_ver, block, count=1)
         return block
 
-    dl_html, card_count = card_re.subn(update_card, dl_html, count=1)
-    if card_count != 1:
-        raise RuntimeError(f"Expected 1 dl-card for data-os={data_os}, got {card_count}")
+    dl_html, card_count = card_re.subn(update_card, dl_html)
+    if card_count < 1:
+        raise RuntimeError(f"Expected >=1 card for data-platform={platform_key}, got {card_count}")
 
     row_re = re.compile(
         rf'(<tr[^>]*>\s*<td[^>]*><code>{re.escape(filename)}</code></td>\s*'
@@ -666,12 +649,15 @@ dl_html_path.write_text(dl_html, encoding="utf-8")
 # 2. Update index.html
 index_html_path = web_dir / "index.html"
 index_html = index_html_path.read_text(encoding="utf-8")
-for filename, info in meta.items():
-    label = info["index_label"]
-    arch = info["index_arch"]
+for platform_key, _filename, _i18n_key, label, arch in specs:
+    info = platforms.get(platform_key)
+    if not info:
+        continue
+    sz = info.get("size_human", "-")
+    hash10 = info["sha256"][:10]
     line_re = re.compile(rf'({re.escape(label)}\s+)[0-9a-f]{{10}}\.\.\.\s+\([^)]+\)')
     index_html, count = line_re.subn(
-        rf'\g<1>{info["hash10"]}... ({info["size"]} {arch})',
+        rf'\g<1>{hash10}... ({sz} {arch})',
         index_html,
         count=1,
     )
@@ -682,9 +668,11 @@ index_html_path.write_text(index_html, encoding="utf-8")
 # 3. Update i18n.js
 i18n_path = web_dir / "i18n.js"
 i18n_js = i18n_path.read_text(encoding="utf-8")
-for filename, info in meta.items():
-    key = info["i18n_key"]
-    sz = info["size"]
+for platform_key, _filename, key, _label, _arch in specs:
+    info = platforms.get(platform_key)
+    if not info:
+        continue
+    sz = info.get("size_human", "-")
     i18n_js, en_count = re.subn(
         rf'("{re.escape(key)}":\s*")Size:\s*[^"]+(")',
         rf'\g<1>Size: {sz}\2',
@@ -698,9 +686,53 @@ for filename, info in meta.items():
     if en_count != 1 or zh_count != 1:
         raise RuntimeError(f"Expected 1 EN & 1 ZH i18n entry for {key}, got {en_count}/{zh_count}")
 i18n_path.write_text(i18n_js, encoding="utf-8")
+
+# 4. Update README.md release badge, heading line, and downloads table
+readme_path = repo_root / "README.md"
+if readme_path.is_file():
+    readme = readme_path.read_text(encoding="utf-8")
+    readme = re.sub(
+        r'\[\!\[Release v[^\]]+\]\(https://img\.shields\.io/badge/release-v[^-]+-111827\?style=flat-square\)\]\(https://github\.com/chengzi0103/kuropass/releases/tag/v[^)]+\)',
+        f'[![Release v{version}](https://img.shields.io/badge/release-v{version}-111827?style=flat-square)](https://github.com/chengzi0103/kuropass/releases/tag/v{version})',
+        readme,
+        count=1,
+    )
+    readme = re.sub(
+        r'Official `v[^`]+` binaries and machine-readable manifests are published at',
+        f'Official `v{version}` binaries and machine-readable manifests are published at',
+        readme,
+        count=1,
+    )
+    for platform_key, filename, _i18n_key, _label, _arch in specs:
+        info = platforms.get(platform_key)
+        if not info:
+            continue
+        h = info["sha256"]
+        sz = info.get("size_human", "-")
+        row_re = re.compile(
+            rf'(\|[^|\n]+\|[^|\n]+\|\s*`{re.escape(filename)}`\s*\|\s*)[^|\n]+(\|\s*`)[0-9a-f]{{64}}(`\s*\|)'
+        )
+        readme = row_re.sub(rf'\g<1>{sz} \g<2>{h}\g<3>', readme, count=1)
+    readme_path.write_text(readme, encoding="utf-8")
+
+# 5. Update llms-full.txt release checksums block
+llms_full_path = web_dir / "llms-full.txt"
+if llms_full_path.is_file():
+    llms_full = llms_full_path.read_text(encoding="utf-8")
+    for platform_key, filename, _i18n_key, _label, _arch in specs:
+        info = platforms.get(platform_key)
+        if not info:
+            continue
+        h = info["sha256"]
+        sz = info.get("size_human", "-")
+        block_re = re.compile(
+            rf'(-\s*\*\*`{re.escape(filename)}`\*\*\s*\()`?[^,)`]+`?(,[^\n]*\n\s*SHA-256:\s*`)[0-9a-f]{{64}}(`)'
+        )
+        llms_full = block_re.sub(rf'\g<1>`{sz}`\g<2>{h}\g<3>', llms_full, count=1)
+    llms_full_path.write_text(llms_full, encoding="utf-8")
 PY
 
-  STATUS_WEB="UPDATED (checksums.txt + downloads.html + index.html + i18n.js)"
+  STATUS_WEB="UPDATED (latest.json + checksums.txt + downloads.html + index.html + i18n.js + README.md + llms-full.txt)"
 }
 
 run_rust

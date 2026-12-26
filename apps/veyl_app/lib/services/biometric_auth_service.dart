@@ -177,6 +177,7 @@ class FakeBiometricAuthService implements BiometricAuthService {
   BiometricKind kind;
   bool nextAuthResult;
   int authenticateCalls = 0;
+  int readBundleCalls = 0;
   Map<String, dynamic>? storedBundle;
 
   @override
@@ -193,7 +194,10 @@ class FakeBiometricAuthService implements BiometricAuthService {
   }
 
   @override
-  Future<Map<String, dynamic>?> readUnlockBundle() async => storedBundle;
+  Future<Map<String, dynamic>?> readUnlockBundle() async {
+    readBundleCalls++;
+    return storedBundle;
+  }
 
   @override
   Future<void> writeUnlockBundle(Map<String, dynamic> bundle) async {

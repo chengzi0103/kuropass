@@ -571,6 +571,19 @@ impl VaultStore {
         })
     }
 
+    /// Reads public non-secret account identity (`account_id`, `email`, `keyset_version`) even while locked.
+    pub fn locked_account_identity(&self) -> Result<Option<(String, String, u32)>, StoreError> {
+        let row: Option<(String, String, u32)> = self
+            .conn
+            .query_row(
+                "SELECT account_id, email, keyset_version FROM accounts LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+        Ok(row)
+    }
+
     pub fn unlock_with_biometric_bundle(
         &mut self,
         auk_b64: &str,
@@ -1788,6 +1801,264 @@ impl VaultStore {
         }
 
         Ok(merged.into_values().map(|(_, v)| v).collect())
+    }
+
+    /// Resolves bound secrets/variables for a named KuroPass project.
+    /// Precedence: `Personal (3) > Team (2) > SharedIn (1)`.
+    /// Safety guardrail: never silently resolves `prod` unless `env_override == Some("prod")`.
+    pub fn resolve_project_env(
+        &self,
+        project: &str,
+        env_override: Option<&str>,
+    ) -> Result<Vec<ResolvedEnvVar>, StoreError> {
+        let state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+        let project_clean = project.trim();
+        if project_clean.is_empty() {
+            return Err(StoreError::InvalidInput("project name cannot be empty".into()));
+        }
+
+        let target_env = env_override
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("dev");
+        let explicit_prod = target_env.eq_ignore_ascii_case("prod");
+        let now = now_unix();
+
+        let mut merged: BTreeMap<String, ((u8, u64), ResolvedEnvVar)> = BTreeMap::new();
+
+        for item in state.index.values() {
+            if let Some(vault) = state.vaults.get(&item.vault_id) {
+                if let Some(exp) = vault.expires_at {
+                    if exp <= now {
+                        continue;
+                    }
+                }
+            }
+
+            let eff_project = item.payload.effective_project();
+            let matches_project = eff_project
+                .as_deref()
+                .map(|p| p.eq_ignore_ascii_case(project_clean))
+                .unwrap_or(false);
+            if !matches_project {
+                continue;
+            }
+
+            let item_env = item.payload.env().unwrap_or("dev");
+            if item_env.eq_ignore_ascii_case("prod") && !explicit_prod {
+                continue;
+            }
+            if !item_env.eq_ignore_ascii_case(target_env) && item_env != "*" {
+                continue;
+            }
+
+            let score = (item.vault_type.precedence(), item.revision);
+            match &item.payload {
+                ItemPayload::ApiSecret(sec) => {
+                    let candidate = ResolvedEnvVar {
+                        key: sec.env_var.clone(),
+                        value: sec.value.clone(),
+                        is_secret: true,
+                        handle: normalize_handle(&sec.title),
+                        item_id: item.item_id.clone(),
+                        vault_type: item.vault_type,
+                        allowed_hosts: sec.allowed_hosts.clone(),
+                        inject_mode: sec.inject_mode,
+                    };
+                    insert_with_precedence(&mut merged, score, candidate);
+                }
+                ItemPayload::OauthCredential(oauth) => {
+                    let key_name = format!(
+                        "{}_ACCESS_TOKEN",
+                        oauth.provider.trim().to_ascii_uppercase()
+                    );
+                    let candidate = ResolvedEnvVar {
+                        key: key_name,
+                        value: oauth.access_token.clone(),
+                        is_secret: true,
+                        handle: normalize_handle(&oauth.title),
+                        item_id: item.item_id.clone(),
+                        vault_type: item.vault_type,
+                        allowed_hosts: oauth.allowed_hosts.clone(),
+                        inject_mode: InjectMode::Header,
+                    };
+                    insert_with_precedence(&mut merged, score, candidate);
+                }
+                ItemPayload::EnvBundle(bundle) => {
+                    for entry in &bundle.entries {
+                        let candidate = ResolvedEnvVar {
+                            key: entry.key.clone(),
+                            value: entry.value.clone(),
+                            is_secret: entry.secret,
+                            handle: normalize_handle(&format!("{}_{}", bundle.project, entry.key)),
+                            item_id: item.item_id.clone(),
+                            vault_type: item.vault_type,
+                            allowed_hosts: Vec::new(),
+                            inject_mode: InjectMode::Env,
+                        };
+                        insert_with_precedence(&mut merged, score, candidate);
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        Ok(merged.into_values().map(|(_, v)| v).collect())
+    }
+
+    /// Resolves workspace env vars from explicit `--project`, `.kuropass.toml`, and/or a TOFU-trusted Git repo.
+    /// Computes `raw_inject_authorized` under the A2 security policy:
+    /// - True if `.kuropass.toml` matches the target project, OR the directory is TOFU-trusted and matches the target.
+    /// - False if an unbound directory passes an arbitrary `--project` override.
+    pub fn resolve_workspace_env(
+        &self,
+        workspace_dir: &Path,
+        project_override: Option<&str>,
+        env_override: Option<&str>,
+    ) -> Result<crate::WorkspaceEnvResolution, StoreError> {
+        let _state = self.unlocked.as_ref().ok_or(StoreError::Locked)?;
+        let project_opt = project_override.map(str::trim).filter(|s| !s.is_empty());
+        let env_opt = env_override.map(str::trim).filter(|s| !s.is_empty());
+
+        let manifest = crate::discover_project_manifest(workspace_dir)?;
+        let detected_git = detect_git_workspace(workspace_dir).ok().flatten();
+        let trusted = self.verify_trusted_workspace(workspace_dir).ok();
+        let repo_trusted = trusted.is_some();
+        let repo_id = trusted
+            .as_ref()
+            .map(|t| t.repo_id.clone())
+            .or_else(|| manifest.as_ref().and_then(|m| m.repo.clone()))
+            .or_else(|| detected_git.as_ref().map(|g| g.repo_id.clone()));
+
+        let mut merged_by_key: BTreeMap<String, ResolvedEnvVar> = BTreeMap::new();
+        let effective_project: Option<String>;
+        let effective_env: String;
+        let source: String;
+        let mut raw_inject_authorized = false;
+
+        if let Some(proj) = project_opt {
+            let env_to_use = env_opt
+                .or_else(|| {
+                    manifest
+                        .as_ref()
+                        .filter(|m| m.project.eq_ignore_ascii_case(proj))
+                        .map(|m| m.default_env.as_str())
+                })
+                .or_else(|| trusted.as_ref().map(|t| t.default_env.as_str()))
+                .unwrap_or("dev");
+            let vars = self.resolve_project_env(proj, Some(env_to_use))?;
+            for v in vars {
+                merged_by_key.insert(v.key.clone(), v);
+            }
+            if let Some(ref m) = manifest {
+                if m.project.eq_ignore_ascii_case(proj) {
+                    raw_inject_authorized = true;
+                }
+            }
+            if let Some(ref t) = trusted {
+                if self.project_bound_to_repo(proj, &t.repo_id) {
+                    raw_inject_authorized = true;
+                }
+            }
+            effective_project = Some(proj.to_string());
+            effective_env = env_to_use.to_string();
+            source = if raw_inject_authorized {
+                "manifest_or_trusted_project".to_string()
+            } else {
+                "explicit_project".to_string()
+            };
+        } else if let Some(ref m) = manifest {
+            let env_to_use = env_opt.unwrap_or(m.default_env.as_str());
+            if repo_trusted {
+                if let Ok(repo_vars) = self.resolve_repo_env(workspace_dir, Some(env_to_use)) {
+                    for v in repo_vars {
+                        merged_by_key.insert(v.key.clone(), v);
+                    }
+                }
+            }
+            let proj_vars = self.resolve_project_env(&m.project, Some(env_to_use))?;
+            for v in proj_vars {
+                merged_by_key.insert(v.key.clone(), v);
+            }
+            effective_project = Some(m.project.clone());
+            effective_env = env_to_use.to_string();
+            source = if repo_trusted {
+                "manifest+trusted_repo".to_string()
+            } else {
+                "manifest".to_string()
+            };
+            raw_inject_authorized = true;
+        } else if let Some(ref t) = trusted {
+            let env_to_use = env_opt.unwrap_or(t.default_env.as_str());
+            let repo_vars = self.resolve_repo_env(workspace_dir, env_opt)?;
+            for v in repo_vars {
+                merged_by_key.insert(v.key.clone(), v);
+            }
+            effective_project = t
+                .repo_id
+                .rsplit('/')
+                .next()
+                .filter(|s| !s.is_empty())
+                .map(ToString::to_string);
+            effective_env = env_to_use.to_string();
+            source = "trusted_repo".to_string();
+            raw_inject_authorized = true;
+        } else {
+            return Err(StoreError::UntrustedWorkspace(format!(
+                "{} (create `.kuropass.toml` via `kuropass project onboard`, run `kuropass trust`, or pass `--project <NAME>`)",
+                workspace_dir.display()
+            )));
+        }
+
+        let vars: Vec<ResolvedEnvVar> = merged_by_key.into_values().collect();
+        let missing_required: Vec<String> = manifest
+            .as_ref()
+            .filter(|m| {
+                effective_project
+                    .as_deref()
+                    .map(|p| m.project.eq_ignore_ascii_case(p))
+                    .unwrap_or(true)
+            })
+            .map(|m| {
+                m.required_env
+                    .iter()
+                    .filter(|req_key| !vars.iter().any(|v| v.key == **req_key))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        Ok(crate::WorkspaceEnvResolution {
+            vars,
+            project: effective_project,
+            env: effective_env,
+            source,
+            manifest_path: manifest.map(|m| m.path),
+            repo_id,
+            repo_trusted,
+            raw_inject_authorized,
+            missing_required,
+        })
+    }
+
+    fn project_bound_to_repo(&self, project: &str, repo_id: &str) -> bool {
+        let Some(state) = self.unlocked.as_ref() else {
+            return false;
+        };
+        state.index.values().any(|item| {
+            let proj_match = item
+                .payload
+                .effective_project()
+                .as_deref()
+                .map(|p| p.eq_ignore_ascii_case(project))
+                .unwrap_or(false);
+            let repo_match = item
+                .payload
+                .git_repos()
+                .iter()
+                .any(|g| g.repo_id.eq_ignore_ascii_case(repo_id));
+            proj_match && repo_match
+        })
     }
 
     /// Reconciles an HTTP 409 sync conflict without data loss: stores server version as primary

@@ -48,7 +48,7 @@
           {
             "@type": "Question",
             "name": "Which operating systems and browsers are supported?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Prebuilt v1.0.0 releases cover macOS 13+ Apple Silicon Desktop (12.5 MB) & CLI (14.7 MB), Linux x86_64 Desktop (19.5 MB) & CLI (16.6 MB), Windows x64 (30.1 MB), Android arm64-v8a (41.2 MB), and Chrome/Edge/Brave Manifest V3 (33 KB). iOS/iPadOS XCFramework bundles build directly from the repository scripts." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Prebuilt v1.0.2 releases cover macOS 13+ Apple Silicon Desktop & CLI, Linux x86_64 Desktop & CLI, Windows x64, Android arm64-v8a, and Chrome/Edge/Brave Manifest V3. iOS/iPadOS XCFramework bundles build directly from the repository scripts." }
           },
           {
             "@type": "Question",
@@ -88,12 +88,12 @@
           {
             "@type": "Question",
             "name": "How does KuroPass protect secrets used by Claude Code, Codex, or Cursor?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Agents receive opaque veyl_ph_ placeholder handles instead of real API keys. An explicit proxy on 127.0.0.1:4789 injects real credentials only in RAM for allowlisted hosts and drops foreign-host leaks with HTTP 403." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Run kuropass install-mcp --client all and kuropass install-skill --client all to enable 16 zero-plaintext MCP tools and protocol instructions across all major AI agents. Agents autonomously encrypt local .env files into the vault, write .kuropass.toml, generate CSPRNG dev secrets, and receive only opaque veyl_ph_ handles while the local proxy on 127.0.0.1:4789 injects real keys in RAM and blocks foreign hosts with HTTP 403." }
           },
           {
             "@type": "Question",
-            "name": "How do biometric Face ID or Touch ID task leases work?",
-            "acceptedAnswer": { "@type": "Answer", "text": "When an agent calls a sensitive endpoint matching veyl-policy rules (such as a Stripe refund exceeding $500), kuropassd pauses execution and pushes an X25519 challenge to your paired phone or Mac to obtain a short-lived Ed25519 signed lease." }
+            "name": "How do biometric Face ID or Touch ID leases and same-LAN phone unlock work?",
+            "acceptedAnswer": { "@type": "Answer", "text": "When an agent triggers a sensitive write rule in veyl-policy, kuropassd pushes an X25519 challenge to your paired phone or Mac for a short-lived Ed25519 lease. On the same Wi-Fi, mobile KuroPass also auto-discovers same-account desktops via a privacy-safe account_tag and unlocks locked computers in one tap with Face ID (or QR + 6-digit code via kuropass unlock --phone) while keeping proxy/MCP strictly on 127.0.0.1." }
           },
           {
             "@type": "Question",
@@ -227,7 +227,7 @@ Sync Health: https://sync.kuropass.com/_veyl/sync/health</pre>
             </details>
             <details class="faq-item">
               <summary>Which operating systems and browsers are supported?</summary>
-              <div class="faq-answer"><p>Prebuilt v1.0.0 releases cover macOS 13+ Apple Silicon Desktop (12.5 MB) &amp; CLI (14.7 MB), Linux x86_64 Desktop (19.5 MB) &amp; CLI (16.6 MB), Windows x64 (30.1 MB), Android arm64-v8a (41.2 MB), and Chrome/Edge/Brave Manifest V3 (33 KB). iOS/iPadOS XCFramework bundles build directly from the repository scripts.</p></div>
+              <div class="faq-answer"><p>Prebuilt v1.0.2 releases cover macOS 13+ Apple Silicon Desktop &amp; CLI, Linux x86_64 Desktop &amp; CLI, Windows x64, Android arm64-v8a, and Chrome/Edge/Brave Manifest V3. iOS/iPadOS XCFramework bundles build directly from the repository scripts.</p></div>
             </details>
             <details class="faq-item">
               <summary>Does KuroPass support Passkeys and built-in TOTP 2FA codes?</summary>
@@ -275,11 +275,11 @@ Sync Health: https://sync.kuropass.com/_veyl/sync/health</pre>
           <div class="faq-list reveal">
             <details class="faq-item">
               <summary>How does KuroPass protect secrets used by Claude Code, Codex, or Cursor?</summary>
-              <div class="faq-answer"><p>Agents receive opaque <code>veyl_ph_</code> placeholder handles instead of real API keys. An explicit proxy on <code>127.0.0.1:4789</code> injects real credentials only in RAM for allowlisted hosts and drops foreign-host leaks with HTTP 403.</p></div>
+              <div class="faq-answer"><p>Run <code>kuropass install-mcp --client all</code> and <code>kuropass install-skill --client all</code> to enable 16 zero-plaintext MCP tools and protocol instructions across all major AI agents. Agents autonomously encrypt local <code>.env</code> files into the vault, write <code>.kuropass.toml</code>, generate CSPRNG dev secrets, and receive only opaque <code>veyl_ph_</code> handles while the local proxy on <code>127.0.0.1:4789</code> injects real keys in RAM and blocks foreign hosts with HTTP 403.</p></div>
             </details>
             <details class="faq-item">
-              <summary>How do biometric Face ID or Touch ID task leases work?</summary>
-              <div class="faq-answer"><p>When an agent calls a sensitive endpoint matching <code>veyl-policy</code> rules (such as a Stripe refund exceeding $500), <code>kuropassd</code> pauses execution and pushes an X25519 challenge to your paired phone or Mac to obtain a short-lived Ed25519 signed lease.</p></div>
+              <summary>How do biometric Face ID or Touch ID leases and same-LAN phone unlock work?</summary>
+              <div class="faq-answer"><p>When an agent triggers a sensitive write rule in <code>veyl-policy</code>, <code>kuropassd</code> pushes an X25519 challenge to your paired phone or Mac for a short-lived Ed25519 lease. On the same Wi-Fi, mobile KuroPass also auto-discovers same-account desktops via a privacy-safe <code>account_tag</code> and unlocks locked computers in one tap with Face ID (or QR + 6-digit code via <code>kuropass unlock --phone</code>) while keeping proxy/MCP strictly on <code>127.0.0.1</code>.</p></div>
             </details>
             <details class="faq-item">
               <summary>How does zero-server .kuroshare credential sharing work?</summary>
@@ -353,7 +353,7 @@ Sync Health: https://sync.kuropass.com/_veyl/sync/health</pre>
   </footer>
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-  <script src="i18n.js?v=11"></script>
-  <script src="app.js?v=9"></script>
+  <script src="i18n.js?v=12"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

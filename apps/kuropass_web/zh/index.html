@@ -65,8 +65,9 @@
         "downloadUrl": "https://kuropass.com/downloads.html",
         "featureList": [
           "Argon2id (64 MiB) + HKDF-SHA256 + XChaCha20-Poly1305 本地密文库",
-          "Passkey 通行密钥、实时 TOTP 双因素验证码与 Chrome MV3 自动填充",
-          "AI Agent 零明文出站网关 (127.0.0.1:4789) 与 4 个受控 MCP 工具",
+          "Passkey 通行密钥、实时 TOTP 双因素验证码、Chrome MV3 自动填充与同局域网手机 Face ID 隔空解锁电脑",
+          "AI Agent 零明文出站网关 (127.0.0.1:4789)、16 个受控 MCP 工具、全局 Agent Skill 与 .kuropass.toml 自动接管",
+          "桌面 App 与 CLI 统一 0600 Unix Socket 免密 IPC（解锁一次全终端免密）",
           "纯主密码 Argon2id (64 MiB) 零知识派生与可选 KPR1 离线恢复码",
           "公开 sync.kuropass.com 30 秒零知识同步，亦支持单二进制自建 veyl-relay"
         ]
@@ -103,7 +104,15 @@
             "name": "如何用 KuroPass 保护 Claude Code、Codex 与 Cursor 的 API 密钥？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "通过 kuropass run 或 kuropass mcp 启动时，大模型与子进程只能拿到随机 veyl_ph_ 占位符。本地代理仅在命中白名单域名时于内存中注入真值，高危写操作需 iPhone Face ID 或 Mac Touch ID 审批，并发同步拦截日志回显。"
+              "text": "运行 kuropass install-mcp --client all 与 kuropass install-skill --client all 即可在五大 AI 客户端启用 16 个零明文 MCP 工具与全局 Skill。AI 可自主将本地 .env 加密入库、写入 .kuropass.toml 并在金库内生成开发密钥，全程零明文进上下文，真实密钥仅在本地代理内存中按白名单注入并实时脱敏输出。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "同局域网下可以用手机 Face ID 隔空解锁电脑上的 KuroPass 吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "可以。手机与电脑在同一 Wi-Fi 下会自动通过隐私保护的 account_tag 与脱敏邮箱匹配同账号设备，点击一次即可经由临时 X25519 端到端加密通道用 Face ID 秒解电脑；同时所有代理与 MCP 读取接口仍严格限制在 127.0.0.1，局域网设备无法越权访问。"
             }
           },
           {
@@ -255,32 +264,32 @@
             </div>
 
             <article class="bento-card reveal">
-              <h3>全端 Vault 与 2FA 共享</h3>
-              <p>实时 TOTP 验证码、Passkey 与硬件生物识别跨五端 30 秒无损同步。</p>
+              <h3>全端保险库与手机 Face ID 隔空解锁电脑</h3>
+              <p>实时 TOTP、Passkey 跨五端同步；同 Wi-Fi 下手机自动匹配同账号电脑，Face ID 一键秒解。</p>
               <div data-ui class="ui-bento-inner">
                 <div class="ui-head">
-                  <span class="ui-title">Vault Index (&lt; 10 ms)</span>
-                  <span class="ui-tag ui-tag-ok">5,000 items</span>
+                  <span class="ui-title">同局域网 E2EE 隔空解锁</span>
+                  <span class="ui-tag ui-tag-ok">Face ID · X25519</span>
                 </div>
-                <pre class="ui-code">GitHub Personal    <span class="c-ok">492 817</span>  (18s)
-Stripe Prod        [api_secret] · high
-Linear Passkey     ES256 WebAuthn
-Acme Staging      [env_bundle] · 14 vars</pre>
+                <pre class="ui-code">发现设备：MacBook Pro (dev***@example.com)
+账号匹配：同 account_tag · 120s 单次挑战
+安全核对：482-915（或手机一键直连）
+严格隔离：代理与 MCP 硬锁 127.0.0.1</pre>
               </div>
             </article>
 
             <article class="bento-card reveal">
-              <h3>Git Worktree 自动绑定</h3>
-              <p>基于 TOFU 钉扎的 .git/config 毫秒级加载研发句柄，彻底告别敏感 .env 文件。</p>
+              <h3>AI 自主接管 .kuropass.toml 与全终端免密</h3>
+              <p>解锁桌面 App 一次，CLI 与 AI 通过 0600 Unix IPC 免密自动导入 .env、归类项目并生成开发密钥。</p>
               <div data-ui class="ui-bento-inner">
                 <div class="ui-head">
-                  <span class="ui-title">~/.zshrc · Pure Rust</span>
+                  <span class="ui-title">16 个零明文 MCP + 全局 Skill</span>
                   <span class="ui-tag ui-tag-cobalt">&lt; 0.5 ms</span>
                 </div>
-                <pre class="ui-code">$ eval "$(kuropass hook zsh)"
-$ cd ~/work/kuropass
-[kuropass] bound 4 dev handles (no .env)
-$ git switch main -> prod locked</pre>
+                <pre class="ui-code">$ kuropass install-mcp --client all
+$ kuropass install-skill --client all
+$ kuropass project onboard --trust
+$ kuropass run -- claude  # 全程免密，零 .env</pre>
               </div>
             </article>
 
@@ -381,7 +390,11 @@ Role: delegated_proxy · expires 7d</pre>
             </details>
             <details class="faq-item">
               <summary>如何用 KuroPass 保护 Claude Code、Codex 与 Cursor 的 API 密钥？</summary>
-              <div class="faq-answer"><p>通过 <code>kuropass run</code> 或 <code>kuropass mcp</code> 启动时，大模型与子进程只能拿到随机 <code>veyl_ph_</code> 占位符。本地代理仅在命中白名单域名时于内存中注入真值，高危写操作需 iPhone Face ID 或 Mac Touch ID 审批，并实时脱敏日志回显。</p></div>
+              <div class="faq-answer"><p>运行 <code>kuropass install-mcp --client all</code> 与 <code>kuropass install-skill --client all</code> 即可一键为五大 AI 客户端安装 16 个零明文 MCP 工具与全局 Skill。AI 可自主将本地 <code>.env</code> 加密入库、写入 <code>.kuropass.toml</code> 并在金库内生成开发密钥；运行 <code>kuropass run</code> 时子进程仅拿到 <code>veyl_ph_</code> 占位符，真实密钥仅在代理内存中按白名单注入并实时脱敏回显。</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>同局域网下可以用手机 Face ID 隔空解锁电脑上的 KuroPass 吗？</summary>
+              <div class="faq-answer"><p>可以。电脑与手机处于同一 Wi-Fi 时，手机 KuroPass 会通过隐私保护的 <code>account_tag</code> 与脱敏邮箱自动匹配同账号电脑（绝不暴露完整邮箱）。轻点一次即可通过 Face ID 与临时 X25519 端到端加密通道在 120 秒单次挑战内隔空解锁电脑，而本地代理与 MCP 读取接口仍严格限制在 <code>127.0.0.1</code>。</p></div>
             </details>
             <details class="faq-item">
               <summary>是否支持从 Bitwarden 或 Google Authenticator 无残留迁移？</summary>
@@ -459,7 +472,7 @@ Role: delegated_proxy · expires 7d</pre>
   </footer>
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-  <script src="/i18n.js?v=11"></script>
-  <script src="/app.js?v=9"></script>
+  <script src="/i18n.js?v=12"></script>
+  <script src="/app.js?v=10"></script>
 </body>
 </html>

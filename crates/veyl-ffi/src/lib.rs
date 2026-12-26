@@ -121,9 +121,10 @@ fn dispatch_command(h: &VeylHandle, req: FfiRequest) -> Result<Value, String> {
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .map(Path::new);
+            let allow_locked = args["allow_locked"].as_bool().unwrap_or(false);
             return h
                 .embedded_daemon
-                .start(h.store.clone(), bind_addr, ca_dir);
+                .start(h.store.clone(), bind_addr, ca_dir, allow_locked);
         }
         "embedded_daemon_stop" => return Ok(h.embedded_daemon.stop()),
         "embedded_daemon_status" => return Ok(h.embedded_daemon.status()),
@@ -173,7 +174,18 @@ fn dispatch_store_command(
         "status" => {
             let initialized = store.is_initialized().map_err(|e| e.to_string())?;
             let unlocked = store.is_unlocked();
-            let email = store.account_email().ok();
+            let ident = store.locked_account_identity().ok().flatten();
+            let account_id = ident.as_ref().map(|(id, _, _)| id.clone());
+            let account_tag = ident
+                .as_ref()
+                .map(|(id, _, _)| veyl_crypto::compute_lan_account_tag(id));
+            let email = store
+                .account_email()
+                .ok()
+                .or_else(|| ident.as_ref().map(|(_, em, _)| em.clone()));
+            let email_hint = email
+                .as_deref()
+                .map(veyl_crypto::mask_email_hint);
             let has_recovery_code = store.has_recovery_code().unwrap_or(false);
             let password_hint = store.password_hint().ok().flatten();
             let item_count = if unlocked {
@@ -184,7 +196,10 @@ fn dispatch_store_command(
             Ok(json!({
                 "initialized": initialized,
                 "unlocked": unlocked,
+                "account_id": account_id,
+                "account_tag": account_tag,
                 "email": email,
+                "email_hint": email_hint,
                 "item_count": item_count,
                 "db_path": h.db_path,
                 "has_recovery_code": has_recovery_code,
@@ -422,6 +437,52 @@ fn dispatch_store_command(
                 .export_biometric_unlock_bundle()
                 .map_err(|e| e.to_string())?;
             serde_json::to_value(bundle).map_err(|e| e.to_string())
+        }
+        "remote_unlock_compute_code" => {
+            let challenge_id = req_str(&args, "challenge_id")?;
+            let ephemeral_pk_b64 = req_str(&args, "ephemeral_pk_b64")?;
+            let pk_vec = STANDARD
+                .decode(ephemeral_pk_b64.trim())
+                .map_err(|_| "invalid ephemeral_pk_b64".to_string())?;
+            let pk: [u8; 32] = pk_vec
+                .try_into()
+                .map_err(|_| "invalid ephemeral public key length".to_string())?;
+            let code = veyl_crypto::compute_remote_unlock_code(&challenge_id, &pk);
+            Ok(json!({ "verification_code": code }))
+        }
+        "remote_unlock_seal_approval" => {
+            let challenge_id = req_str(&args, "challenge_id")?;
+            let expected_account_id = req_str(&args, "account_id")?;
+            let ephemeral_pk_b64 = req_str(&args, "ephemeral_pk_b64")?;
+            let expected_ver = args["keyset_version"]
+                .as_u64()
+                .ok_or_else(|| "missing `keyset_version`".to_string())? as u32;
+            let bundle = store
+                .export_biometric_unlock_bundle()
+                .map_err(|e| e.to_string())?;
+            if bundle.account_id != expected_account_id {
+                return Err(format!(
+                    "手机当前登录账号 ({}) 与电脑请求的账号不一致，无法远程解锁",
+                    bundle.email
+                ));
+            }
+            if bundle.keyset_version != expected_ver {
+                return Err("手机与电脑的密钥版本不一致，请先两端同步后再试".to_string());
+            }
+            let (sealed_b64, verification_code) = veyl_crypto::seal_remote_unlock_bundle(
+                &challenge_id,
+                &bundle.account_id,
+                bundle.keyset_version,
+                &ephemeral_pk_b64,
+                &bundle.auk_b64,
+                &bundle.server_auth_key_b64,
+            )
+            .map_err(|e| e.to_string())?;
+            Ok(json!({
+                "sealed_b64": sealed_b64,
+                "verification_code": verification_code,
+                "email": bundle.email,
+            }))
         }
         "unlock_biometric" => {
             let auk_b64 = req_str(&args, "auk_b64")?;

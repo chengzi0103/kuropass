@@ -302,19 +302,19 @@ $ kuropass share accept app.kuroshare --key "#kuroshare=..."
             </article>
 
             <article class="surface-card reveal">
-              <h3 data-i18n="sec.share.2t">Signed device registry &amp; anti-KDF downgrade</h3>
-              <p data-i18n="sec.share.2d">Every syncing device is signed by AccountSignKey (Ed25519). Clients reject relay KDF parameters below the pinned Argon2id floor.</p>
+              <h3 data-i18n="sec.share.2t">Signed device registry, same-LAN Face ID unlock &amp; IPC isolation</h3>
+              <p data-i18n="sec.share.2d">Sync devices are Ed25519-signed and clients enforce the Argon2id floor. Same-LAN phone Face ID unlock uses ephemeral X25519 120s challenges matched by privacy-safe account_tag while non-loopback LAN callers remain strictly blocked (403) from proxy/MCP endpoints.</p>
               <div data-ui class="ui-bento-inner">
                 <div class="ui-head">
-                  <span class="ui-title">Device &amp; KDF Integrity</span>
-                  <span class="ui-tag ui-tag-cobalt">Ed25519 Pinned</span>
+                  <span class="ui-title">Device, LAN &amp; IPC Boundaries</span>
+                  <span class="ui-tag ui-tag-cobalt">127.0.0.1 Locked</span>
                 </div>
                 <pre class="ui-code">sig = Ed25519(AccountSignKey, device_id || sign_pk || enc_pk)
-aad = account_id || keyset_version || canonical(kdf_params)
-# Unsigned ghost devices from compromised relays rejected
-# KDF params below m=65536 KiB, t=3 rejected client-side</pre>
+lan = X25519_E2EE(account_tag, code=XXX-XXX, ttl=120s, 1-use)
+ipc = ~/.kuropass/kuropassd.sock (0600 same-UID, Policy A2)
+# Non-loopback LAN access to proxy / MCP / vault -> 403 Forbidden</pre>
                 <div class="ui-head">
-                  <span class="ui-sub">Signed Registry</span>
+                  <span class="ui-sub">Signed Registry + E2EE LAN</span>
                   <span class="ui-sub">KDF Floor Guard</span>
                 </div>
               </div>
@@ -375,7 +375,7 @@ aad = account_id || keyset_version || canonical(kdf_params)
   </footer>
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-  <script src="i18n.js?v=11"></script>
-  <script src="app.js?v=9"></script>
+  <script src="i18n.js?v=12"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

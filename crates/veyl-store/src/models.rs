@@ -454,6 +454,85 @@ impl ItemPayload {
         }
     }
 
+    pub fn set_project(&mut self, project: Option<String>) {
+        let clean = project
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        match self {
+            ItemPayload::Login(p) => p.project = clean,
+            ItemPayload::Passkey(p) => p.project = clean,
+            ItemPayload::ApiSecret(p) => p.project = clean,
+            ItemPayload::OauthCredential(p) => p.project = clean,
+            ItemPayload::EnvBundle(p) => {
+                if let Some(name) = clean {
+                    p.project = name;
+                }
+            }
+            ItemPayload::SshKey(p) => p.project = clean,
+            ItemPayload::SecureNote(p) => p.project = clean,
+            ItemPayload::SecureFile(p) => p.project = clean,
+        }
+    }
+
+    pub fn add_tags(&mut self, tags: &[String]) {
+        let target: Option<&mut Vec<String>> = match self {
+            ItemPayload::Login(p) => Some(&mut p.tags),
+            ItemPayload::Passkey(p) => Some(&mut p.tags),
+            ItemPayload::ApiSecret(p) => Some(&mut p.tags),
+            ItemPayload::OauthCredential(_) => None,
+            ItemPayload::EnvBundle(p) => Some(&mut p.tags),
+            ItemPayload::SshKey(p) => Some(&mut p.tags),
+            ItemPayload::SecureNote(p) => Some(&mut p.tags),
+            ItemPayload::SecureFile(p) => Some(&mut p.tags),
+        };
+        if let Some(vec) = target {
+            for t in tags {
+                let clean = t.trim();
+                if !clean.is_empty() && !vec.iter().any(|x| x.eq_ignore_ascii_case(clean)) {
+                    vec.push(clean.to_string());
+                }
+            }
+        }
+    }
+
+    pub fn remove_tags(&mut self, tags: &[String]) {
+        let target: Option<&mut Vec<String>> = match self {
+            ItemPayload::Login(p) => Some(&mut p.tags),
+            ItemPayload::Passkey(p) => Some(&mut p.tags),
+            ItemPayload::ApiSecret(p) => Some(&mut p.tags),
+            ItemPayload::OauthCredential(_) => None,
+            ItemPayload::EnvBundle(p) => Some(&mut p.tags),
+            ItemPayload::SshKey(p) => Some(&mut p.tags),
+            ItemPayload::SecureNote(p) => Some(&mut p.tags),
+            ItemPayload::SecureFile(p) => Some(&mut p.tags),
+        };
+        if let Some(vec) = target {
+            vec.retain(|x| !tags.iter().any(|r| x.eq_ignore_ascii_case(r.trim())));
+        }
+    }
+
+    pub fn bind_git_repo(&mut self, repo_id: &str) {
+        let clean = repo_id.trim();
+        if clean.is_empty() {
+            return;
+        }
+        let target: Option<&mut Vec<GitRepoBinding>> = match self {
+            ItemPayload::ApiSecret(p) => Some(&mut p.git_repos),
+            ItemPayload::OauthCredential(p) => Some(&mut p.git_repos),
+            ItemPayload::EnvBundle(p) => Some(&mut p.git_repos),
+            _ => None,
+        };
+        if let Some(vec) = target {
+            if !vec.iter().any(|g| g.repo_id.eq_ignore_ascii_case(clean)) {
+                vec.push(GitRepoBinding {
+                    repo_id: clean.to_string(),
+                    branch_env_map: BTreeMap::new(),
+                    auto_inject_mode: "proxy_placeholder".into(),
+                });
+            }
+        }
+    }
+
     pub fn env(&self) -> Option<&str> {
         match self {
             ItemPayload::ApiSecret(p) => Some(&p.env),

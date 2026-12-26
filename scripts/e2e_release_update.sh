@@ -44,7 +44,8 @@ wait_health() {
   return 1
 }
 
-echo "==> Building release binaries (kuropass, kuropassd, kuropass-native-host, kuropass-relay)"
+CURRENT_VERSION="$(python3 -c 'import pathlib, re; t = pathlib.Path("Cargo.toml").read_text(); m = re.search(r"\[workspace\.package\][^\[]*version\s*=\s*\"([^\"]+)\"", t, re.S); print(m.group(1))')"
+echo "==> Building release binaries (kuropass, kuropassd, kuropass-native-host, kuropass-relay) v${CURRENT_VERSION}"
 cd "$ROOT_DIR"
 cargo build --release -p veyl-cli -p veyl-daemon -p veyl-relay
 
@@ -91,8 +92,8 @@ fi
 
 python3 "$ROOT_DIR/scripts/generate_release_manifest.py" \
   --downloads-dir "$STAGE_DL" \
-  --version "1.0.0" \
-  --tag "v1.0.0" \
+  --version "$CURRENT_VERSION" \
+  --tag "v${CURRENT_VERSION}" \
   --base-url "${STAGE_URL}/downloads" \
   --no-write-checksums \
   --out "$STAGE_DL/latest-current.json"
@@ -125,27 +126,29 @@ REAL_PID=$!
 wait_health "$STAGE_URL"
 wait_health "$REAL_URL"
 
-echo "==> [1/6] Checking update detection (1.0.0 -> 9.9.9)"
+echo "==> [1/6] Checking update detection (${CURRENT_VERSION} -> 9.9.9)"
 CHECK_NEW="$("$CLI_BIN" update --check --manifest-url "${STAGE_URL}/downloads/latest.json" --json)"
-python3 - "$CHECK_NEW" <<'PY'
+python3 - "$CHECK_NEW" "$CURRENT_VERSION" <<'PY'
 import json, sys
 d = json.loads(sys.argv[1])
+cur = sys.argv[2]
 assert d["update_available"] is True, d
 assert d["updated"] is False, d
-assert d["current_version"] == "1.0.0", d
+assert d["current_version"] == cur, d
 assert d["latest_version"] == "9.9.9", d
 PY
 echo "PASS [1/6]: kuropass update --check detected v9.9.9"
 
-echo "==> [2/6] Checking up-to-date behavior (1.0.0 == 1.0.0)"
+echo "==> [2/6] Checking up-to-date behavior (${CURRENT_VERSION} == ${CURRENT_VERSION})"
 CHECK_CUR="$("$CLI_BIN" update --check --manifest-url "${STAGE_URL}/downloads/latest-current.json" --json)"
-python3 - "$CHECK_CUR" <<'PY'
+python3 - "$CHECK_CUR" "$CURRENT_VERSION" <<'PY'
 import json, sys
 d = json.loads(sys.argv[1])
+cur = sys.argv[2]
 assert d["update_available"] is False, d
-assert d["latest_version"] == "1.0.0", d
+assert d["latest_version"] == cur, d
 PY
-echo "PASS [2/6]: kuropass update --check reported up-to-date for v1.0.0"
+echo "PASS [2/6]: kuropass update --check reported up-to-date for v${CURRENT_VERSION}"
 
 echo "==> [3/6] Checking SHA-256 tamper rejection leaves installed binaries untouched"
 BIN_DIR="$TMP_DIR/install-bin"
@@ -187,17 +190,18 @@ for name in expected:
     assert p.is_file(), f"missing installed binary {p}"
 PY
 VER_OUT="$("$BIN_DIR/kuropass" --version)"
-if [[ "$VER_OUT" != *"1.0.0"* ]]; then
-  echo "FAIL: expected updated binary --version to contain 1.0.0, got: $VER_OUT" >&2
+if [[ "$VER_OUT" != *"$CURRENT_VERSION"* ]]; then
+  echo "FAIL: expected updated binary --version to contain $CURRENT_VERSION, got: $VER_OUT" >&2
   exit 1
 fi
 echo "PASS [4/6]: Atomic CLI update installed all 4 binaries cleanly ($VER_OUT)"
 
 echo "==> [5/6] Checking real apps/kuropass_web downloads & CSP compliance"
-python3 - "$REAL_URL" <<'PY'
+python3 - "$REAL_URL" "$CURRENT_VERSION" <<'PY'
 import json, re, sys, urllib.request
 
 base = sys.argv[1]
+cur = sys.argv[2]
 with urllib.request.urlopen(f"{base}/downloads.html", timeout=10) as r:
     assert r.status == 200
     dl_html = r.read().decode("utf-8")
@@ -208,7 +212,7 @@ assert 'id="checksumTableBody"' in dl_html
 with urllib.request.urlopen(f"{base}/downloads/latest.json", timeout=10) as r:
     assert r.status == 200
     manifest = json.loads(r.read().decode("utf-8"))
-assert manifest["version"] == "1.0.0", manifest
+assert manifest["version"] == cur, manifest
 assert len(manifest["platforms"]) >= 5, manifest["platforms"]
 
 with urllib.request.urlopen(f"{base}/downloads/checksums.txt", timeout=10) as r:

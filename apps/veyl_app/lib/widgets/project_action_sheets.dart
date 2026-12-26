@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import '../state/vault_controller.dart';
 import '../theme/veyl_theme.dart';
@@ -303,9 +305,12 @@ class _ProjectShareForm extends StatefulWidget {
 }
 
 class _ProjectShareFormState extends State<_ProjectShareForm> {
+  static const _alphabet = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
+
   int _mode = 0; // 0: direct E2EE, 1: offline .kuroshare
   final _emailCtrl = TextEditingController();
   final _titleCtrl = TextEditingController();
+  final _shareKeyCtrl = TextEditingController();
   bool _busy = false;
   String? _error;
   Map<String, dynamic>? _directResult;
@@ -318,13 +323,47 @@ class _ProjectShareFormState extends State<_ProjectShareForm> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _regenerateKey();
+  }
+
+  @override
   void dispose() {
     _emailCtrl.dispose();
     _titleCtrl.dispose();
+    _shareKeyCtrl.dispose();
     super.dispose();
   }
 
+  String _fallbackShareKey() {
+    final rng = Random.secure();
+    final chars = List<String>.generate(
+      8,
+      (_) => _alphabet[rng.nextInt(_alphabet.length)],
+    ).join();
+    return 'KP-${chars.substring(0, 4)}-${chars.substring(4)}';
+  }
+
+  Future<void> _regenerateKey() async {
+    try {
+      final k = await widget.controller.generateShareKey();
+      if (mounted) {
+        setState(() => _shareKeyCtrl.text = k);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _shareKeyCtrl.text = _fallbackShareKey());
+      }
+    }
+  }
+
   Future<void> _sendDirect() async {
+    final keyText = _shareKeyCtrl.text.trim();
+    if (keyText.runes.length < 4) {
+      setState(() => _error = '提取密钥至少需要 4 个字符');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -336,6 +375,8 @@ class _ProjectShareFormState extends State<_ProjectShareForm> {
         title: _titleCtrl.text.trim().isEmpty
             ? widget.projectName
             : _titleCtrl.text.trim(),
+        shareKey: keyText,
+        requireShareKey: true,
       );
       if (mounted) {
         setState(() {
@@ -458,6 +499,28 @@ class _ProjectShareFormState extends State<_ProjectShareForm> {
                 hintText: widget.projectName,
               ),
             ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('project_share_key_field'),
+                    controller: _shareKeyCtrl,
+                    decoration: const InputDecoration(
+                      labelText: '提取密钥（需一起告诉对方）',
+                      hintText: 'KP-XXXX-XXXX 或自定义 ≥4 位口令',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  key: const Key('project_share_regen_key_btn'),
+                  tooltip: '重新生成随机提取密钥',
+                  onPressed: _busy ? null : _regenerateKey,
+                  icon: const Icon(Icons.refresh, size: 19),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
@@ -476,13 +539,47 @@ class _ProjectShareFormState extends State<_ProjectShareForm> {
                   color: VeylTheme.successBgOf(context),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(
-                  '已通过 X25519 发送 ${_directResult!['item_count']} 条 (${_directResult!['repo_id']}) -> ${_directResult!['recipient_email']}',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: VeylTheme.successFgOf(context),
-                  ),
+                child: Builder(
+                  builder: (ctx) {
+                    final sentKey =
+                        ((_directResult!['share_key'] as String?) ??
+                                _shareKeyCtrl.text)
+                            .trim();
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '已通过 X25519 发送 ${_directResult!['item_count']} 条 (${_directResult!['repo_id']}) -> ${_directResult!['recipient_email']}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: VeylTheme.successFgOf(ctx),
+                          ),
+                        ),
+                        if (sentKey.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          SelectableText(
+                            '提取密钥（请单独发给对方）: $sentKey',
+                            key: const Key('project_share_direct_result_key'),
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: VeylTheme.successFgOf(ctx),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          TextButton.icon(
+                            key: const Key('project_share_copy_key_btn'),
+                            onPressed: () =>
+                                ctrl.copySensitive(sentKey, label: '提取密钥'),
+                            icon: const Icon(Icons.copy, size: 16),
+                            label: const Text('复制提取密钥发给对方'),
+                          ),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ),
             ],

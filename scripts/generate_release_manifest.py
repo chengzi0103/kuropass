@@ -67,6 +67,14 @@ def parse_seed_checksums(path: Path) -> dict[str, str]:
     return entries
 
 
+def parse_seed_manifest(path: Path) -> dict[str, dict[str, Any]]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    platforms = data.get("platforms")
+    if not isinstance(platforms, dict):
+        return {}
+    return {str(k): dict(v) for k, v in platforms.items() if isinstance(v, dict)}
+
+
 def build_manifest(
     downloads_dir: Path,
     version: str,
@@ -76,9 +84,13 @@ def build_manifest(
     notes: str,
     min_supported_version: str,
     seed_checksums: Path | None,
+    seed_manifest: Path | None = None,
 ) -> tuple[dict[str, Any], list[tuple[str, str]]]:
     base_url = base_url.rstrip("/")
     seeded = parse_seed_checksums(seed_checksums) if seed_checksums and seed_checksums.is_file() else {}
+    seeded_manifest = (
+        parse_seed_manifest(seed_manifest) if seed_manifest and seed_manifest.is_file() else {}
+    )
 
     platforms: dict[str, dict[str, Any]] = {}
     checksum_rows: list[tuple[str, str]] = []
@@ -88,11 +100,23 @@ def build_manifest(
         digest: str | None = None
         size_bytes: int | None = None
         size_human: str | None = fallback_size
+        github_url = f"https://github.com/{github_repo}/releases/download/{tag}/{filename}"
 
         if file_path.is_file():
             digest = sha256_file(file_path)
             size_bytes = file_path.stat().st_size
             size_human = format_size_human(size_bytes)
+        elif platform_key in seeded_manifest:
+            prev = seeded_manifest[platform_key]
+            prev_sha = str(prev.get("sha256", "")).strip().lower()
+            if re.fullmatch(r"[0-9a-f]{64}", prev_sha):
+                digest = prev_sha
+            if isinstance(prev.get("size_bytes"), int):
+                size_bytes = prev["size_bytes"]
+            if isinstance(prev.get("size_human"), str) and prev["size_human"].strip():
+                size_human = prev["size_human"].strip()
+            if isinstance(prev.get("github_url"), str) and prev["github_url"].strip():
+                github_url = prev["github_url"].strip()
         elif filename in seeded:
             digest = seeded[filename]
 
@@ -105,7 +129,7 @@ def build_manifest(
             "target": target,
             "filename": filename,
             "url": f"{base_url}/{filename}",
-            "github_url": f"https://github.com/{github_repo}/releases/download/{tag}/{filename}",
+            "github_url": github_url,
             "sha256": digest,
         }
         if size_bytes is not None:
@@ -151,6 +175,7 @@ def main() -> int:
     )
     parser.add_argument("--min-supported-version", default="1.0.0")
     parser.add_argument("--seed-checksums", type=Path, default=None)
+    parser.add_argument("--seed-manifest", type=Path, default=None)
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--no-write-checksums", action="store_true")
     args = parser.parse_args()
@@ -169,6 +194,7 @@ def main() -> int:
         notes=args.notes,
         min_supported_version=args.min_supported_version,
         seed_checksums=args.seed_checksums,
+        seed_manifest=args.seed_manifest,
     )
 
     atomic_write_text(out_path, json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")

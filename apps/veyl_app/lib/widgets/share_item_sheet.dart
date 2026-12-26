@@ -69,6 +69,33 @@ class _ShareItemBodyState extends State<_ShareItemBody> {
   int _mode = 0; // 0: link/QR, 1: direct email
   int _ttlSec = 604800; // 7 days
   int _maxClaims = 5;
+  int? _maxTtlSec;
+  int? _maxClaimsLimit;
+  int? _maxPayloadBytes;
+  String _tier = '';
+  bool _loadingLimits = false;
+  bool _limitsFetchFailed = false;
+
+  static const int _safeDefaultMaxTtlSec = 604800;
+  static const int _safeDefaultMaxClaims = 5;
+  static const int _safeDefaultMaxPayloadBytes = 5 * 1024 * 1024;
+
+  bool get _hasCloudRelay =>
+      (widget.controller.syncStatus.relayUrl ?? '').trim().isNotEmpty;
+
+  static const Map<int, String> _ttlOptions = {
+    3600: '1 小时',
+    86400: '24 小时',
+    604800: '7 天',
+    2592000: '30 天',
+  };
+
+  static const Map<int, String> _claimOptions = {
+    1: '1 次（阅后即焚）',
+    5: '5 次（默认）',
+    20: '20 次',
+    100: '100 次',
+  };
 
   final _shareKeyCtrl = TextEditingController();
   final _directEmailCtrl = TextEditingController();
@@ -94,6 +121,146 @@ class _ShareItemBodyState extends State<_ShareItemBody> {
     super.initState();
     _directTitleCtrl.text = _displayTarget;
     _regenerateKey();
+    if (_hasCloudRelay) {
+      final cached = widget.controller.cachedShareLimits;
+      if (cached != null) {
+        _applyShareLimits(cached);
+      } else {
+        _maxTtlSec = _safeDefaultMaxTtlSec;
+        _maxClaimsLimit = _safeDefaultMaxClaims;
+        _maxPayloadBytes = _safeDefaultMaxPayloadBytes;
+        _loadingLimits = true;
+      }
+      _loadShareLimits();
+    }
+  }
+
+  void _applyShareLimits(Map<String, dynamic> limits) {
+    final maxTtl = (limits['max_share_ttl_sec'] as num?)?.toInt();
+    final maxClaims = (limits['max_share_claims'] as num?)?.toInt();
+    final maxBytes = (limits['max_share_payload_bytes'] as num?)?.toInt();
+    final tier = (limits['tier'] ?? '').toString();
+    _tier = tier;
+    _maxTtlSec = maxTtl;
+    _maxClaimsLimit = maxClaims;
+    _maxPayloadBytes = maxBytes;
+    if (maxTtl != null && _ttlSec > maxTtl) {
+      final allowed = _ttlOptions.keys.where((v) => v <= maxTtl).toList();
+      _ttlSec = allowed.isNotEmpty ? allowed.last : maxTtl;
+    }
+    if (maxClaims != null && _maxClaims > maxClaims) {
+      final allowed = _claimOptions.keys.where((v) => v <= maxClaims).toList();
+      _maxClaims = allowed.isNotEmpty ? allowed.last : maxClaims;
+    }
+  }
+
+  Future<void> _loadShareLimits({bool fromRetry = false}) async {
+    if (!_hasCloudRelay) return;
+    if (fromRetry && mounted) {
+      setState(() {
+        _loadingLimits = true;
+        _limitsFetchFailed = false;
+      });
+    }
+    final limits = await widget.controller.fetchShareLimits();
+    if (!mounted) return;
+    if (limits != null) {
+      setState(() {
+        _loadingLimits = false;
+        _limitsFetchFailed = false;
+        _applyShareLimits(limits);
+      });
+    } else {
+      setState(() {
+        _loadingLimits = false;
+        _limitsFetchFailed = true;
+      });
+    }
+  }
+
+  String _tierLabel(String tier) {
+    switch (tier) {
+      case 'free':
+        return 'Free';
+      case 'pro':
+        return 'Pro';
+      case 'founder':
+        return 'Founder';
+      case 'team':
+        return 'Team';
+      case 'enterprise':
+        return 'Enterprise';
+      case 'self_hosted':
+        return '自建节点';
+      default:
+        return tier;
+    }
+  }
+
+  String _formatTtlOption(int seconds) {
+    if (seconds % 86400 == 0) return '${seconds ~/ 86400} 天';
+    if (seconds % 3600 == 0) return '${seconds ~/ 3600} 小时';
+    if (seconds % 60 == 0) return '${seconds ~/ 60} 分钟';
+    return '$seconds 秒';
+  }
+
+  String _limitHint() {
+    if (_tier.isEmpty && _loadingLimits) {
+      return '正在校验套餐分享上限，当前先按安全上限显示（最长 7 天 · 最多 5 次）…';
+    }
+    if (_tier.isEmpty && _limitsFetchFailed) {
+      return '未能读取套餐配额，当前按默认安全上限显示（最长 7 天 · 最多 5 次）';
+    }
+    final parts = <String>[];
+    if (_maxTtlSec != null) {
+      parts.add('有效期最长 ${_formatTtlOption(_maxTtlSec!)}');
+    }
+    if (_maxClaimsLimit != null) {
+      parts.add('最多提取 $_maxClaimsLimit 次');
+    }
+    if (_maxPayloadBytes != null) {
+      parts.add('单次密文 ≤ ${VaultController.formatByteLimit(_maxPayloadBytes!)}');
+    }
+    if (parts.isEmpty) return '';
+    final tierName = _tierLabel(_tier);
+    if (tierName.isEmpty) return '当前分享上限：${parts.join(' · ')}';
+    return '当前套餐（$tierName）分享上限：${parts.join(' · ')}';
+  }
+
+  List<DropdownMenuItem<int>> _ttlItems() {
+    final entries = _ttlOptions.entries
+        .where((e) => _maxTtlSec == null || e.key <= _maxTtlSec!)
+        .toList();
+    if (entries.isEmpty && _maxTtlSec != null) {
+      return [
+        DropdownMenuItem(
+          value: _maxTtlSec,
+          child: Text(_formatTtlOption(_maxTtlSec!)),
+        ),
+      ];
+    }
+    return [
+      for (final entry in entries)
+        DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+    ];
+  }
+
+  List<DropdownMenuItem<int>> _claimItems() {
+    final entries = _claimOptions.entries
+        .where((e) => _maxClaimsLimit == null || e.key <= _maxClaimsLimit!)
+        .toList();
+    if (entries.isEmpty && _maxClaimsLimit != null) {
+      return [
+        DropdownMenuItem(
+          value: _maxClaimsLimit,
+          child: Text('$_maxClaimsLimit 次'),
+        ),
+      ];
+    }
+    return [
+      for (final entry in entries)
+        DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+    ];
   }
 
   @override
@@ -281,32 +448,50 @@ class _ShareItemBodyState extends State<_ShareItemBody> {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<int>(
+                    key: ValueKey('share_ttl_${_maxTtlSec ?? 'all'}'),
                     initialValue: _ttlSec,
                     decoration: const InputDecoration(labelText: '有效期'),
-                    items: const [
-                      DropdownMenuItem(value: 3600, child: Text('1 小时')),
-                      DropdownMenuItem(value: 86400, child: Text('24 小时')),
-                      DropdownMenuItem(value: 604800, child: Text('7 天')),
-                      DropdownMenuItem(value: 2592000, child: Text('30 天')),
-                    ],
-                    onChanged: (v) => setState(() => _ttlSec = v ?? 604800),
+                    items: _ttlItems(),
+                    onChanged: (v) => setState(() => _ttlSec = v ?? _ttlSec),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: DropdownButtonFormField<int>(
+                    key: ValueKey('share_claims_${_maxClaimsLimit ?? 'all'}'),
                     initialValue: _maxClaims,
                     decoration: const InputDecoration(labelText: '可提取次数'),
-                    items: const [
-                      DropdownMenuItem(value: 1, child: Text('1 次（阅后即焚）')),
-                      DropdownMenuItem(value: 5, child: Text('5 次（默认）')),
-                      DropdownMenuItem(value: 20, child: Text('20 次')),
-                    ],
-                    onChanged: (v) => setState(() => _maxClaims = v ?? 5),
+                    items: _claimItems(),
+                    onChanged: (v) => setState(() => _maxClaims = v ?? _maxClaims),
                   ),
                 ),
               ],
             ),
+            if (_limitHint().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _limitHint(),
+                      key: const Key('share_tier_limit_hint'),
+                      style: TextStyle(fontSize: 11.5, color: muted),
+                    ),
+                  ),
+                  if (_limitsFetchFailed && _tier.isEmpty)
+                    TextButton(
+                      key: const Key('share_retry_limits_btn'),
+                      onPressed: () => _loadShareLimits(fromRetry: true),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(0, 28),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text('重试', style: TextStyle(fontSize: 12)),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 12),
             FilledButton.icon(
               key: const Key('share_generate_link_btn'),

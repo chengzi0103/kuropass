@@ -1,6 +1,7 @@
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use base64::{engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}, Engine};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use x25519_dalek::{EphemeralSecret, PublicKey, StaticSecret};
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
@@ -221,6 +222,108 @@ pub fn open_share_drop(
     let env: EncryptedEnvelope =
         serde_json::from_slice(sealed_json).map_err(|_| CryptoError::SerializationFailed)?;
     decrypt_aead(&drop_key, &env, aad)
+}
+
+/// Derives a deterministic 6-digit anti-MITM verification code (`XXX-XXX`) bound to
+/// `(challenge_id, ephemeral_pk)` so desktop and phone independently verify the same ephemeral key.
+pub fn compute_remote_unlock_code(challenge_id: &str, ephemeral_pk: &[u8; 32]) -> String {
+    let mut h = Sha256::new();
+    h.update(b"veyl:v1:remote-unlock-code:");
+    h.update(challenge_id.as_bytes());
+    h.update(b":");
+    h.update(ephemeral_pk);
+    let digest = h.finalize();
+    let num = u32::from_be_bytes([digest[0], digest[1], digest[2], digest[3]]) % 1_000_000;
+    format!("{:03}-{:03}", num / 1000, num % 1000)
+}
+
+/// Derives a privacy-preserving 16-hex-char one-way account fingerprint for LAN discovery
+/// so devices on the same Wi-Fi can recognize same-account peers without broadcasting raw emails.
+pub fn compute_lan_account_tag(account_id: &str) -> String {
+    let mut h = Sha256::new();
+    h.update(b"veyl:v1:lan-acct:");
+    h.update(account_id.trim().as_bytes());
+    let digest = h.finalize();
+    let mut out = String::with_capacity(16);
+    for b in &digest[..8] {
+        out.push_str(&format!("{b:02x}"));
+    }
+    out
+}
+
+/// Masks an email address for human-readable multi-account disambiguation on LAN (e.g. `ch***@gmail.com`).
+pub fn mask_email_hint(email: &str) -> String {
+    let clean = email.trim();
+    let Some((local, domain)) = clean.split_once('@') else {
+        return "***".to_string();
+    };
+    let chars: Vec<char> = local.chars().collect();
+    let prefix: String = match chars.len() {
+        0 => String::new(),
+        1 => chars[0].to_string(),
+        _ => chars[..2].iter().collect(),
+    };
+    format!("{prefix}***@{domain}")
+}
+
+/// Canonical AAD for LAN remote unlock E2EE envelopes.
+pub fn remote_unlock_aad(
+    challenge_id: &str,
+    account_id: &str,
+    keyset_version: u32,
+    verification_code: &str,
+) -> Vec<u8> {
+    format!(
+        "veyl:v1:remote-unlock:{challenge_id}:{account_id}:{keyset_version}:{verification_code}"
+    )
+    .into_bytes()
+}
+
+/// Encrypts a biometric unlock bundle (`auk_b64`, `server_auth_key_b64`, `keyset_version`, `challenge_id`)
+/// to the desktop's one-time X25519 public key. Returns `(sealed_b64, verification_code)`.
+pub fn seal_remote_unlock_bundle(
+    challenge_id: &str,
+    account_id: &str,
+    keyset_version: u32,
+    ephemeral_pk_b64: &str,
+    auk_b64: &str,
+    server_auth_key_b64: &str,
+) -> Result<(String, String), CryptoError> {
+    let pk_vec = STANDARD
+        .decode(ephemeral_pk_b64.trim())
+        .map_err(|_| CryptoError::InvalidKeyMaterial)?;
+    let pk: [u8; 32] = pk_vec
+        .try_into()
+        .map_err(|_| CryptoError::InvalidKeyMaterial)?;
+    let code = compute_remote_unlock_code(challenge_id, &pk);
+    let aad = remote_unlock_aad(challenge_id, account_id, keyset_version, &code);
+    let payload = serde_json::json!({
+        "auk_b64": auk_b64,
+        "server_auth_key_b64": server_auth_key_b64,
+        "keyset_version": keyset_version,
+        "challenge_id": challenge_id,
+    });
+    let pt = Zeroizing::new(
+        serde_json::to_vec(&payload).map_err(|_| CryptoError::SerializationFailed)?,
+    );
+    let sealed = seal_for_recipient(&pk, &pt, &aad)?;
+    Ok((STANDARD.encode(sealed), code))
+}
+
+/// Decrypts a LAN remote unlock approval envelope using the desktop's one-time X25519 private key.
+pub fn open_remote_unlock_bundle(
+    ephemeral_sk: &SecretBytes32,
+    challenge_id: &str,
+    account_id: &str,
+    keyset_version: u32,
+    verification_code: &str,
+    sealed_b64: &str,
+) -> Result<Zeroizing<Vec<u8>>, CryptoError> {
+    let sealed = STANDARD
+        .decode(sealed_b64.trim())
+        .map_err(|_| CryptoError::InvalidKeyMaterial)?;
+    let aad = remote_unlock_aad(challenge_id, account_id, keyset_version, verification_code);
+    open_from_sender(ephemeral_sk, &sealed, &aad)
 }
 
 #[cfg(test)]

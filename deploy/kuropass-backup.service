@@ -1,0 +1,11 @@
+[Unit]
+Description=KuroPass SQLite WAL Online Backup & Encrypted Offsite Mirror
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/kuropass/backup.env
+ExecStart=/usr/local/sbin/kuropass-backup.sh
+Nice=10
+IOSchedulingClass=idle

@@ -12,7 +12,7 @@
   <meta property="og:site_name" content="KuroPass" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:title" content="CLI, Git Auto-Bind &amp; Zero-Plaintext MCP Secrets Reference · KuroPass" />
-  <meta property="og:description" content="Replace .env files with sub-0.5 ms Git worktree secret binding, explicit local proxy injection, and 4 zero-plaintext MCP tools." />
+  <meta property="og:description" content="Replace .env files with sub-0.5 ms Git worktree + .kuropass.toml binding, passwordless App/CLI IPC, 16 zero-plaintext MCP tools, and same-LAN phone Face ID unlock." />
   <meta property="og:url" content="https://kuropass.com/docs.html" />
   <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
   <meta property="og:image:width" content="1200" />
@@ -31,7 +31,7 @@
       {
         "@type": "TechArticle",
         "headline": "KuroPass CLI & native zero-plaintext MCP reference",
-        "description": "Reference documentation for kuropass CLI subcommands, Git worktree TOFU binding, explicit reverse proxy routing, and 4 MCP tools.",
+        "description": "Reference documentation for kuropass CLI subcommands, Git worktree TOFU + .kuropass.toml binding, passwordless App/CLI IPC, same-LAN Face ID unlock, and 16 zero-plaintext MCP tools.",
         "url": "https://kuropass.com/docs.html",
         "author": { "@type": "Organization", "name": "KuroPass" },
         "publisher": { "@type": "Organization", "name": "KuroPass", "url": "https://kuropass.com/" }
@@ -104,7 +104,7 @@
           <h2 class="docs-group-title" data-i18n="docs.nav.start">Getting Started</h2>
           <ul class="docs-nav-list">
             <li><a href="#quickstart" class="is-active" data-i18n="docs.nav.l1">Quickstart &amp; Init</a></li>
-            <li><a href="#git-binding" data-i18n="docs.nav.l2">Git Worktree &amp; veyl.toml</a></li>
+            <li><a href="#git-binding" data-i18n="docs.nav.l2">Git Worktree &amp; .kuropass.toml</a></li>
           </ul>
         </div>
         <div>
@@ -135,7 +135,7 @@
             Configure local projects, shell auto-hooks, Chrome Native Messaging, and zero-plaintext MCP servers across Claude Code, Claude Desktop, and Cursor.
           </p>
           <div class="docs-quick-links" aria-label="Section shortcuts">
-            <a href="#git-binding" data-i18n="docs.nav.l2">Git Worktree &amp; veyl.toml</a>
+            <a href="#git-binding" data-i18n="docs.nav.l2">Git Worktree &amp; .kuropass.toml</a>
             <a href="#mcp-tools" data-i18n="docs.nav.l3">Native MCP Tools</a>
             <a href="#cli-matrix" data-i18n="docs.nav.l5">CLI Subcommands</a>
             <a href="#migration" data-i18n="docs.nav.l6">Bitwarden &amp; Audit</a>
@@ -143,79 +143,104 @@
 
           <div data-ui class="reveal">
             <div class="ui-head">
-              <span class="ui-title">Quickstart: Init Vault, Import .env &amp; Run Agent</span>
-              <button type="button" class="copy-mini" data-copy="kuropass init --email you@kuropass.com && kuropass trust . && kuropass run -- claude">Copy</button>
+              <span class="ui-title">Quickstart: One-Time Global Setup, Autonomous Onboard &amp; Run</span>
+              <button type="button" class="copy-mini" data-copy="kuropass install-mcp --client all && kuropass install-skill --client all && kuropass doctor">Copy</button>
             </div>
-            <pre class="ui-code">$ kuropass init --email you@kuropass.com
-$ kuropass import-env .env --repo github.com/team/app --env dev
-$ kuropass trust .
-$ kuropass run --env prod -- claude
-# Subprocesses receive veyl_ph_ handles only
-# Outbound proxy injects real headers in RAM only</pre>
+            <pre class="ui-code"># 0. One-line SHA-256 verified CLI install (macOS arm64 / Linux x86_64)
+$ curl -fsSL https://kuropass.com/install.sh | sh
+
+# 1. Install 16 zero-plaintext MCP tools &amp; global Agent Skill across all AI clients
+$ kuropass install-mcp --client all
+$ kuropass install-skill --client all   # or: npx skills add chengzi0103/kuropass
+$ kuropass doctor
+
+# 2. Onboard any repo (encrypts .env -> vault, TOFU-trusts dir, writes .kuropass.toml)
+$ kuropass project onboard --project acme-api --trust
+
+# 3. Unlock KuroPass App once (or via same-Wi-Fi phone Face ID), then run passwordlessly
+$ kuropass unlock --phone
+$ kuropass run -- claude
+# Subprocesses receive veyl_ph_ handles only · Real keys stay in 127.0.0.1:4789 RAM</pre>
             <div class="ui-head">
-              <span class="ui-sub">XChaCha20-Poly1305 Vault</span>
+              <span class="ui-sub">0600 Unified App/CLI IPC</span>
               <span class="ui-sub">Zero Plaintext on Disk</span>
             </div>
           </div>
         </section>
 
         <section id="git-binding" class="docs-section">
-          <h2>Git Worktree TOFU &amp; veyl.toml</h2>
+          <h2>Git Worktree TOFU, .kuropass.toml &amp; Passwordless IPC</h2>
           <p>
-            KuroPass resolves Git worktree remotes in pure Rust in under 0.5 ms and requires one-time TOFU directory confirmation (<code>kuropass trust .</code>) so untrusted zip archives cannot spoof <code>.git/config</code>. Add an optional <code>veyl.toml</code> only when explicit handle remapping is required.
+            KuroPass resolves Git worktree remotes and zero-plaintext <code>.kuropass.toml</code> project manifests in pure Rust in under 0.5 ms. Once you unlock <code>KuroPass.app</code> (or <code>kuropassd</code>), CLI commands reuse the active vault over a <code>0600</code> same-UID Unix socket with zero repeated password prompts. Under Policy A2, placeholder-proxy mode is passwordless everywhere while <code>--raw-inject</code> requires a trusted <code>.kuropass.toml</code> or <code>kuropass trust .</code> directory, and <code>prod</code> secrets stay locked unless explicitly requested with <code>--env prod</code>.
           </p>
 
           <div data-ui class="reveal">
             <div class="ui-head">
-              <span class="ui-title">Shell Hook &amp; Optional veyl.toml</span>
+              <span class="ui-title">Shell Hook &amp; Zero-Plaintext .kuropass.toml</span>
               <button type="button" class="copy-mini" data-copy='eval "$(kuropass hook zsh)"'>Copy hook</button>
             </div>
             <pre class="ui-code"># ~/.zshrc
 eval "$(kuropass hook zsh)"
 
-# Optional veyl.toml
+# .kuropass.toml (safe to commit — names &amp; aliases only, zero secret values)
 project = "acme-api"
 default_env = "dev"
-required_handles = ["openai_dev", "stripe_test", "postgres_local"]</pre>
+repo = "github.com/org/acme-api"
+
+[env]
+required = ["DATABASE_URL", "JWT_SECRET_KEY", "OPENAI_API_KEY"]
+
+[handles]
+openai = "openai_api_key_dev"</pre>
             <div class="ui-head">
               <span class="ui-sub">Sub-0.5 ms Worktree Resolution</span>
-              <span class="ui-sub">TOFU Pinned</span>
+              <span class="ui-sub">Policy A2 &amp; TOFU Pinned</span>
             </div>
           </div>
         </section>
 
         <section id="mcp-tools" class="docs-section">
-          <h2>Native Zero-Plaintext MCP Server</h2>
+          <h2>Native Zero-Plaintext MCP Server (16 Tools + Global Skill)</h2>
           <p>
-            Run <code>kuropass mcp --proxy-url http://127.0.0.1:4789</code> over stdio. No MCP tool ever returns plaintext secrets; models interact strictly through metadata handles and proxy leases.
+            Run <code>kuropass install-mcp --client all &amp;&amp; kuropass install-skill --client all</code> to wire Claude Code, Claude Desktop, Codex, Cursor, and Antigravity automatically. <code>kuropass mcp</code> embeds protocol-level <code>instructions</code> and exposes <strong>16 zero-plaintext tools</strong> so AI can autonomously inspect project context, encrypt local <code>.env</code> files from disk, organize metadata, generate CSPRNG dev secrets inside the vault, share E2EE bundles, and proxy allowlisted API calls—without ever reading a single raw secret.
           </p>
 
           <div data-ui class="reveal" data-tabs>
             <div class="ui-head">
               <div class="tabs-row" role="tablist" aria-label="MCP client configurations">
-                <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="claude-code">Claude Code</button>
+                <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="claude-code">One-Command All Clients</button>
                 <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="claude-desktop">Claude Desktop</button>
                 <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="cursor">Cursor</button>
               </div>
-              <button type="button" class="copy-mini" data-copy="kuropass mcp --proxy-url http://127.0.0.1:4789">Copy command</button>
+              <button type="button" class="copy-mini" data-copy="kuropass install-mcp --client all && kuropass install-skill --client all">Copy command</button>
             </div>
 
             <div class="tab-panel" data-panel="claude-code">
-              <pre class="ui-code">claude mcp add kuropass -- \
-  kuropass mcp --proxy-url http://127.0.0.1:4789
+              <pre class="ui-code"># Auto-configures Claude Code, Claude Desktop, Codex, Cursor &amp; Antigravity
+kuropass install-mcp --client all
+kuropass install-skill --client all
+kuropass doctor
 
-# Exposes 4 zero-plaintext tools over stdio:
-# - veyl_list_handles   (metadata &amp; allowed_hosts)
-# - veyl_http_request   (RAM-injected HTTPS call)
-# - veyl_request_lease  (short-lived veyl_ph_ handle)
-# - veyl_status         (daemon &amp; proxy metrics)</pre>
+# Exposes 16 zero-plaintext tools over stdio (+ protocol instructions):
+# - kuropass_project_context   (inspect .kuropass.toml, TOFU, missing keys)
+# - kuropass_list_items        (list metadata across all 7 credential kinds)
+# - kuropass_onboard_workspace (encrypt local .env -> vault + write .kuropass.toml)
+# - kuropass_update_metadata   (tag/assign project/repo without touching values)
+# - kuropass_generate_secret   (CSPRNG dev secret inside vault; prod protected)
+# - kuropass_list_handles      (metadata &amp; allowed_hosts)
+# - kuropass_list_projects     (project counts &amp; envs)
+# - kuropass_list_files        (encrypted file metadata &amp; quota)
+# - kuropass_share_*           (limits, create_link, send_direct, inbox, accept)
+# - kuropass_http_request      (RAM-injected HTTPS call)
+# - kuropass_request_lease     (short-lived veyl_ph_ handle)
+# - kuropass_status            (daemon, lock state &amp; proxy metrics)</pre>
             </div>
             <div class="tab-panel hidden" data-panel="claude-desktop">
               <pre class="ui-code">{
   "mcpServers": {
     "kuropass": {
       "command": "kuropass",
-      "args": ["mcp", "--proxy-url", "http://127.0.0.1:4789"]
+      "args": ["mcp"]
     }
   }
 }</pre>
@@ -226,7 +251,7 @@ required_handles = ["openai_dev", "stripe_test", "postgres_local"]</pre>
   "mcpServers": {
     "kuropass": {
       "command": "kuropass",
-      "args": ["mcp", "--proxy-url", "http://127.0.0.1:4789"]
+      "args": ["mcp"]
     }
   }
 }</pre>
@@ -244,23 +269,83 @@ required_handles = ["openai_dev", "stripe_test", "postgres_local"]</pre>
               </thead>
               <tbody>
                 <tr class="reveal">
-                  <td class="nowrap-cell"><code>veyl_list_handles</code></td>
-                  <td>Lists authorized aliases, environments, allowed hosts, and expiration metadata.</td>
+                  <td class="nowrap-cell"><code>kuropass_project_context</code></td>
+                  <td>Inspects workspace <code>.kuropass.toml</code>, Git trust, env keys, missing required keys, handles, logins, SSH hosts, and encrypted files.</td>
                   <td class="metric-ok nowrap-cell">None</td>
                 </tr>
                 <tr class="reveal">
-                  <td class="nowrap-cell"><code>veyl_http_request</code></td>
-                  <td>Executes an outbound HTTPS call inside kuropassd with RAM injection and response scrubbing.</td>
+                  <td class="nowrap-cell"><code>kuropass_list_items</code></td>
+                  <td>Lists item metadata across all kinds (<code>api_secret</code>, <code>env_bundle</code>, <code>login</code>, <code>ssh_key</code>, <code>secure_note</code>, <code>secure_file</code>, <code>passkey</code>).</td>
                   <td class="metric-ok nowrap-cell">None</td>
                 </tr>
                 <tr class="reveal">
-                  <td class="nowrap-cell"><code>veyl_request_lease</code></td>
-                  <td>Mints a short-lived <code>veyl_ph_</code> placeholder and proxy route URL (TTL 30–3600s).</td>
+                  <td class="nowrap-cell"><code>kuropass_onboard_workspace</code></td>
+                  <td>Autonomously reads &amp; encrypts local <code>.env</code> files straight from disk into the vault, TOFU-trusts the directory, and writes <code>.kuropass.toml</code>.</td>
                   <td class="metric-ok nowrap-cell">None</td>
                 </tr>
                 <tr class="reveal">
-                  <td class="nowrap-cell"><code>veyl_status</code></td>
-                  <td>Returns lock state, active lease count, proxy address, forwarded total, and blocked exfil count.</td>
+                  <td class="nowrap-cell"><code>kuropass_update_metadata</code></td>
+                  <td>Organizes vault items (<code>project</code>, <code>tags</code>, <code>repo</code>) without reading or modifying any secret value.</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass_generate_secret</code></td>
+                  <td>Generates CSPRNG internal secret env vars (e.g. <code>JWT_SECRET_KEY</code>, <code>WEBHOOK_SECRET</code>) directly inside the vault; blocks <code>prod</code> by default.</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass_list_handles</code></td>
+                  <td>Lists authorized aliases, environments, allowed hosts, and expiration metadata. (Alias: <code>veyl_list_handles</code>)</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass_list_projects</code></td>
+                  <td>Lists project groups with item counts, environments, and credential kinds.</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass_list_files</code></td>
+                  <td>Lists encrypted file/attachment metadata and storage quota usage.</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass_share_limits</code></td>
+                  <td>Queries active relay tier and share limits (max TTL, max claims, max ciphertext payload size).</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass_share_create_link</code></td>
+                  <td>Creates an encrypted zero-knowledge relay drop or offline inline link and out-of-band <code>share_key</code>.</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass_share_send_direct</code></td>
+                  <td>Sends an X25519 + Ed25519 E2EE direct share to another KuroPass user by email.</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass_share_inbox</code></td>
+                  <td>Lists and signature-verifies pending incoming E2EE direct shares without local writes.</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass_share_accept</code></td>
+                  <td>Claims a share link/snippet or accepts/rejects inbox share(s) into isolated <code>SharedIn</code> vault.</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass_http_request</code></td>
+                  <td>Executes an outbound HTTPS call inside kuropassd with RAM injection and response scrubbing. (Alias: <code>veyl_http_request</code>)</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass_request_lease</code></td>
+                  <td>Mints a short-lived <code>veyl_ph_</code> placeholder and proxy route URL (TTL 30–3600s). (Alias: <code>veyl_request_lease</code>)</td>
+                  <td class="metric-ok nowrap-cell">None</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass_status</code></td>
+                  <td>Returns lock state, active lease count, proxy address, forwarded total, and blocked exfil count. (Alias: <code>veyl_status</code>)</td>
                   <td class="metric-ok nowrap-cell">None</td>
                 </tr>
               </tbody>
@@ -321,12 +406,32 @@ Exfil Guard:    Foreign Host + veyl_ph_ -> 403 Forbidden + Audit Log</pre>
                   <td>Pin local repository realpath and root commit SHA in <code>trusted_workspaces</code>.</td>
                 </tr>
                 <tr class="reveal">
-                  <td class="nowrap-cell"><code>kuropass run -- &lt;cmd&gt;</code></td>
-                  <td>Run subprocess with placeholder handles (or <code>--raw-inject</code>) plus streaming Aho-Corasick redaction.</td>
+                  <td class="nowrap-cell"><code>kuropass install-mcp --client all</code></td>
+                  <td>Auto-register the <code>kuropass mcp</code> server across Claude Code, Claude Desktop, Codex, Cursor, and Antigravity.</td>
                 </tr>
                 <tr class="reveal">
-                  <td class="nowrap-cell"><code>kuropass share export / accept</code></td>
-                  <td>Create or import split-channel E2EE <code>.kuroshare</code> archives with <code>#kuroshare=</code> keys.</td>
+                  <td class="nowrap-cell"><code>kuropass install-skill --client all</code></td>
+                  <td>Install the global zero-plaintext <code>kuropass</code> Agent Skill across all supported AI agent directories.</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass project onboard --trust</code></td>
+                  <td>Encrypt local <code>.env</code> files into the vault, TOFU-trust the workspace, and write zero-plaintext <code>.kuropass.toml</code>.</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass status</code> / <code>kuropass doctor</code></td>
+                  <td>Inspect active App/daemon IPC status, MCP &amp; Skill health across all 5 AI clients, and current workspace binding.</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass unlock --phone</code></td>
+                  <td>Start an ephemeral X25519 E2EE challenge (6-digit <code>XXX-XXX</code> code + QR) to unlock your desktop from your phone via Face ID on the same Wi-Fi.</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass run -- &lt;cmd&gt;</code></td>
+                  <td>Run subprocess passwordlessly against unlocked App/daemon with placeholder handles (or Policy-A2 <code>--raw-inject</code>) plus streaming Aho-Corasick redaction.</td>
+                </tr>
+                <tr class="reveal">
+                  <td class="nowrap-cell"><code>kuropass share limits / drop / claim / send / inbox / accept-inbox / export / accept</code></td>
+                  <td>Inspect relay share limits, create/claim relay or <code>--offline</code> share links (incl. pasted snippets), send/receive E2EE inbox shares, or export/accept <code>.kuroshare</code> archives.</td>
                 </tr>
                 <tr class="reveal">
                   <td class="nowrap-cell"><code>kuropass install-chrome-host</code></td>
@@ -368,7 +473,7 @@ Audit log SHA-256 chain verified (entries intact).</pre>
         <h2 class="docs-group-title" data-i18n="docs.toc.title">On this page</h2>
         <ul class="docs-nav-list">
           <li><a href="#quickstart" class="is-active" data-i18n="docs.nav.l1">Quickstart &amp; Init</a></li>
-          <li><a href="#git-binding" data-i18n="docs.nav.l2">Git Worktree &amp; veyl.toml</a></li>
+          <li><a href="#git-binding" data-i18n="docs.nav.l2">Git Worktree &amp; .kuropass.toml</a></li>
           <li><a href="#mcp-tools" data-i18n="docs.nav.l3">Native MCP Tools</a></li>
           <li><a href="#outbound-proxy" data-i18n="docs.nav.l4">Outbound Proxy</a></li>
           <li><a href="#cli-matrix" data-i18n="docs.nav.l5">CLI Subcommands</a></li>
@@ -428,7 +533,7 @@ Audit log SHA-256 chain verified (entries intact).</pre>
   </footer>
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-  <script src="i18n.js?v=11"></script>
-  <script src="app.js?v=9"></script>
+  <script src="i18n.js?v=12"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

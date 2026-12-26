@@ -477,6 +477,173 @@ fn classify_api_secret(
         });
     }
 
+    let key_upper = key.to_ascii_uppercase();
+
+    if value.starts_with("sk-or-") || (value.starts_with("sk-") && key_upper.contains("OPENROUTER"))
+    {
+        return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            title: format!("OpenRouter ({key})"),
+            project,
+            env: env_name.to_string(),
+            tags: vec!["imported-env".into(), "openrouter".into()],
+            value: value.to_string(),
+            env_var: key.to_string(),
+            inject_mode: InjectMode::Header,
+            header_name: Some("Authorization".into()),
+            header_prefix: Some("Bearer ".into()),
+            allowed_hosts: vec!["openrouter.ai".into()],
+            risk_tier: RiskTier::Medium,
+            expires_at: None,
+            previous_value: None,
+            rotation_grace_until: None,
+            history: vec![],
+            git_repos: git_repos.to_vec(),
+            rules: base_rules,
+        });
+    }
+
+    if value.starts_with("sk-") && key_upper.contains("DEEPSEEK") {
+        return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            title: format!("DeepSeek ({key})"),
+            project,
+            env: env_name.to_string(),
+            tags: vec!["imported-env".into(), "deepseek".into()],
+            value: value.to_string(),
+            env_var: key.to_string(),
+            inject_mode: InjectMode::Header,
+            header_name: Some("Authorization".into()),
+            header_prefix: Some("Bearer ".into()),
+            allowed_hosts: vec!["api.deepseek.com".into()],
+            risk_tier: RiskTier::Medium,
+            expires_at: None,
+            previous_value: None,
+            rotation_grace_until: None,
+            history: vec![],
+            git_repos: git_repos.to_vec(),
+            rules: base_rules,
+        });
+    }
+
+    if value.starts_with("sk-") && key_upper.contains("MOONSHOT") {
+        return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            title: format!("Moonshot ({key})"),
+            project,
+            env: env_name.to_string(),
+            tags: vec!["imported-env".into(), "moonshot".into()],
+            value: value.to_string(),
+            env_var: key.to_string(),
+            inject_mode: InjectMode::Header,
+            header_name: Some("Authorization".into()),
+            header_prefix: Some("Bearer ".into()),
+            allowed_hosts: vec!["api.moonshot.cn".into()],
+            risk_tier: RiskTier::Medium,
+            expires_at: None,
+            previous_value: None,
+            rotation_grace_until: None,
+            history: vec![],
+            git_repos: git_repos.to_vec(),
+            rules: base_rules,
+        });
+    }
+
+    if value.starts_with("AIza")
+        && (key_upper.contains("GEMINI") || key_upper.contains("GOOGLE"))
+    {
+        return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            title: format!("Google Gemini ({key})"),
+            project,
+            env: env_name.to_string(),
+            tags: vec!["imported-env".into(), "gemini".into()],
+            value: value.to_string(),
+            env_var: key.to_string(),
+            inject_mode: InjectMode::Header,
+            header_name: Some("x-goog-api-key".into()),
+            header_prefix: Some(String::new()),
+            allowed_hosts: vec!["generativelanguage.googleapis.com".into()],
+            risk_tier: RiskTier::Medium,
+            expires_at: None,
+            previous_value: None,
+            rotation_grace_until: None,
+            history: vec![],
+            git_repos: git_repos.to_vec(),
+            rules: base_rules,
+        });
+    }
+
+    if key_upper.contains("CLOUDFLARE") && (key_upper.contains("TOKEN") || key_upper.contains("API_KEY"))
+    {
+        return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            title: format!("Cloudflare ({key})"),
+            project,
+            env: env_name.to_string(),
+            tags: vec!["imported-env".into(), "cloudflare".into()],
+            value: value.to_string(),
+            env_var: key.to_string(),
+            inject_mode: InjectMode::Header,
+            header_name: Some("Authorization".into()),
+            header_prefix: Some("Bearer ".into()),
+            allowed_hosts: vec!["api.cloudflare.com".into()],
+            risk_tier: RiskTier::High,
+            expires_at: None,
+            previous_value: None,
+            rotation_grace_until: None,
+            history: vec![],
+            git_repos: git_repos.to_vec(),
+            rules: base_rules,
+        });
+    }
+
+    if key_upper.contains("RAILWAY") && key_upper.contains("TOKEN") {
+        return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            title: format!("Railway ({key})"),
+            project,
+            env: env_name.to_string(),
+            tags: vec!["imported-env".into(), "railway".into()],
+            value: value.to_string(),
+            env_var: key.to_string(),
+            inject_mode: InjectMode::Header,
+            header_name: Some("Authorization".into()),
+            header_prefix: Some("Bearer ".into()),
+            allowed_hosts: vec!["backboard.railway.com".into()],
+            risk_tier: RiskTier::High,
+            expires_at: None,
+            previous_value: None,
+            rotation_grace_until: None,
+            history: vec![],
+            git_repos: git_repos.to_vec(),
+            rules: base_rules,
+        });
+    }
+
+    if key_upper.contains("CREEM") && key_upper.contains("API_KEY") {
+        return Some(ApiSecretPayload {
+            attachments: Vec::new(),
+            title: format!("Creem ({key})"),
+            project,
+            env: env_name.to_string(),
+            tags: vec!["imported-env".into(), "creem".into()],
+            value: value.to_string(),
+            env_var: key.to_string(),
+            inject_mode: InjectMode::Header,
+            header_name: Some("x-api-key".into()),
+            header_prefix: Some(String::new()),
+            allowed_hosts: vec!["api.creem.io".into(), "test-api.creem.io".into()],
+            risk_tier: RiskTier::High,
+            expires_at: None,
+            previous_value: None,
+            rotation_grace_until: None,
+            history: vec![],
+            git_repos: git_repos.to_vec(),
+            rules: base_rules,
+        });
+    }
+
     if value.starts_with("sk-proj-") || value.starts_with("sk-") {
         return Some(ApiSecretPayload {
             attachments: Vec::new(),

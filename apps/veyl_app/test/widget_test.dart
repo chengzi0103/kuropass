@@ -1318,6 +1318,10 @@ class _MockVeylBackend implements VeylBackend {
 http.Client _createMockRelayClient(
   List<String> calls, {
   void Function(http.Request)? onRequest,
+  String relayTier = 'free',
+  String Function()? relayTierProvider,
+  bool Function()? failDevices,
+  http.Response? Function(http.Request)? onDropRequest,
 }) {
   final mockInbox = <Map<String, dynamic>>[];
   final mockDrops = <String, Map<String, dynamic>>{
@@ -1355,6 +1359,25 @@ http.Client _createMockRelayClient(
           'supports_password_change': true,
           'supports_account_reset': true,
           'supports_shares': true,
+        }),
+        200,
+      );
+    }
+    if (path.endsWith('/_veyl/devices')) {
+      if (failDevices?.call() ?? false) {
+        return http.Response('Internal Server Error', 500);
+      }
+      final activeTier = relayTierProvider?.call() ?? relayTier;
+      return http.Response(
+        jsonEncode({
+          'ok': true,
+          'tier': activeTier,
+          'devices': <Map<String, dynamic>>[],
+          'max_devices': activeTier == 'free' ? 3 : null,
+          'storage_bytes': 0,
+          'max_storage_bytes': activeTier == 'free'
+              ? 100 * 1024 * 1024
+              : 1024 * 1024 * 1024,
         }),
         200,
       );
@@ -1406,6 +1429,8 @@ http.Client _createMockRelayClient(
       );
     }
     if (path.endsWith('/_veyl/shares/drop') && request.method == 'POST') {
+      final override = onDropRequest?.call(request);
+      if (override != null) return override;
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       final shareId = 'drop-mock-${dropCounter++}';
       final ttlSec = (body['ttl_sec'] as num?)?.toInt() ?? 604800;
@@ -2678,17 +2703,21 @@ void main() {
     // SecretKey input must stay completely absent for Password-Only account
     expect(find.byKey(const Key('unlock_secret_key_field')), findsNothing);
 
-    // Failed Face ID stays on UnlockScreen so Master Password fallback works
+    // Failed Face ID stays on UnlockScreen so Master Password fallback works,
+    // and must NOT touch Keychain before biometric authentication passes.
+    final readsBeforeFailedAuth = bioService.readBundleCalls;
     bioService.nextAuthResult = false;
     await tester.tap(find.byKey(const Key('unlock_biometric_btn')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('unlock_submit_button')), findsOneWidget);
+    expect(bioService.readBundleCalls, readsBeforeFailedAuth);
 
-    // Successful Face ID unlocks immediately
+    // Successful Face ID unlocks immediately and reads Keychain once
     bioService.nextAuthResult = true;
     await tester.tap(find.byKey(const Key('unlock_biometric_btn')));
     await tester.pumpAndSettle();
     expect(find.text('KuroPass'), findsOneWidget);
+    expect(bioService.readBundleCalls, readsBeforeFailedAuth + 1);
 
     // Rotating master password automatically updates biometric bundle to v2
     await tester.tap(find.text('设置').last);
@@ -3147,6 +3176,32 @@ void main() {
     await tester.tap(find.byKey(const Key('vault_share_item_btn')));
     await tester.pumpAndSettle();
 
+    // Free tier must hide share options beyond the relay quota limits.
+    expect(
+      find.text('当前套餐（Free）分享上限：有效期最长 7 天 · 最多提取 5 次 · 单次密文 ≤ 5 MB'),
+      findsOneWidget,
+    );
+    final ttlDropdown = tester.widget<DropdownButton<int>>(
+      find.descendant(
+        of: find.byKey(const ValueKey('share_ttl_604800')),
+        matching: find.byType(DropdownButton<int>),
+      ),
+    );
+    expect(
+      ttlDropdown.items!.map((e) => e.value).toList(),
+      [3600, 86400, 604800],
+    );
+    final claimsDropdown = tester.widget<DropdownButton<int>>(
+      find.descendant(
+        of: find.byKey(const ValueKey('share_claims_5')),
+        matching: find.byType(DropdownButton<int>),
+      ),
+    );
+    expect(
+      claimsDropdown.items!.map((e) => e.value).toList(),
+      [1, 5],
+    );
+
     await tester.enterText(
       find.byKey(const Key('share_access_key_field')),
       'KP-ITEM-2026',
@@ -3420,6 +3475,290 @@ void main() {
       ),
       isTrue,
     );
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'share sheet stays fail-safe when quota lookup fails and retries to Pro limits',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 860));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final backend = _MockVeylBackend();
+    final httpCalls = <String>[];
+    var shouldFailDevices = true;
+    var activeTier = 'free';
+    final httpClient = _createMockRelayClient(
+      httpCalls,
+      relayTierProvider: () => activeTier,
+      failDevices: () => shouldFailDevices,
+    );
+
+    await backend.call('put_item', {
+      'item_id': 'quota-item-1',
+      'payload': {
+        'kind': 'login',
+        'title': 'Quota Test Login',
+        'username': 'admin@acme.dev',
+        'password': 'secret-password',
+        'tags': <String>[],
+        'git_repos': <Map<String, dynamic>>[],
+      },
+    });
+
+    await tester.pumpWidget(
+      VeylApp(
+        key: const ValueKey('share_quota_failsafe_test'),
+        backend: backend,
+        httpClient: httpClient,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('register_cloud_switch')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('unlock_email_field')),
+      'quota@kuropass.com',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('register_send_code_btn')));
+    await tester.pumpAndSettle();
+    await _enterPinput(tester, const Key('register_otp_pinput'), '123456');
+    await tester.enterText(
+      find.byKey(const Key('unlock_master_field')),
+      'StrongPass#2026',
+    );
+    await tester.enterText(
+      find.byKey(const Key('unlock_confirm_field')),
+      'StrongPass#2026',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('unlock_submit_button')));
+    await tester.tap(find.byKey(const Key('unlock_submit_button')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
+
+    await tester.tap(find.text('Quota Test Login').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('vault_share_item_btn')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('未能读取套餐配额，当前按默认安全上限显示（最长 7 天 · 最多 5 次）'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('share_retry_limits_btn')), findsOneWidget);
+    final safeTtlDropdown = tester.widget<DropdownButton<int>>(
+      find.descendant(
+        of: find.byKey(const ValueKey('share_ttl_604800')),
+        matching: find.byType(DropdownButton<int>),
+      ),
+    );
+    expect(
+      safeTtlDropdown.items!.map((e) => e.value).toList(),
+      [3600, 86400, 604800],
+    );
+    final safeClaimsDropdown = tester.widget<DropdownButton<int>>(
+      find.descendant(
+        of: find.byKey(const ValueKey('share_claims_5')),
+        matching: find.byType(DropdownButton<int>),
+      ),
+    );
+    expect(
+      safeClaimsDropdown.items!.map((e) => e.value).toList(),
+      [1, 5],
+    );
+
+    shouldFailDevices = false;
+    activeTier = 'pro';
+    await tester.tap(find.byKey(const Key('share_retry_limits_btn')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('当前套餐（Pro）分享上限：有效期最长 30 天 · 最多提取 100 次 · 单次密文 ≤ 64 MB'),
+      findsOneWidget,
+    );
+    final proTtlDropdown = tester.widget<DropdownButton<int>>(
+      find.descendant(
+        of: find.byKey(const ValueKey('share_ttl_2592000')),
+        matching: find.byType(DropdownButton<int>),
+      ),
+    );
+    expect(
+      proTtlDropdown.items!.map((e) => e.value).toList(),
+      [3600, 86400, 604800, 2592000],
+    );
+    final proClaimsDropdown = tester.widget<DropdownButton<int>>(
+      find.descendant(
+        of: find.byKey(const ValueKey('share_claims_100')),
+        matching: find.byType(DropdownButton<int>),
+      ),
+    );
+    expect(
+      proClaimsDropdown.items!.map((e) => e.value).toList(),
+      [1, 5, 20, 100],
+    );
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'share drop maps plain-text HTTP 413 body limit error to Chinese message',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 860));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final backend = _MockVeylBackend();
+    final httpCalls = <String>[];
+    final httpClient = _createMockRelayClient(
+      httpCalls,
+      onDropRequest: (_) => http.Response(
+        'Failed to buffer the request body: length limit exceeded',
+        413,
+      ),
+    );
+
+    await backend.call('put_item', {
+      'item_id': 'big-item-1',
+      'payload': {
+        'kind': 'login',
+        'title': 'Large Payload Item',
+        'username': 'admin@acme.dev',
+        'password': 'secret-password',
+        'tags': <String>[],
+        'git_repos': <Map<String, dynamic>>[],
+      },
+    });
+
+    await tester.pumpWidget(
+      VeylApp(
+        key: const ValueKey('share_drop_plain_413_test'),
+        backend: backend,
+        httpClient: httpClient,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('register_cloud_switch')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('unlock_email_field')),
+      'size413@kuropass.com',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('register_send_code_btn')));
+    await tester.pumpAndSettle();
+    await _enterPinput(tester, const Key('register_otp_pinput'), '123456');
+    await tester.enterText(
+      find.byKey(const Key('unlock_master_field')),
+      'StrongPass#2026',
+    );
+    await tester.enterText(
+      find.byKey(const Key('unlock_confirm_field')),
+      'StrongPass#2026',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('unlock_submit_button')));
+    await tester.tap(find.byKey(const Key('unlock_submit_button')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
+
+    await tester.tap(find.text('Large Payload Item').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('vault_share_item_btn')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('share_access_key_field')),
+      'KP-SIZE-0413',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('share_generate_link_btn')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('分享或上传内容过大，超出服务端载荷上限，请缩减内容或附件后重试'),
+      findsOneWidget,
+    );
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'project direct E2EE share displays and exposes copy button for access key',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 860));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final backend = _MockVeylBackend();
+    final httpCalls = <String>[];
+    final httpClient = _createMockRelayClient(httpCalls);
+
+    await tester.pumpWidget(
+      VeylApp(
+        key: const ValueKey('project_direct_share_key_test'),
+        backend: backend,
+        httpClient: httpClient,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('register_cloud_switch')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('unlock_email_field')),
+      'projshare@kuropass.com',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('register_send_code_btn')));
+    await tester.pumpAndSettle();
+    await _enterPinput(tester, const Key('register_otp_pinput'), '123456');
+    await tester.enterText(
+      find.byKey(const Key('unlock_master_field')),
+      'StrongPass#2026',
+    );
+    await tester.enterText(
+      find.byKey(const Key('unlock_confirm_field')),
+      'StrongPass#2026',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('unlock_submit_button')));
+    await tester.tap(find.byKey(const Key('unlock_submit_button')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('一键导入 4 条演示凭证'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
+
+    await tester.tap(find.byKey(const Key('vault_mode_projects')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('project_card_my-app')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('project_share_btn')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('project_share_email_field')),
+      'main@kuropass.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('project_share_key_field')),
+      'KP-PROJ-2026',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('project_share_send_btn')));
+    await tester.pumpAndSettle();
+
+    expect(httpCalls.any((c) => c.contains('POST /_veyl/shares/send')), isTrue);
+    final resultKey = tester.widget<SelectableText>(
+      find.byKey(const Key('project_share_direct_result_key')),
+    );
+    expect(resultKey.data, contains('KP-PROJ-2026'));
+    expect(find.byKey(const Key('project_share_copy_key_btn')), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 4));
     expect(tester.takeException(), isNull);

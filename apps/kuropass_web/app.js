@@ -46,10 +46,10 @@
     },
     {
       leftCode1Label: {
-        en: "High-Risk Policy Rule (veyl-policy)",
-        zh: "高危写操作约束规则（veyl-policy）"
+        en: "High-Risk Lease & Same-LAN Face ID Unlock",
+        zh: "高危审批租约与同局域网手机 Face ID 解锁"
       },
-      leftCode1: `methods: ["POST", "DELETE"]\npath_prefix: "/v1/refunds"\nbody_constraints:\n  - json_path: "$.amount"   <span class="c-warn">max: 50000</span>\n  - json_path: "$.currency" allow: ["usd", "eur"]`,
+      leftCode1: `$ kuropass unlock --phone   <span class="c-muted"># 1-tap same-Wi-Fi Face ID</span>\nmethods: ["POST", "DELETE"]\npath_prefix: "/v1/refunds"\nbody_constraints:\n  - json_path: "$.amount"   <span class="c-warn">max: 50000</span>`,
       leftCode2Label: {
         en: "Push Challenge (X25519 Encrypted)",
         zh: "推送审批挑战（X25519 端到端加密）"
@@ -104,10 +104,10 @@
     },
     {
       leftCode1Label: {
-        en: "Shell Hook (~/.zshrc) & Worktree TOFU",
-        zh: "Shell 无感 Hook 与工作区 TOFU 钉扎"
+        en: "Autonomous .kuropass.toml & Passwordless IPC",
+        zh: "AI 自动接管 .kuropass.toml 与免密工作区"
       },
-      leftCode1: `$ eval "$(kuropass hook zsh)"\n$ cd ~/work/api-service\n<span class="c-ok">[kuropass]</span> worktree resolved in 0.34 ms\n<span class="c-cobalt">bound:</span> github.com/team/api-service (env=dev)`,
+      leftCode1: `$ kuropass project onboard --trust\n$ eval "$(kuropass hook zsh)"\n<span class="c-ok">[kuropass]</span> worktree + .kuropass.toml bound (0.34 ms)\n<span class="c-cobalt">ipc:</span> unlocked via KuroPass.app 0600 socket (0 prompts)`,
       leftCode2Label: {
         en: "Trusted Workspace Pin (Local Only)",
         zh: "本机工作区指纹钉扎（不跨端同步）"

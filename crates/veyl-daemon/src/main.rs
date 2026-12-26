@@ -1,14 +1,11 @@
 mod ssh_agent;
 
-use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use anyhow::Result;
 use clap::Parser;
-use rand::Rng;
 #[cfg(unix)]
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
@@ -16,7 +13,7 @@ use tokio::net::TcpListener;
 use tokio::net::UnixListener;
 use tokio::sync::Mutex;
 use veyl_mcp::McpServer;
-use veyl_proxy::{build_router, ProxyState};
+use veyl_proxy::{build_router, handle_shared_ipc_request, ProxyState};
 use veyl_relay::{sync_router, RelayState, RelayStore};
 use veyl_store::VaultStore;
 use zeroize::Zeroizing;
@@ -183,6 +180,14 @@ async fn main() -> Result<()> {
     let relay_state = RelayState::new(relay_store);
 
     let listener = TcpListener::bind(&bind_addr).await?;
+    if args.lan || bind_addr.starts_with("0.0.0.0:") || bind_addr.starts_with("[::]:") {
+        let http_port: u16 = local_port.parse().unwrap_or(4789);
+        let st_disc = proxy_state.clone();
+        let (_dtx, drx) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            veyl_proxy::serve_lan_discovery_with_shutdown(st_disc, http_port, drx).await;
+        });
+    }
     println!("kuropassd listening on http://{bind_addr} (local proxy + HTTPS CONNECT + optional LAN sync)");
     let app = build_router(proxy_state.clone()).merge(sync_router(relay_state));
     veyl_proxy::serve_proxy_with_connect(listener, proxy_state, app).await?;
@@ -252,36 +257,6 @@ async fn run_ipc_socket(_sock_path: &Path, _ctx: Arc<DaemonIpcContext>) -> Resul
 #[cfg_attr(not(unix), allow(dead_code))]
 async fn handle_ipc_request(ctx: &DaemonIpcContext, req: serde_json::Value) -> serde_json::Value {
     match req["cmd"].as_str() {
-        Some("status") => {
-            ctx.proxy_state.sync_from_store_if_changed().await;
-            let (initialized, unlocked, email) = {
-                let g = ctx.store.lock().await;
-                (
-                    g.is_initialized().unwrap_or(false),
-                    g.is_unlocked(),
-                    g.account_email().ok(),
-                )
-            };
-            let routes = ctx.proxy_state.routes.read().await.len();
-            let active_leases = ctx.proxy_state.placeholders.read().await.len();
-            let pending_approvals = ctx.proxy_state.pending_approvals_count().await;
-            let total_requests = ctx.proxy_state.total_requests.load(Ordering::Relaxed);
-            let blocked_exfils = ctx.proxy_state.blocked_exfils.load(Ordering::Relaxed);
-            serde_json::json!({
-                "ok": true,
-                "initialized": initialized,
-                "unlocked": unlocked,
-                "email": email,
-                "routes": routes,
-                "active_leases": active_leases,
-                "pending_approvals": pending_approvals,
-                "total_requests": total_requests,
-                "blocked_exfils": blocked_exfils,
-                "proxy_base_url": ctx.proxy_base_url,
-                "db_path": ctx.db_path.to_string_lossy(),
-                "pid": std::process::id(),
-            })
-        }
         Some("unlock") => {
             let Some(pw_raw) = req["password"].as_str() else {
                 return serde_json::json!({ "ok": false, "error": "missing `password`" });
@@ -322,15 +297,6 @@ async fn handle_ipc_request(ctx: &DaemonIpcContext, req: serde_json::Value) -> s
             ctx.proxy_state.clear_runtime_state_on_lock().await;
             serde_json::json!({ "ok": true, "locked": true })
         }
-        Some("reload") => {
-            let routes = ctx.proxy_state.sync_from_store().await;
-            let unlocked = ctx.proxy_state.is_vault_unlocked().await;
-            serde_json::json!({
-                "ok": true,
-                "unlocked": unlocked,
-                "routes": routes,
-            })
-        }
         Some("mcp_rpc") => {
             let Some(payload) = req["payload"].as_str() else {
                 return serde_json::json!({ "ok": false, "error": "missing `payload`" });
@@ -341,212 +307,18 @@ async fn handle_ipc_request(ctx: &DaemonIpcContext, req: serde_json::Value) -> s
                 "reply": reply,
             })
         }
-        Some("hook_env") => handle_hook_env_ipc(ctx, &req).await,
-        _ => serde_json::json!({ "ok": false, "error": "unknown ipc cmd" }),
-    }
-}
-
-#[cfg_attr(not(unix), allow(dead_code))]
-async fn handle_hook_env_ipc(
-    ctx: &DaemonIpcContext,
-    req: &serde_json::Value,
-) -> serde_json::Value {
-    ctx.proxy_state.sync_from_store_if_changed().await;
-    if !ctx.proxy_state.is_vault_unlocked().await {
-        return serde_json::json!({
-            "ok": false,
-            "locked": true,
-            "error": "vault locked"
-        });
-    }
-    let Some(dir_str) = req["dir"].as_str() else {
-        return serde_json::json!({ "ok": false, "error": "missing `dir`" });
-    };
-    let env_opt = req["env"].as_str();
-    let proxy_connect = req["proxy_connect"].as_bool().unwrap_or(false);
-
-    let vars = {
-        let g = ctx.store.lock().await;
-        match g.resolve_repo_env(Path::new(dir_str), env_opt) {
-            Ok(v) => v,
-            Err(e) => return serde_json::json!({ "ok": false, "error": e.to_string() }),
-        }
-    };
-
-    let clean_proxy = ctx.proxy_base_url.trim().trim_end_matches('/').to_string();
-    let mut explicit_keys: HashSet<String> = vars.iter().map(|v| v.key.clone()).collect();
-    let mut exports: Vec<(String, String)> = Vec::with_capacity(vars.len() * 2 + 12);
-
-    for v in &vars {
-        if !v.is_secret {
-            exports.push((v.key.clone(), v.value.clone()));
-            continue;
-        }
-        if v.allowed_hosts.is_empty() {
-            exports.push((v.key.clone(), make_placeholder()));
-            continue;
-        }
-        if let Some(lease) = ctx
-            .proxy_state
-            .mint_lease_by_item_id(&v.item_id, 3600)
-            .await
+        _ => match handle_shared_ipc_request(
+            &ctx.proxy_state,
+            &ctx.proxy_base_url,
+            Some(&ctx.db_path),
+            &req,
+        )
+        .await
         {
-            exports.push((v.key.clone(), lease.placeholder));
-            let route_url = format!("{clean_proxy}/r/{}", lease.route_alias);
-            exports.push((format!("KUROPASS_ROUTE_{}", v.key), route_url.clone()));
-            if !proxy_connect {
-                match v.key.as_str() {
-                    "OPENAI_API_KEY" => push_export_if_unset(
-                        &mut exports,
-                        &mut explicit_keys,
-                        "OPENAI_BASE_URL",
-                        format!("{route_url}/v1"),
-                    ),
-                    "ANTHROPIC_API_KEY" => push_export_if_unset(
-                        &mut exports,
-                        &mut explicit_keys,
-                        "ANTHROPIC_BASE_URL",
-                        route_url,
-                    ),
-                    "GITHUB_TOKEN" | "GH_TOKEN" => push_export_if_unset(
-                        &mut exports,
-                        &mut explicit_keys,
-                        "GITHUB_API_URL",
-                        route_url,
-                    ),
-                    _ => {}
-                }
-            }
-        } else {
-            exports.push((v.key.clone(), make_placeholder()));
-        }
+            Some(v) => v,
+            None => serde_json::json!({ "ok": false, "error": "unknown ipc cmd" }),
+        },
     }
-
-    push_export_if_unset(
-        &mut exports,
-        &mut explicit_keys,
-        "KUROPASS_PROXY_URL",
-        clean_proxy.clone(),
-    );
-
-    if proxy_connect {
-        let (mut ca_cert_path, mut ca_bundle_path) = {
-            let guard = ctx.proxy_state.local_ca.read().await;
-            match guard.as_ref() {
-                Some(ca) => (
-                    Some(ca.cert_path().display().to_string()),
-                    Some(ca.bundle_path().display().to_string()),
-                ),
-                None => (None, None),
-            }
-        };
-        let default_dir = veyl_proxy::default_ca_dir();
-        if ca_cert_path.is_none() {
-            let p = default_dir.join("kuropass-root-ca.pem");
-            if p.is_file() {
-                ca_cert_path = Some(p.display().to_string());
-            }
-        }
-        if ca_bundle_path.is_none() {
-            let p = default_dir.join("kuropass-ca-bundle.pem");
-            if p.is_file() {
-                ca_bundle_path = Some(p.display().to_string());
-            }
-        }
-
-        let mut no_proxy_list = vec![
-            "localhost".to_string(),
-            "127.0.0.1".to_string(),
-            "::1".to_string(),
-        ];
-        no_proxy_list.retain(|candidate| {
-            !vars.iter().any(|v| {
-                v.allowed_hosts
-                    .iter()
-                    .any(|h| host_only_lower(h) == *candidate)
-            })
-        });
-        let no_proxy_val = no_proxy_list.join(",");
-
-        push_export_if_unset(&mut exports, &mut explicit_keys, "HTTPS_PROXY", clean_proxy.clone());
-        push_export_if_unset(&mut exports, &mut explicit_keys, "HTTP_PROXY", clean_proxy.clone());
-        push_export_if_unset(&mut exports, &mut explicit_keys, "https_proxy", clean_proxy.clone());
-        push_export_if_unset(&mut exports, &mut explicit_keys, "http_proxy", clean_proxy);
-        push_export_if_unset(&mut exports, &mut explicit_keys, "NO_PROXY", no_proxy_val.clone());
-        push_export_if_unset(&mut exports, &mut explicit_keys, "no_proxy", no_proxy_val);
-        push_export_if_unset(
-            &mut exports,
-            &mut explicit_keys,
-            "NODE_USE_ENV_PROXY",
-            "1".to_string(),
-        );
-        if let Some(cert_p) = ca_cert_path {
-            push_export_if_unset(
-                &mut exports,
-                &mut explicit_keys,
-                "NODE_EXTRA_CA_CERTS",
-                cert_p,
-            );
-        }
-        if let Some(bundle_p) = ca_bundle_path {
-            push_export_if_unset(
-                &mut exports,
-                &mut explicit_keys,
-                "SSL_CERT_FILE",
-                bundle_p.clone(),
-            );
-            push_export_if_unset(
-                &mut exports,
-                &mut explicit_keys,
-                "REQUESTS_CA_BUNDLE",
-                bundle_p.clone(),
-            );
-            push_export_if_unset(&mut exports, &mut explicit_keys, "CURL_CA_BUNDLE", bundle_p);
-        }
-    }
-
-    serde_json::json!({
-        "ok": true,
-        "exports": exports,
-    })
-}
-
-fn push_export_if_unset(
-    exports: &mut Vec<(String, String)>,
-    explicit_keys: &mut HashSet<String>,
-    key: &str,
-    val: String,
-) {
-    if explicit_keys.insert(key.to_string()) {
-        exports.push((key.to_string(), val));
-    }
-}
-
-fn host_only_lower(raw: &str) -> String {
-    let trimmed = raw.trim().to_ascii_lowercase();
-    let after = trimmed
-        .strip_prefix("https://")
-        .or_else(|| trimmed.strip_prefix("http://"))
-        .unwrap_or(&trimmed);
-    let auth = after.split('/').next().unwrap_or(after);
-    if auth.starts_with('[') {
-        auth.find(']')
-            .map(|i| &auth[1..i])
-            .unwrap_or(auth)
-            .to_string()
-    } else {
-        auth.split(':').next().unwrap_or(auth).trim().to_string()
-    }
-}
-
-fn make_placeholder() -> String {
-    const BASE62: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-    let mut rng = rand::thread_rng();
-    let mut out = String::from("veyl_ph_");
-    for _ in 0..32 {
-        out.push(BASE62[rng.gen_range(0..62)] as char);
-    }
-    out
 }
 
 fn default_db_path() -> PathBuf {

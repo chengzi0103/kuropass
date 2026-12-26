@@ -18,3 +18,4 @@ anyhow.workspace = true
 [dev-dependencies]
 axum.workspace = true
 tempfile.workspace = true
+veyl-relay = { path = "../veyl-relay" }

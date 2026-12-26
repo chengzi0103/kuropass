@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:pinput/pinput.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import '../models/vault_models.dart';
 import '../services/biometric_auth_service.dart';
+import '../services/build_features.dart';
 import '../state/vault_controller.dart';
 import '../theme/veyl_theme.dart';
 import '../widgets/password_strength_meter.dart';
@@ -276,6 +279,12 @@ class _UnlockScreenState extends State<UnlockScreen> {
     final border = VeylTheme.borderOf(context);
     final muted = VeylTheme.mutedOf(context);
     final surface = VeylTheme.surfaceOf(context);
+    final accent = VeylTheme.accentOf(context);
+    final accentSoft = VeylTheme.accentSoftOf(context);
+    final successFg = VeylTheme.successFgOf(context);
+    final successBg = VeylTheme.successBgOf(context);
+    final dangerFg = VeylTheme.dangerFgOf(context);
+    final dangerBg = VeylTheme.dangerBgOf(context);
     final errorMsg = _localError ?? ctrl.lastError;
 
     final pinTheme = PinTheme(
@@ -318,15 +327,15 @@ class _UnlockScreenState extends State<UnlockScreen> {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: VeylColors.cobaltSoft,
+                            color: accentSoft,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: VeylColors.cobalt.withValues(alpha: 0.25),
+                              color: accent.withValues(alpha: 0.25),
                             ),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.shield_outlined,
-                            color: VeylColors.cobalt,
+                            color: accent,
                             size: 24,
                           ),
                         ),
@@ -363,15 +372,15 @@ class _UnlockScreenState extends State<UnlockScreen> {
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: VeylColors.cobaltSoft,
+                              color: accentSoft,
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Text(
                               '${status.itemCount} 项',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: VeylColors.cobalt,
+                                color: accent,
                               ),
                             ),
                           ),
@@ -404,6 +413,98 @@ class _UnlockScreenState extends State<UnlockScreen> {
                           Expanded(child: Divider(color: border)),
                         ],
                       ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (!isCreate &&
+                        kEnableEmbeddedDaemon &&
+                        (Platform.isMacOS ||
+                            Platform.isLinux ||
+                            Platform.isWindows)) ...[
+                      if (ctrl.activeRemoteUnlockChallenge == null)
+                        OutlinedButton.icon(
+                          key: const Key('desktop_remote_unlock_btn'),
+                          onPressed: (ctrl.busy || ctrl.requestingRemoteUnlock)
+                              ? null
+                              : () => ctrl.startDesktopRemoteUnlock(),
+                          icon: const Icon(Icons.phonelink_lock_outlined,
+                              size: 18),
+                          label: Text(ctrl.requestingRemoteUnlock
+                              ? '正在启动局域网解锁...'
+                              : '用同局域网手机 (Face ID) 解锁'),
+                        )
+                      else
+                        Container(
+                          key: const Key('desktop_remote_unlock_panel'),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: accentSoft,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Text(
+                                '等待同局域网手机确认 (E2EE)',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13.5,
+                                  color: accent,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                '核对码: ${ctrl.activeRemoteUnlockChallenge!.verificationCode}',
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 22,
+                                  letterSpacing: 2,
+                                  color: accent,
+                                ),
+                              ),
+                              if (ctrl.activeRemoteUnlockLanUrl != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  ctrl.activeRemoteUnlockLanUrl!,
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 11.5,
+                                    color: muted,
+                                  ),
+                                ),
+                              ],
+                              if (ctrl.activeRemoteUnlockQrUri != null) ...[
+                                const SizedBox(height: 10),
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: QrImageView(
+                                    data: ctrl.activeRemoteUnlockQrUri!,
+                                    size: 152,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 8),
+                              Text(
+                                '打开手机 KuroPass → Agent 审批 → 扫码或核对验证码点批准',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 11.5, color: muted),
+                              ),
+                              const SizedBox(height: 8),
+                              TextButton(
+                                onPressed: () =>
+                                    ctrl.cancelDesktopRemoteUnlock(),
+                                child: const Text('取消等待'),
+                              ),
+                            ],
+                          ),
+                        ),
                       const SizedBox(height: 12),
                     ],
                     if (isCreate) ...[
@@ -505,24 +606,24 @@ class _UnlockScreenState extends State<UnlockScreen> {
                               vertical: 10,
                             ),
                             decoration: BoxDecoration(
-                              color: VeylColors.cobaltSoft,
+                              color: accentSoft,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Row(
+                            child: Row(
                               children: [
                                 Icon(
                                   Icons.info_outline,
                                   size: 16,
-                                  color: VeylColors.cobalt,
+                                  color: accent,
                                 ),
-                                SizedBox(width: 8),
+                                const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     '当前中继未开启邮箱校验，可直接设置主密码完成注册',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w500,
-                                      color: VeylColors.cobalt,
+                                      color: accent,
                                     ),
                                   ),
                                 ),
@@ -567,7 +668,7 @@ class _UnlockScreenState extends State<UnlockScreen> {
                               defaultPinTheme: pinTheme,
                               focusedPinTheme: pinTheme.copyDecorationWith(
                                 border: Border.all(
-                                  color: VeylColors.cobalt,
+                                  color: accent,
                                   width: 1.5,
                                 ),
                               ),
@@ -721,14 +822,14 @@ class _UnlockScreenState extends State<UnlockScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: VeylColors.successBg,
+                          color: successBg,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
                           _infoMsg!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
-                            color: VeylColors.successFg,
+                            color: successFg,
                           ),
                         ),
                       ),
@@ -738,14 +839,14 @@ class _UnlockScreenState extends State<UnlockScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: VeylColors.dangerBg,
+                          color: dangerBg,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
                           errorMsg,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
-                            color: VeylColors.dangerFg,
+                            color: dangerFg,
                           ),
                         ),
                       ),

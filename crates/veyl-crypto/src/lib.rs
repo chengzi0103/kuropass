@@ -10,9 +10,11 @@ use zeroize::{Zeroize, ZeroizeOnDrop};
 
 pub use aead::{blob_aad, decrypt_aead, encrypt_aead, item_aad, keyset_aad, recovery_keyset_aad, EncryptedEnvelope};
 pub use asymmetric::{
-    ed25519_public_from_seed, open_from_sender, open_share_drop, seal_for_recipient,
-    seal_share_drop, sign_device_cert, sign_ed25519, unwrap_keyset, verify_device_cert,
-    verify_ed25519, wrap_keyset, x25519_public_from_secret, AccountKeyset, DeviceCert,
+    compute_lan_account_tag, compute_remote_unlock_code, ed25519_public_from_seed, mask_email_hint,
+    open_from_sender, open_remote_unlock_bundle, open_share_drop, remote_unlock_aad,
+    seal_for_recipient, seal_remote_unlock_bundle, seal_share_drop, sign_device_cert, sign_ed25519,
+    unwrap_keyset, verify_device_cert, verify_ed25519, wrap_keyset, x25519_public_from_secret,
+    AccountKeyset, DeviceCert,
 };
 pub use kdf::{
     derive_account_keys, hash_server_auth_key, hkdf_sha256_32, verify_server_auth_key,

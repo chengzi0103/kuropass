@@ -38,7 +38,7 @@
         "mainEntity": [
           { "@type": "Question", "name": "KuroPass 是什么？", "acceptedAnswer": { "@type": "Answer", "text": "KuroPass 是一款基于 Open-Core Rust 架构的零明文跨平台密码管理器与 AI Agent 密钥网关，支持 macOS、iOS、Android、Windows、Chrome/Edge/Brave MV3 扩展、Shell Hook 与 MCP。" } },
           { "@type": "Question", "name": "KuroPass 开源吗？", "acceptedAnswer": { "@type": "Answer", "text": "是的。覆盖密码学、密文存储、策略引擎、出站代理、MCP 网关、守护进程、CLI、FFI 与同步中继的 9 个核心 Rust Crate 均以 MIT / Apache-2.0 协议开源。" } },
-          { "@type": "Question", "name": "支持哪些操作系统与浏览器？", "acceptedAnswer": { "@type": "Answer", "text": "官方 v1.0.0 预编译包覆盖 macOS 13+ Apple Silicon 桌面 (12.5 MB) 与 CLI (14.7 MB)、Linux x86_64 桌面 (19.5 MB) 与 CLI (16.6 MB)、Windows x64 (30.1 MB)、Android arm64-v8a (41.2 MB) 及 Chrome/Edge/Brave MV3 扩展 (33 KB)；iOS/iPadOS 可通过仓库脚本直接构建。" } },
+          { "@type": "Question", "name": "支持哪些操作系统与浏览器？", "acceptedAnswer": { "@type": "Answer", "text": "官方 v1.0.2 预编译包覆盖 macOS 13+ Apple Silicon 桌面与 CLI、Linux x86_64 桌面与 CLI、Windows x64、Android arm64-v8a 及 Chrome/Edge/Brave MV3 扩展；iOS/iPadOS 可通过仓库脚本直接构建。" } },
           { "@type": "Question", "name": "支持 Passkey 通行密钥和内置 2FA 验证码吗？", "acceptedAnswer": { "@type": "Answer", "text": "支持。原生支持 ES256 WebAuthn Passkey、实时 TOTP 双因素生成、屏幕与摄像头二维码扫描，以及 Chrome MV3 Alt+Shift+V 快捷填充。" } },
           { "@type": "Question", "name": "KuroPass 采用哪些核心加密算法？", "acceptedAnswer": { "@type": "Answer", "text": "本地密文统一采用 192 位随机 Nonce 的 XChaCha20-Poly1305，并强制将 vault_id、item_id 与 revision 绑定进 AAD 防回滚；密钥由 Argon2id（64 MiB）与域分离 HKDF-SHA256 派生。" } },
           { "@type": "Question", "name": "每次登录都必须额外输入 Secret Key 吗？", "acceptedAnswer": { "@type": "Answer", "text": "不需要。KuroPass 采用纯主密码零知识派生（Argon2id 64 MiB + HKDF-SHA256），所有设备凭邮箱与主密码即可直接解锁；同时提供可选离线 128 位 Crockford Base32 KPR1 恢复码（含 7 位 CRC 校验），忘记主密码时可无损找回。" } },
@@ -46,8 +46,8 @@
           { "@type": "Question", "name": "忘记主密码怎么办？", "acceptedAnswer": { "@type": "Answer", "text": "如果您保存了离线 KPR1 恢复码或已配对生物识别重置设备，可在本地重设主密码；若无法本地恢复，可通过 kuropass.com/account.html 验证邮箱验证码后安全清空旧密文并重新注册。" } },
           { "@type": "Question", "name": "可以自建同步服务器替代官方中继吗？", "acceptedAnswer": { "@type": "Answer", "text": "可以。使用 Cargo 编译 veyl-relay 即可部署无设备/容量限制的自建节点（Axum + SQLite）；官方公共中继 sync.kuropass.com 面向个人免费提供 30 秒自动增量同步（≤ 3 台设备、100 MB），Pro 解锁无限设备与 WSS 秒级同步（详见 kuropass.com/zh/pricing.html）。" } },
           { "@type": "Question", "name": "KuroPass 守护进程对内存与 CPU 的占用如何？", "acceptedAnswer": { "@type": "Answer", "text": "静态编译的 kuropassd 守护进程内存低于 20 MB RSS，5,000 条目解密检索耗时小于 10 ms，Git 工作区解析耗时小于 0.5 ms，空闲背景 CPU 占用为 0%。" } },
-          { "@type": "Question", "name": "KuroPass 如何防止 Claude Code、Codex 或 Cursor 泄露 API 密钥？", "acceptedAnswer": { "@type": "Answer", "text": "大模型和子进程只接触随机 veyl_ph_ 占位句柄，真实密钥由 127.0.0.1:4789 出站代理仅在白名单请求的内存中替换，非白名单域名直接返回 403 阻断。" } },
-          { "@type": "Question", "name": "高危写操作的 Face ID / Touch ID 限时租约是怎么工作的？", "acceptedAnswer": { "@type": "Answer", "text": "当 Agent 触发诸如超额退款等匹配 veyl-policy 的写请求时，代理挂起连接并向配对 iPhone 或 Mac 推送 X25519 加密挑战，通过生物识别后签发 Ed25519 限时限次租约。" } },
+          { "@type": "Question", "name": "KuroPass 如何防止 Claude Code、Codex 或 Cursor 泄露 API 密钥？", "acceptedAnswer": { "@type": "Answer", "text": "运行 kuropass install-mcp --client all 与 kuropass install-skill --client all 即可启用 16 个零明文 MCP 工具与全局 Skill。AI 可自主将本地 .env 加密入库、写入 .kuropass.toml 并在金库内生成开发密钥，运行期间仅接触随机 veyl_ph_ 句柄；真实密钥由 127.0.0.1:4789 代理仅在白名单内存中替换，越权域名直接返回 403。" } },
+          { "@type": "Question", "name": "高危写操作的 Face ID 租约与同局域网手机隔空解锁是怎么工作的？", "acceptedAnswer": { "@type": "Answer", "text": "当 Agent 触发匹配 veyl-policy 的高危写请求时，代理推送 X25519 加密挑战由配对手机 Face ID 签发限时 Ed25519 租约；同一 Wi-Fi 下，手机 App 还能通过隐私保护的 account_tag 自动匹配同账号电脑，Face ID 一键（或 kuropass unlock --phone 扫码核对 6 位码）隔空解锁电脑，且本地代理/MCP 仍硬锁 127.0.0.1。" } },
           { "@type": "Question", "name": "无服务端 .kuroshare 与网页分享如何确保提取密钥不出端？", "acceptedAnswer": { "@type": "Answer", "text": "加密载荷支持最高 64 MiB，提取密钥严格放置在 URL #fragment（依据 RFC 3986 绝不随 HTTP 请求发送）或独立聊天渠道分传，接收凭证自动隔离于 SharedIn 层。" } },
           { "@type": "Question", "name": "Git 自动绑定如何防御压缩包恶意伪造 .git/config？", "acceptedAnswer": { "@type": "Answer", "text": "KuroPass 采用一次性的 TOFU 钉扎机制，未执行 kuropass trust . 验证真实路径与根提交 SHA 的目录绝不会自动加载任何环境变量。" } },
           { "@type": "Question", "name": "从 Bitwarden 和 Google Authenticator 迁入会留下明文导出的临时文件吗？", "acceptedAnswer": { "@type": "Answer", "text": "不会。执行 bash scripts/migrate_bitwarden.sh 会在 0700 私有临时目录完成导入（兼容 otpauth-migration:// 迁移二维码）并在退出时自动清除。" } },
@@ -164,7 +164,7 @@
             </details>
             <details class="faq-item">
               <summary>支持哪些操作系统与浏览器？</summary>
-              <div class="faq-answer"><p>官方 v1.0.0 预编译包覆盖 macOS 13+ Apple Silicon 桌面 (12.5 MB) 与 CLI (14.7 MB)、Linux x86_64 桌面 (19.5 MB) 与 CLI (16.6 MB)、Windows x64 (30.1 MB)、Android arm64-v8a (41.2 MB) 及 Chrome/Edge/Brave MV3 扩展 (33 KB)；iOS/iPadOS 可通过仓库脚本直接构建。</p></div>
+              <div class="faq-answer"><p>官方 v1.0.2 预编译包覆盖 macOS 13+ Apple Silicon 桌面与 CLI、Linux x86_64 桌面与 CLI、Windows x64、Android arm64-v8a 及 Chrome/Edge/Brave MV3 扩展；iOS/iPadOS 可通过仓库脚本直接构建。</p></div>
             </details>
             <details class="faq-item">
               <summary>支持 Passkey 通行密钥和内置 2FA 验证码吗？</summary>
@@ -212,11 +212,11 @@
           <div class="faq-list reveal">
             <details class="faq-item">
               <summary>KuroPass 如何防止 Claude Code、Codex 或 Cursor 泄露 API 密钥？</summary>
-              <div class="faq-answer"><p>大模型和子进程只接触随机 <code>veyl_ph_</code> 占位句柄，真实密钥由 <code>127.0.0.1:4789</code> 出站代理仅在白名单请求的内存中替换，非白名单域名直接返回 403 阻断。</p></div>
+              <div class="faq-answer"><p>运行 <code>kuropass install-mcp --client all</code> 与 <code>kuropass install-skill --client all</code> 即可启用 16 个零明文 MCP 工具与全局 Skill。AI 可自主将本地 <code>.env</code> 加密入库、写入 <code>.kuropass.toml</code> 并在金库内生成开发密钥，运行期间仅接触随机 <code>veyl_ph_</code> 句柄；真实密钥由 <code>127.0.0.1:4789</code> 代理仅在白名单内存中替换，越权域名直接返回 403。</p></div>
             </details>
             <details class="faq-item">
-              <summary>高危写操作的 Face ID / Touch ID 限时租约是怎么工作的？</summary>
-              <div class="faq-answer"><p>当 Agent 触发诸如超额退款等匹配 <code>veyl-policy</code> 的写请求时，代理挂起连接并向配对 iPhone 或 Mac 推送 X25519 加密挑战，通过生物识别后签发 Ed25519 限时限次租约。</p></div>
+              <summary>高危写操作的 Face ID 租约与同局域网手机隔空解锁是怎么工作的？</summary>
+              <div class="faq-answer"><p>当 Agent 触发匹配 <code>veyl-policy</code> 的高危写请求时，代理推送 X25519 加密挑战由配对手机 Face ID 签发限时 Ed25519 租约；同一 Wi-Fi 下，手机 App 还能通过隐私保护的 <code>account_tag</code> 自动匹配同账号电脑，Face ID 一键（或 <code>kuropass unlock --phone</code> 扫码核对 6 位码）隔空解锁电脑，且本地代理/MCP 仍硬锁 <code>127.0.0.1</code>。</p></div>
             </details>
             <details class="faq-item">
               <summary>无服务端 .kuroshare 与网页分享如何确保提取密钥不出端？</summary>
@@ -290,7 +290,7 @@
   </footer>
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-  <script src="/i18n.js?v=11"></script>
-  <script src="/app.js?v=9"></script>
+  <script src="/i18n.js?v=12"></script>
+  <script src="/app.js?v=10"></script>
 </body>
 </html>

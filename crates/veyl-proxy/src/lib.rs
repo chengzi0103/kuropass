@@ -1,8 +1,26 @@
+pub mod autonomy;
 pub mod ca;
 pub mod forward;
+pub mod ipc;
+pub mod remote_unlock;
+pub mod share;
 
+pub use autonomy::{
+    GenerateSecretReq, OnboardWorkspaceReq, SecretGenSpec, UpdateMetadataReq,
+};
 pub use ca::{default_ca_dir, LocalCa};
 pub use forward::{serve_proxy_with_connect, serve_proxy_with_connect_shutdown};
+pub use ipc::{default_ipc_sock_path, handle_shared_ipc_request};
+#[cfg(unix)]
+pub use ipc::serve_local_ipc_with_shutdown;
+pub use remote_unlock::{
+    serve_lan_discovery_with_shutdown, ApproveUnlockChallengeReq, CreateUnlockChallengeReq,
+    PendingUnlockChallenge, UnlockChallengeStatus, LAN_DISCOVERY_MAGIC, LAN_DISCOVERY_PORT,
+};
+pub use share::{
+    build_share_drop_links, format_relay_share_error, parse_share_link_or_snippet,
+    ParsedShareLink, ShareAcceptReq, ShareCreateLinkReq, ShareSendDirectReq, DEFAULT_RELAY_URL,
+};
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -92,6 +110,7 @@ pub struct ProxyState {
     pub placeholders: RwLock<HashMap<String, PlaceholderLease>>,
     pub grants: RwLock<Vec<ActiveGrant>>,
     pending_approvals: RwLock<HashMap<String, PendingApproval>>,
+    pub(crate) pending_unlocks: RwLock<HashMap<String, PendingUnlockChallenge>>,
     verifier: Mutex<ApprovalVerifier>,
     pub trusted_device_pks: RwLock<HashMap<String, [u8; 32]>>,
     pub allow_local_dev_approval: bool,
@@ -130,6 +149,7 @@ impl ProxyState {
             placeholders: RwLock::new(HashMap::new()),
             grants: RwLock::new(Vec::new()),
             pending_approvals: RwLock::new(HashMap::new()),
+            pending_unlocks: RwLock::new(HashMap::new()),
             verifier: Mutex::new(ApprovalVerifier::new()),
             trusted_device_pks: RwLock::new(HashMap::new()),
             allow_local_dev_approval,
@@ -864,6 +884,358 @@ impl ProxyState {
             .collect()
     }
 
+    /// Returns a zero-plaintext project overview for the given `cwd` and/or `project` + `env`.
+    /// Discovers `.kuropass.toml`, Git repo binding, env variable keys, handles, logins, SSH keys,
+    /// secure notes, and secure files without ever returning secret values.
+    pub async fn project_context_metadata(
+        &self,
+        cwd: Option<&str>,
+        project: Option<&str>,
+        env: Option<&str>,
+    ) -> serde_json::Value {
+        self.sync_from_store_if_changed().await;
+        let cwd_clean = cwd.map(str::trim).filter(|s| !s.is_empty());
+        let explicit_project = project.map(str::trim).filter(|s| !s.is_empty());
+        let explicit_env = env.map(str::trim).filter(|s| !s.is_empty());
+
+        let manifest = cwd_clean
+            .and_then(|d| veyl_store::discover_project_manifest(std::path::Path::new(d)).ok())
+            .flatten();
+        let detected_git = cwd_clean
+            .and_then(|d| veyl_store::detect_git_workspace(std::path::Path::new(d)).ok())
+            .flatten();
+
+        let all_projects = self.list_projects_metadata(None).await;
+        let available_projects: Vec<String> = all_projects
+            .iter()
+            .filter(|p| !p["is_unassigned"].as_bool().unwrap_or(false))
+            .filter_map(|p| p["project"].as_str().map(ToString::to_string))
+            .collect();
+
+        let mut repo_trusted = false;
+        let mut trusted_repo_id: Option<String> = None;
+        let mut trusted_default_env: Option<String> = None;
+        let mut unlocked = false;
+
+        let mut all_items: Vec<(String, String, veyl_store::VaultType, ItemPayload)> = Vec::new();
+        if let Some(ref store_arc) = self.store {
+            let mut guard = store_arc.lock().await;
+            unlocked = guard.is_unlocked();
+            if unlocked {
+                let _ = guard.reload_in_memory_index();
+                if let Some(d) = cwd_clean {
+                    if let Ok(tw) = guard.verify_trusted_workspace(std::path::Path::new(d)) {
+                        repo_trusted = true;
+                        trusted_repo_id = Some(tw.repo_id);
+                        trusted_default_env = Some(tw.default_env);
+                    }
+                }
+                if let Ok(items) = guard.all_unlocked_items() {
+                    all_items = items;
+                }
+            }
+        }
+
+        let repo_id = trusted_repo_id
+            .clone()
+            .or_else(|| manifest.as_ref().and_then(|m| m.repo.clone()))
+            .or_else(|| detected_git.as_ref().map(|g| g.repo_id.clone()));
+
+        let repo_tail_match = repo_id
+            .as_deref()
+            .and_then(|r| r.rsplit('/').next())
+            .and_then(|tail| {
+                available_projects
+                    .iter()
+                    .find(|p| p.eq_ignore_ascii_case(tail))
+                    .cloned()
+            });
+
+        let dir_name_match = cwd_clean
+            .and_then(|d| std::path::Path::new(d).file_name())
+            .and_then(|n| n.to_str())
+            .and_then(|name| {
+                available_projects
+                    .iter()
+                    .find(|p| p.eq_ignore_ascii_case(name))
+                    .cloned()
+            });
+
+        let (resolved_project, resolution_source) = if let Some(p) = explicit_project {
+            (Some(p.to_string()), "explicit_project")
+        } else if let Some(ref m) = manifest {
+            (
+                Some(m.project.clone()),
+                if repo_trusted {
+                    "manifest+trusted_repo"
+                } else {
+                    "manifest"
+                },
+            )
+        } else if repo_trusted {
+            (
+                repo_tail_match.clone().or_else(|| {
+                    repo_id
+                        .as_deref()
+                        .and_then(|r| r.rsplit('/').next())
+                        .map(ToString::to_string)
+                }),
+                "trusted_repo",
+            )
+        } else if let Some(m) = repo_tail_match {
+            (Some(m), "git_repo_hint")
+        } else if let Some(m) = dir_name_match {
+            (Some(m), "dir_name_hint")
+        } else {
+            (None, "unbound")
+        };
+
+        let effective_env = explicit_env
+            .map(ToString::to_string)
+            .or_else(|| manifest.as_ref().map(|m| m.default_env.clone()))
+            .or(trusted_default_env)
+            .unwrap_or_else(|| "dev".to_string());
+
+        let routes_by_item: HashMap<String, (String, Vec<String>)> = {
+            let routes = self.routes.read().await;
+            routes
+                .values()
+                .map(|r| {
+                    (
+                        r.item_id.clone(),
+                        (r.route_alias.clone(), r.allowed_hosts.clone()),
+                    )
+                })
+                .collect()
+        };
+
+        let mut env_keys = Vec::new();
+        let mut present_env_names: BTreeSet<String> = BTreeSet::new();
+        let mut logins = Vec::new();
+        let mut ssh_keys = Vec::new();
+        let mut notes = Vec::new();
+        let mut files = Vec::new();
+
+        for (item_id, _vid, _vt, payload) in &all_items {
+            let eff_proj = payload.effective_project();
+            let proj_hit = match resolved_project.as_deref() {
+                Some(target) => eff_proj
+                    .as_deref()
+                    .map(|p| p.eq_ignore_ascii_case(target))
+                    .unwrap_or(false),
+                None => false,
+            };
+            let repo_hit = match repo_id.as_deref() {
+                Some(rid) => payload
+                    .git_repos()
+                    .iter()
+                    .any(|g| g.repo_id.eq_ignore_ascii_case(rid)),
+                None => false,
+            };
+            if !proj_hit && !repo_hit {
+                continue;
+            }
+
+            match payload {
+                ItemPayload::ApiSecret(sec) => {
+                    if sec.env.eq_ignore_ascii_case(&effective_env) || sec.env == "*" {
+                        present_env_names.insert(sec.env_var.clone());
+                    }
+                    let route = routes_by_item.get(item_id);
+                    env_keys.push(serde_json::json!({
+                        "key": sec.env_var,
+                        "is_secret": true,
+                        "env": sec.env,
+                        "source_kind": "api_secret",
+                        "item_id": item_id,
+                        "title": sec.title,
+                        "has_proxy_route": route.is_some(),
+                        "route_handle": route.map(|(h, _)| h.as_str()),
+                        "allowed_hosts": sec.allowed_hosts,
+                    }));
+                }
+                ItemPayload::OauthCredential(oauth) => {
+                    let key_name = format!(
+                        "{}_ACCESS_TOKEN",
+                        oauth.provider.trim().to_ascii_uppercase()
+                    );
+                    present_env_names.insert(key_name.clone());
+                    let route = routes_by_item.get(item_id);
+                    env_keys.push(serde_json::json!({
+                        "key": key_name,
+                        "is_secret": true,
+                        "env": "oauth",
+                        "source_kind": "oauth_credential",
+                        "item_id": item_id,
+                        "title": oauth.title,
+                        "has_proxy_route": route.is_some(),
+                        "route_handle": route.map(|(h, _)| h.as_str()),
+                        "allowed_hosts": oauth.allowed_hosts,
+                    }));
+                }
+                ItemPayload::EnvBundle(bundle) => {
+                    let env_match =
+                        bundle.env.eq_ignore_ascii_case(&effective_env) || bundle.env == "*";
+                    for entry in &bundle.entries {
+                        if env_match {
+                            present_env_names.insert(entry.key.clone());
+                        }
+                        env_keys.push(serde_json::json!({
+                            "key": entry.key,
+                            "is_secret": entry.secret,
+                            "env": bundle.env,
+                            "source_kind": "env_bundle",
+                            "item_id": item_id,
+                            "title": bundle.title,
+                            "has_proxy_route": false,
+                            "route_handle": serde_json::Value::Null,
+                            "allowed_hosts": [],
+                        }));
+                    }
+                }
+                ItemPayload::Login(login) => {
+                    let urls: Vec<&str> = login.uris.iter().map(|u| u.uri.as_str()).collect();
+                    logins.push(serde_json::json!({
+                        "item_id": item_id,
+                        "title": login.title,
+                        "username": login.username,
+                        "urls": urls,
+                        "has_totp": login.totp.is_some(),
+                        "tags": login.tags,
+                    }));
+                }
+                ItemPayload::SshKey(ssh) => {
+                    let hosts: Vec<serde_json::Value> = ssh
+                        .hosts
+                        .iter()
+                        .map(|h| {
+                            serde_json::json!({
+                                "alias": h.alias,
+                                "hostname": h.hostname,
+                                "user": h.user,
+                                "port": h.port,
+                            })
+                        })
+                        .collect();
+                    ssh_keys.push(serde_json::json!({
+                        "item_id": item_id,
+                        "title": ssh.title,
+                        "algorithm": ssh.algorithm,
+                        "fingerprint": ssh.fingerprint,
+                        "hosts": hosts,
+                        "tags": ssh.tags,
+                    }));
+                }
+                ItemPayload::SecureNote(note) => {
+                    notes.push(serde_json::json!({
+                        "item_id": item_id,
+                        "title": note.title,
+                        "tags": note.tags,
+                    }));
+                }
+                ItemPayload::SecureFile(sf) => {
+                    files.push(serde_json::json!({
+                        "item_id": item_id,
+                        "title": sf.title,
+                        "env": sf.env,
+                        "file_name": sf.file.file_name,
+                        "file_size": sf.file.size_bytes,
+                        "mime_type": sf.file.mime_type,
+                        "tags": sf.tags,
+                    }));
+                }
+                ItemPayload::Passkey(pk) => {
+                    logins.push(serde_json::json!({
+                        "item_id": item_id,
+                        "title": pk.title,
+                        "username": pk.user_name,
+                        "urls": [pk.rp_id],
+                        "has_totp": false,
+                        "kind": "passkey",
+                        "tags": pk.tags,
+                    }));
+                }
+            }
+        }
+
+        env_keys.sort_by(|a, b| {
+            a["key"]
+                .as_str()
+                .cmp(&b["key"].as_str())
+                .then_with(|| a["env"].as_str().cmp(&b["env"].as_str()))
+        });
+
+        let handles = match resolved_project.as_deref() {
+            Some(p) => self.list_routes_metadata(None, Some(p), None).await,
+            None => Vec::new(),
+        };
+
+        let missing_required_env: Vec<String> = manifest
+            .as_ref()
+            .map(|m| {
+                m.required_env
+                    .iter()
+                    .filter(|req| !present_env_names.contains(*req))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let has_non_http_secrets = env_keys.iter().any(|k| {
+            k["is_secret"].as_bool().unwrap_or(false)
+                && !k["has_proxy_route"].as_bool().unwrap_or(false)
+        });
+        let raw_inject_authorized = manifest.is_some() || repo_trusted;
+
+        let recommended_commands = match resolved_project.as_deref() {
+            Some(p) if manifest.is_some() || repo_trusted => {
+                if has_non_http_secrets {
+                    vec![
+                        "kuropass run -- <cmd>".to_string(),
+                        "kuropass run --raw-inject -- <cmd>".to_string(),
+                    ]
+                } else {
+                    vec![format!("kuropass run --project {p} -- <cmd>")]
+                }
+            }
+            Some(p) => vec![
+                format!("kuropass run --project {p} -- <cmd>"),
+                format!("kuropass project onboard --project {p}"),
+            ],
+            None => vec!["kuropass project onboard".to_string()],
+        };
+
+        serde_json::json!({
+            "unlocked": unlocked,
+            "source": self.source_label(),
+            "cwd": cwd_clean,
+            "project": resolved_project,
+            "env": effective_env,
+            "resolution_source": resolution_source,
+            "manifest": manifest.as_ref().map(|m| serde_json::json!({
+                "path": m.path.to_string_lossy(),
+                "project": m.project,
+                "default_env": m.default_env,
+                "repo": m.repo,
+                "required_env": m.required_env,
+                "handles": m.handles,
+                "files": m.files,
+            })),
+            "repo_id": repo_id,
+            "repo_trusted": repo_trusted,
+            "raw_inject_authorized": raw_inject_authorized,
+            "available_projects": available_projects,
+            "env_keys": env_keys,
+            "missing_required_env": missing_required_env,
+            "handles": handles,
+            "logins": logins,
+            "ssh_keys": ssh_keys,
+            "notes": notes,
+            "files": files,
+            "recommended_commands": recommended_commands,
+        })
+    }
+
     /// Executes a policy-checked, auto-injected HTTPS request with live approval support and response redaction.
     pub async fn execute_policy_http_request(
         self: &Arc<Self>,
@@ -1006,12 +1378,25 @@ pub fn build_router(state: Arc<ProxyState>) -> Router {
         .route("/_veyl/routes", get(list_routes_handler))
         .route("/_veyl/items", get(list_items_handler))
         .route("/_veyl/projects", get(list_projects_handler))
+        .route("/_veyl/project-context", get(project_context_handler))
+        .route("/_veyl/onboard", post(onboard_workspace_handler))
+        .route("/_veyl/items/metadata", post(update_items_metadata_handler))
+        .route("/_veyl/secrets/generate", post(generate_secret_env_handler))
         .route("/_veyl/files", get(list_files_handler))
+        .route("/_veyl/shares/limits", get(share_limits_handler))
+        .route("/_veyl/shares/drop", post(share_create_link_handler))
+        .route("/_veyl/shares/send", post(share_send_direct_handler))
+        .route("/_veyl/shares/inbox", get(share_inbox_handler))
+        .route("/_veyl/shares/accept", post(share_accept_handler))
         .route("/_veyl/mcp/http", post(mcp_http_handler))
         .route("/_veyl/leases", post(mint_lease_handler))
         .route("/_veyl/reload", post(reload_routes_handler))
         .route("/_veyl/approvals", get(list_approvals_handler))
         .route("/_veyl/approvals/:id/decide", post(decide_approval_handler))
+        .route("/_veyl/unlock/challenge", post(create_unlock_challenge_handler))
+        .route("/_veyl/unlock/challenges", get(list_unlock_challenges_handler))
+        .route("/_veyl/unlock/challenge/:id", get(get_unlock_challenge_handler))
+        .route("/_veyl/unlock/challenge/:id/approve", post(approve_unlock_challenge_handler))
         .route("/r/:alias", any(reverse_proxy_root_handler))
         .route("/r/:alias/*rest", any(reverse_proxy_handler))
         .route("/proxy", any(exfil_catchall_handler))
@@ -1052,9 +1437,27 @@ struct ProjectsQuery {
 }
 
 #[derive(Debug, Deserialize)]
+struct ProjectContextQuery {
+    cwd: Option<String>,
+    project: Option<String>,
+    env: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 struct FilesQuery {
     project: Option<String>,
     query: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ShareLimitsQuery {
+    relay_url: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ShareInboxQuery {
+    relay_url: Option<String>,
+    share_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1109,6 +1512,49 @@ async fn list_projects_handler(
     Json(serde_json::json!({ "projects": projects })).into_response()
 }
 
+async fn project_context_handler(
+    State(state): State<Arc<ProxyState>>,
+    Query(q): Query<ProjectContextQuery>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "local project context") {
+        return r;
+    }
+    let ctx = state
+        .project_context_metadata(q.cwd.as_deref(), q.project.as_deref(), q.env.as_deref())
+        .await;
+    Json(ctx).into_response()
+}
+
+async fn onboard_workspace_handler(
+    State(state): State<Arc<ProxyState>>,
+    Json(req): Json<OnboardWorkspaceReq>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "local workspace onboarding") {
+        return r;
+    }
+    share_result_to_response(state.onboard_workspace(req).await)
+}
+
+async fn update_items_metadata_handler(
+    State(state): State<Arc<ProxyState>>,
+    Json(req): Json<UpdateMetadataReq>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "local item metadata update") {
+        return r;
+    }
+    share_result_to_response(state.update_items_metadata(req).await)
+}
+
+async fn generate_secret_env_handler(
+    State(state): State<Arc<ProxyState>>,
+    Json(req): Json<GenerateSecretReq>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "local secret generation") {
+        return r;
+    }
+    share_result_to_response(state.generate_secret_env(req).await)
+}
+
 async fn list_files_handler(
     State(state): State<Arc<ProxyState>>,
     Query(q): Query<FilesQuery>,
@@ -1122,6 +1568,71 @@ async fn list_files_handler(
             .await,
     )
     .into_response()
+}
+
+fn share_result_to_response(res: Result<serde_json::Value, (u16, String)>) -> Response {
+    match res {
+        Ok(v) => (StatusCode::OK, Json(v)).into_response(),
+        Err((code, msg)) => (
+            StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            Json(serde_json::json!({ "ok": false, "error": msg })),
+        )
+            .into_response(),
+    }
+}
+
+async fn share_limits_handler(
+    State(state): State<Arc<ProxyState>>,
+    Query(q): Query<ShareLimitsQuery>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "local share limits") {
+        return r;
+    }
+    share_result_to_response(state.share_limits(q.relay_url.as_deref()).await)
+}
+
+async fn share_create_link_handler(
+    State(state): State<Arc<ProxyState>>,
+    Json(req): Json<ShareCreateLinkReq>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "local share link creation") {
+        return r;
+    }
+    share_result_to_response(state.share_create_link(req).await)
+}
+
+async fn share_send_direct_handler(
+    State(state): State<Arc<ProxyState>>,
+    Json(req): Json<ShareSendDirectReq>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "local direct share send") {
+        return r;
+    }
+    share_result_to_response(state.share_send_direct(req).await)
+}
+
+async fn share_inbox_handler(
+    State(state): State<Arc<ProxyState>>,
+    Query(q): Query<ShareInboxQuery>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "local share inbox") {
+        return r;
+    }
+    share_result_to_response(
+        state
+            .share_list_inbox(q.relay_url.as_deref(), q.share_key.as_deref())
+            .await,
+    )
+}
+
+async fn share_accept_handler(
+    State(state): State<Arc<ProxyState>>,
+    Json(req): Json<ShareAcceptReq>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "local share accept") {
+        return r;
+    }
+    share_result_to_response(state.share_accept(req).await)
 }
 
 async fn mcp_http_handler(
@@ -1248,7 +1759,9 @@ async fn health_handler(State(state): State<Arc<ProxyState>>) -> impl IntoRespon
     let unlocked = state.is_vault_unlocked().await;
     let routes_count = state.routes.read().await.len();
     let pending_approvals = state.pending_approvals.read().await.len();
+    let pending_unlocks = state.pending_unlocks_count().await;
     let active_leases = state.placeholders.read().await.len();
+    let (account_tag, email_hint, device_name) = state.lan_identity_snapshot().await;
     let allowed_hosts = state.allowed_hosts_snapshot().await;
     let ca_guard = state.local_ca.read().await;
     let (ca_cert_path, ca_bundle_path, ca_fingerprint_sha256) = match ca_guard.as_ref() {
@@ -1263,10 +1776,15 @@ async fn health_handler(State(state): State<Arc<ProxyState>>) -> impl IntoRespon
         "status": "ok",
         "version": env!("CARGO_PKG_VERSION"),
         "source": state.source_label(),
+        "device_name": device_name,
+        "os": std::env::consts::OS,
+        "account_tag": account_tag,
+        "email_hint": email_hint,
         "reload_seq": state.reload_seq.load(Ordering::Relaxed),
         "unlocked": unlocked,
         "routes_count": routes_count,
         "pending_approvals": pending_approvals,
+        "pending_unlocks": pending_unlocks,
         "active_leases": active_leases,
         "total_requests": state.total_requests.load(Ordering::Relaxed),
         "blocked_exfils": state.blocked_exfils.load(Ordering::Relaxed),
@@ -1283,6 +1801,44 @@ async fn list_approvals_handler(State(state): State<Arc<ProxyState>>) -> impl In
     let map = state.pending_approvals.read().await;
     let items: Vec<ApprovalChallenge> = map.values().map(|p| p.challenge.clone()).collect();
     Json(serde_json::json!({ "approvals": items }))
+}
+
+async fn create_unlock_challenge_handler(
+    State(state): State<Arc<ProxyState>>,
+    headers: HeaderMap,
+    Json(req): Json<CreateUnlockChallengeReq>,
+) -> Response {
+    if let Err(r) = require_local_dev(&state, "remote unlock challenge creation") {
+        return r;
+    }
+    // Requests arriving via non-loopback LAN peers MUST present a matching `account_tag`.
+    let is_lan_peer = headers
+        .get("x-kuropass-peer-loopback")
+        .and_then(|v| v.to_str().ok())
+        == Some("0");
+    share_result_to_response(state.create_remote_unlock_challenge(req, is_lan_peer).await)
+}
+
+async fn list_unlock_challenges_handler(
+    State(state): State<Arc<ProxyState>>,
+) -> impl IntoResponse {
+    let challenges = state.list_pending_unlock_challenges().await;
+    Json(serde_json::json!({ "challenges": challenges }))
+}
+
+async fn get_unlock_challenge_handler(
+    State(state): State<Arc<ProxyState>>,
+    Path(id): Path<String>,
+) -> Response {
+    share_result_to_response(state.get_unlock_challenge_status(&id).await)
+}
+
+async fn approve_unlock_challenge_handler(
+    State(state): State<Arc<ProxyState>>,
+    Path(id): Path<String>,
+    Json(req): Json<ApproveUnlockChallengeReq>,
+) -> Response {
+    share_result_to_response(state.resolve_remote_unlock_challenge(&id, req).await)
 }
 
 #[derive(Debug, Deserialize)]

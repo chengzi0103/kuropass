@@ -46,3 +46,6 @@ apps/veyl_app/.flutter-plugins-dependencies
 
 # Web build dependencies
 node_modules/
+
+# Release / Store build outputs
+dist/

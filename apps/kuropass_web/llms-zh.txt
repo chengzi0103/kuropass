@@ -17,8 +17,8 @@
 | :--- | :--- |
 | **本地零明文存储** | 采用 **XChaCha20-Poly1305**（192 位随机 Nonce），并将 `vault_id \|\| item_id \|\| revision \|\| v1` 写入 **AAD 防回滚绑定**；本地 SQLite（`~/.kuropass/kuropass.db`）不保存任何可读条目名称、网址、环境变量或策略规则明文。 |
 | **纯主密码零知识派生与离线恢复** | `Argon2id`（`v0x13`, `m=64 MiB`, `t=3`, `p=4`）+ `HKDF-SHA256` 域分离（本地 `auk-mp` 绝不出端，云端仅校验 `Argon2id(server-auth-mp)`），客户端强校防降级参数下限；所有设备凭主密码直接解锁，并配可选 128 位 `KPR1` 离线恢复码（7 位 CRC 校验）。 |
-| **AI Agent 零明文代理** | 运行 `kuropass run -- claude` 或 `kuropass mcp`（提供 `veyl_list_handles`、`veyl_http_request`、`veyl_request_lease`、`veyl_status` 4 个 stdio 工具）。大模型与子进程只看到随机 `veyl_ph_` 占位句柄，本地代理 `127.0.0.1:4789` 仅在命中 `allowed_hosts` 白名单时于内存中注入真实密钥（`P99 < 2 ms`），非法域名外传直接返回 `HTTP 403`。 |
-| **生物识别租约与流式脱敏** | 命中 `veyl-policy` 高危写规则（如超额退款请求）时，代理通过 `X25519` 端到端加密挑战唤起手机 **Face ID** 或 **Mac Touch ID** 签发限时限次 `Ed25519` 租约；`Aho-Corasick` 尾部缓冲实时清除 `stdout/stderr` 中原始、Base64 及 URL 编码密钥泄漏。 |
+| **AI Agent 零明文代理与自主接管** | 一键运行 `kuropass install-mcp --client all && kuropass install-skill --client all` 接入五大 AI 客户端，内置协议级 `instructions` 与 **16 个零明文 MCP 工具**（含自主 `.env` 加密入库、`.kuropass.toml` 写入、元数据归类与金库内 CSPRNG 生成开发密钥）。桌面 App 解锁后经 `0600` Unix IPC 全终端免密运行 `kuropass run`；大模型仅见随机 `veyl_ph_` 句柄，真值仅在 `127.0.0.1:4789` 内存中按白名单注入（`P99 < 2 ms`），越权域名返回 `HTTP 403`。 |
+| **同局域网手机 Face ID 隔空解锁与租约** | 电脑与手机在同一 Wi-Fi 时，手机端通过隐私保护的 `account_tag` 与脱敏邮箱自动匹配同账号电脑，Face ID 一键（或扫码 + 6 位核对码 / `kuropass unlock --phone`）经临时 `X25519` 端到端加密 120 秒单次挑战秒解电脑，同时代理与 MCP 硬锁 `127.0.0.1`。命中 `veyl-policy` 高危写规则时同样由 Face ID / Touch ID 签发限时限次 `Ed25519` 租约；`Aho-Corasick` 尾部缓冲实时清除多编码日志泄露。 |
 | **Git Worktree 毫秒绑定** | `eval "$(kuropass hook zsh)"` 纯 Rust 解析 `.git/config` 与 worktree，耗时 `< 0.5 ms`（0 次子进程创建），必须经过一次性 `kuropass trust .` TOFU 指纹钉扎后才加载，彻底替代明文 `.env` 并防止恶意代码压缩包攻击。 |
 | **极低资源占用** | 静态编译守护进程 `kuropassd` 常驻内存 `< 20 MB RSS`，5,000 条目加密检索 `< 10 ms`，空闲 CPU 占用 `0%`（绝不后台轮询辅助功能树）。 |
 | **个人账密、2FA 与团队共享** | 同库托管网页登录、ES256 Passkey、实时 TOTP 验证码、Chrome MV3（`Alt+Shift+V`、`0` 远程外连）与 `~/.ssh` 私钥；`.kuroshare` 与 `kuropass.com/share.html` 支持最高 `64 MiB` 密文分享，`#kuroshare=` 提取密钥置于 RFC 3986 URL 片段不出端，落地 `SharedIn` 低信任沙箱。 |
@@ -56,7 +56,7 @@
 7. **本地数据库和云端中继服务器能看到我存了哪些网站的账号或密钥标题吗？**  
    不能。本地 SQLite 与 `sync.kuropass.com` 只存密文信封、版本号与设备公钥，标题、URL 与白名单策略全部密文存储。
 8. **如何验证自己下载的 KuroPass 安装包官方正品且未被篡改？**  
-   运行 `curl -fsSL https://kuropass.com/downloads/checksums.txt -o checksums.txt && shasum -a 256 -c checksums.txt`，当前 `v1.0.0` 官方预编译包覆盖 macOS Apple Silicon 桌面 (`12.5 MB`) 与 CLI (`14.7 MB`)、Linux x86_64 桌面 (`19.5 MB`) 与 CLI (`16.6 MB`)、Windows x64 (`30.1 MB`)、Android arm64 (`41.2 MB`) 及 Chrome MV3 (`33 KB`)；iOS 可通过源码脚本构建。
+   运行 `curl -fsSL https://kuropass.com/downloads/checksums.txt -o checksums.txt && shasum -a 256 -c checksums.txt`，当前 `v1.0.2` 官方预编译包覆盖 macOS Apple Silicon 桌面与 CLI、Linux x86_64 桌面与 CLI、Windows x64、Android arm64 及 Chrome MV3；iOS 可通过源码脚本构建。
 9. **支持自建私有同步中继吗？**  
    支持。`cargo build --release -p veyl-relay` 即可编译单文件 Rust 同步服务端（Axum + SQLite），与客户端 Wire 协议 100% 兼容。
 10. **`kuropass.com` 与游戏圈的“Kuro Pass”有何关系？**  

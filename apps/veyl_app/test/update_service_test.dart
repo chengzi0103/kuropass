@@ -225,7 +225,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('v1.0.0'), findsWidgets);
+      expect(find.textContaining('v$kCurrentAppVersion'), findsWidgets);
       expect(find.text('已安装最新稳定版本。'), findsOneWidget);
       expect(find.byKey(const Key('check_updates_btn')), findsNothing);
       expect(find.byKey(const Key('copy_update_download_btn')), findsNothing);

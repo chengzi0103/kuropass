@@ -81,7 +81,8 @@ class _HomeShellState extends State<HomeShell> {
     final ctrl = widget.controller;
     final width = MediaQuery.of(context).size.width;
     final useRail = width >= 860;
-    final pendingCount = ctrl.pendingApprovals.length;
+    final pendingCount =
+        ctrl.pendingApprovals.length + ctrl.pendingUnlockChallenges.length;
     final border = VeylTheme.borderOf(context);
     final surface = VeylTheme.surfaceOf(context);
     final accent = VeylTheme.accentOf(context);
@@ -244,10 +245,11 @@ class _HomeShellState extends State<HomeShell> {
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: VeylColors.cobaltSoft,
+                          color: VeylTheme.accentSoftOf(context),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: VeylColors.cobalt.withValues(alpha: 0.35),
+                            color: VeylTheme.accentOf(context)
+                                .withValues(alpha: 0.35),
                           ),
                         ),
                         child: Wrap(
@@ -255,17 +257,17 @@ class _HomeShellState extends State<HomeShell> {
                           runSpacing: 6,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.health_and_safety_outlined,
-                              color: VeylColors.cobalt,
+                              color: VeylTheme.accentOf(context),
                               size: 18,
                             ),
-                            const Text(
+                            Text(
                               '离线恢复码（忘密可无损找回）:',
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
-                                color: VeylColors.cobalt,
+                                color: VeylTheme.accentOf(context),
                               ),
                             ),
                             SelectableText(
@@ -302,17 +304,18 @@ class _HomeShellState extends State<HomeShell> {
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: VeylColors.cobaltSoft,
+                          color: VeylTheme.accentSoftOf(context),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: VeylColors.cobalt.withValues(alpha: 0.35),
+                            color: VeylTheme.accentOf(context)
+                                .withValues(alpha: 0.35),
                           ),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.system_update_alt_outlined,
-                              color: VeylColors.cobalt,
+                              color: VeylTheme.accentOf(context),
                               size: 18,
                             ),
                             const SizedBox(width: 10),
@@ -322,10 +325,10 @@ class _HomeShellState extends State<HomeShell> {
                                 children: [
                                   Text(
                                     '发现新版本 v${ctrl.updateInfo!.latestVersion}（当前 v${ctrl.currentAppVersion}）',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
-                                      color: VeylColors.cobalt,
+                                      color: VeylTheme.accentOf(context),
                                     ),
                                   ),
                                   if (ctrl.updateInfo!.notes?.isNotEmpty == true)

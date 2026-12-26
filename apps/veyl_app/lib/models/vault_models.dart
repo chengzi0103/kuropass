@@ -140,7 +140,10 @@ class PickedLocalFile {
 class VaultStatus {
   final bool initialized;
   final bool unlocked;
+  final String? accountId;
+  final String? accountTag;
   final String? email;
+  final String? emailHint;
   final int itemCount;
   final String dbPath;
   final bool hasRecoveryCode;
@@ -149,7 +152,10 @@ class VaultStatus {
   const VaultStatus({
     required this.initialized,
     required this.unlocked,
+    this.accountId,
+    this.accountTag,
     this.email,
+    this.emailHint,
     this.itemCount = 0,
     required this.dbPath,
     this.hasRecoveryCode = false,
@@ -159,7 +165,10 @@ class VaultStatus {
   factory VaultStatus.fromJson(Map<String, dynamic> j) => VaultStatus(
         initialized: j['initialized'] as bool? ?? false,
         unlocked: j['unlocked'] as bool? ?? false,
+        accountId: j['account_id'] as String?,
+        accountTag: j['account_tag'] as String?,
         email: j['email'] as String?,
+        emailHint: j['email_hint'] as String?,
         itemCount: (j['item_count'] as num?)?.toInt() ?? 0,
         dbPath: j['db_path'] as String? ?? '',
         hasRecoveryCode: j['has_recovery_code'] as bool? ?? false,
@@ -418,12 +427,107 @@ class ApprovalChallenge {
       );
 }
 
+class RemoteUnlockChallenge {
+  final String challengeId;
+  final String requesterName;
+  final String accountId;
+  final String email;
+  final int keysetVersion;
+  final String ephemeralPkB64;
+  final String verificationCode;
+  final int createdAt;
+  final int expiresAt;
+  final String status;
+  final String? approvedBy;
+
+  const RemoteUnlockChallenge({
+    required this.challengeId,
+    required this.requesterName,
+    required this.accountId,
+    required this.email,
+    required this.keysetVersion,
+    required this.ephemeralPkB64,
+    required this.verificationCode,
+    required this.createdAt,
+    required this.expiresAt,
+    required this.status,
+    this.approvedBy,
+  });
+
+  factory RemoteUnlockChallenge.fromJson(Map<String, dynamic> j) =>
+      RemoteUnlockChallenge(
+        challengeId: j['challenge_id'] as String,
+        requesterName: j['requester_name'] as String? ?? 'Desktop',
+        accountId: j['account_id'] as String? ?? '',
+        email: j['email'] as String? ?? '',
+        keysetVersion: (j['keyset_version'] as num?)?.toInt() ?? 1,
+        ephemeralPkB64: j['ephemeral_pk_b64'] as String? ?? '',
+        verificationCode: j['verification_code'] as String? ?? '',
+        createdAt: (j['created_at'] as num?)?.toInt() ?? 0,
+        expiresAt: (j['expires_at'] as num?)?.toInt() ?? 0,
+        status: j['status'] as String? ?? 'pending',
+        approvedBy: j['approved_by'] as String?,
+      );
+}
+
+class LanDiscoveredDevice {
+  final String host;
+  final int port;
+  final String deviceName;
+  final String os;
+  final String source;
+  final String accountTag;
+  final String emailHint;
+  final bool unlocked;
+  final int pendingUnlocks;
+  final int pendingApprovals;
+
+  const LanDiscoveredDevice({
+    required this.host,
+    required this.port,
+    required this.deviceName,
+    required this.os,
+    required this.source,
+    required this.accountTag,
+    required this.emailHint,
+    required this.unlocked,
+    this.pendingUnlocks = 0,
+    this.pendingApprovals = 0,
+  });
+
+  String get url => 'http://$host:$port';
+
+  bool matchesAccountTag(String? myTag) =>
+      myTag != null &&
+      myTag.isNotEmpty &&
+      accountTag.isNotEmpty &&
+      accountTag.toLowerCase() == myTag.toLowerCase();
+
+  factory LanDiscoveredDevice.fromBeacon(String host, Map<String, dynamic> j) =>
+      LanDiscoveredDevice(
+        host: host,
+        port: (j['port'] as num?)?.toInt() ?? 4789,
+        deviceName: j['device_name'] as String? ?? host,
+        os: j['os'] as String? ?? 'desktop',
+        source: j['source'] as String? ?? 'kuropass-app',
+        accountTag: j['account_tag'] as String? ?? '',
+        emailHint: j['email_hint'] as String? ?? '***',
+        unlocked: j['unlocked'] as bool? ?? false,
+        pendingUnlocks: (j['pending_unlocks'] as num?)?.toInt() ?? 0,
+        pendingApprovals: (j['pending_approvals'] as num?)?.toInt() ?? 0,
+      );
+}
+
 class DaemonHealth {
   final bool online;
   final bool unlocked;
   final String source;
+  final String? deviceName;
+  final String? accountTag;
+  final String? emailHint;
   final int routesCount;
   final int pendingApprovals;
+  final int pendingUnlocks;
   final int activeLeases;
   final int totalRequests;
   final int blockedExfils;
@@ -433,8 +537,12 @@ class DaemonHealth {
     required this.online,
     this.unlocked = false,
     this.source = '',
+    this.deviceName,
+    this.accountTag,
+    this.emailHint,
     this.routesCount = 0,
     this.pendingApprovals = 0,
+    this.pendingUnlocks = 0,
     this.activeLeases = 0,
     this.totalRequests = 0,
     this.blockedExfils = 0,
@@ -447,8 +555,12 @@ class DaemonHealth {
         online: true,
         unlocked: j['unlocked'] as bool? ?? false,
         source: j['source'] as String? ?? '',
+        deviceName: j['device_name'] as String?,
+        accountTag: j['account_tag'] as String?,
+        emailHint: j['email_hint'] as String?,
         routesCount: (j['routes_count'] as num?)?.toInt() ?? 0,
         pendingApprovals: (j['pending_approvals'] as num?)?.toInt() ?? 0,
+        pendingUnlocks: (j['pending_unlocks'] as num?)?.toInt() ?? 0,
         activeLeases: (j['active_leases'] as num?)?.toInt() ?? 0,
         totalRequests: (j['total_requests'] as num?)?.toInt() ?? 0,
         blockedExfils: (j['blocked_exfils'] as num?)?.toInt() ?? 0,

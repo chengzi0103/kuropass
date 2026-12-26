@@ -8,7 +8,9 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 
-RUN cargo build --release -p veyl-relay
+# Strip private cloud workspace member if present so open-source build stays pure
+RUN sed -i '/"cloud\/kuropass-cloud"/d' Cargo.toml && \
+    cargo build --release -p veyl-relay
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update && \

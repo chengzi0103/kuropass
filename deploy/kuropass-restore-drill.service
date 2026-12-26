@@ -1,0 +1,11 @@
+[Unit]
+Description=KuroPass Automated Bare-Metal Restore Drill Verification
+After=network-online.target kuropass-backup.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/kuropass/backup.env
+ExecStart=/usr/local/sbin/kuropass-restore.sh --simulate-empty
+Nice=10
+IOSchedulingClass=idle

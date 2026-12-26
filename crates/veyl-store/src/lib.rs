@@ -2,6 +2,7 @@ pub mod bitwarden;
 pub mod db;
 pub mod dotenv;
 pub mod git_detect;
+pub mod manifest;
 pub mod models;
 pub mod ssh_import;
 pub mod totp;
@@ -16,6 +17,10 @@ pub use dotenv::{
     ImportedSecretSummary,
 };
 pub use git_detect::{canonicalize_git_url, detect_git_workspace, DetectedGitRepo};
+pub use manifest::{
+    discover_project_manifest, parse_project_manifest, render_project_manifest, ProjectManifest,
+    WorkspaceEnvResolution, MANIFEST_FILE_NAME,
+};
 pub use models::*;
 
 #[derive(Debug, thiserror::Error)]

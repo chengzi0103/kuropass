@@ -3,16 +3,26 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use clap::ValueEnum;
+use serde::Serialize;
 use serde_json::{json, Value};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum McpClientTarget {
     Print,
     Claude,
+    ClaudeCode,
     Cursor,
     Codex,
     Antigravity,
     All,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct McpInstallCheck {
+    pub client: String,
+    pub path: String,
+    pub detected: bool,
+    pub configured: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -137,6 +147,7 @@ fn client_config_path(target: McpClientTarget) -> Option<(&'static str, PathBuf,
             };
             Some(("Claude Desktop", cfg_dir.join("claude_desktop_config.json"), false))
         }
+        McpClientTarget::ClaudeCode => Some(("Claude Code", home.join(".claude.json"), false)),
         McpClientTarget::Cursor => Some(("Cursor", home.join(".cursor").join("mcp.json"), false)),
         McpClientTarget::Antigravity => {
             Some(("Antigravity", resolve_antigravity_config_path(&home), false))
@@ -179,12 +190,21 @@ pub fn install_mcp_configs(
         let mut present = Vec::new();
         for t in [
             McpClientTarget::Claude,
+            McpClientTarget::ClaudeCode,
             McpClientTarget::Cursor,
             McpClientTarget::Codex,
             McpClientTarget::Antigravity,
         ] {
             if let Some((_, path, _)) = client_config_path(t) {
-                if path.exists() || path.parent().is_some_and(|p| p.exists()) {
+                let detected = if t == McpClientTarget::ClaudeCode {
+                    path.exists()
+                        || dirs::home_dir()
+                            .map(|h| h.join(".claude").exists())
+                            .unwrap_or(false)
+                } else {
+                    path.exists() || path.parent().is_some_and(|p| p.exists())
+                };
+                if detected {
                     present.push(t);
                 }
             }
@@ -229,6 +249,54 @@ pub fn install_mcp_configs(
         });
     }
     Ok(results)
+}
+
+pub fn inspect_mcp_installations() -> Vec<McpInstallCheck> {
+    let home = dirs::home_dir();
+    let mut out = Vec::new();
+    for t in [
+        McpClientTarget::Claude,
+        McpClientTarget::ClaudeCode,
+        McpClientTarget::Cursor,
+        McpClientTarget::Codex,
+        McpClientTarget::Antigravity,
+    ] {
+        let Some((name, path, is_toml)) = client_config_path(t) else {
+            continue;
+        };
+        let detected = if t == McpClientTarget::ClaudeCode {
+            path.exists()
+                || home
+                    .as_ref()
+                    .map(|h| h.join(".claude").exists())
+                    .unwrap_or(false)
+        } else {
+            path.exists() || path.parent().is_some_and(|p| p.exists())
+        };
+        let configured = if path.is_file() {
+            fs::read_to_string(&path)
+                .map(|raw| {
+                    if is_toml {
+                        raw.contains("[mcp_servers.kuropass]")
+                    } else {
+                        serde_json::from_str::<Value>(&raw)
+                            .ok()
+                            .and_then(|v| v["mcpServers"].get("kuropass").cloned())
+                            .is_some()
+                    }
+                })
+                .unwrap_or(false)
+        } else {
+            false
+        };
+        out.push(McpInstallCheck {
+            client: name.to_string(),
+            path: path.display().to_string(),
+            detected,
+            configured,
+        });
+    }
+    out
 }
 
 #[cfg(test)]

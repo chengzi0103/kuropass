@@ -214,7 +214,7 @@
 Git TOFU：&lt; 0.5 ms 纯 Rust Worktree 解析
 本地代理：127.0.0.1:4789（P99 &lt; 2 ms，零 MITM 透传）
 流式脱敏：Aho-Corasick · 4 编码 · 尾部滑动缓冲
-MCP 网关：4 个 stdio 工具 · 0 明文返回</pre>
+MCP 网关：16 个 stdio 工具 + 全局 Skill · 0 明文返回</pre>
           </div>
         </div>
       </div>
@@ -720,11 +720,11 @@ OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1</code>
                 <h3>四阶段策略引擎、MCP 与 OAuth 静默续期</h3>
                 <span class="mech-crate">veyl-policy · veyl-mcp</span>
               </div>
-              <p>仅仅放行域名仍可能遭遇混淆代理人越权。KuroPass 在内存中替换密钥前先核验 HTTP 语义与 JSON 参数，并暴露 4 个协议级零明文 MCP 工具。</p>
+              <p>仅仅放行域名仍可能遭遇混淆代理人越权。KuroPass 在内存中替换密钥前先核验 HTTP 语义与 JSON 参数，并暴露 16 个协议级零明文 MCP 工具与全局 Agent Skill。</p>
               <ul class="mech-list">
                 <li><strong>JSON <code>body_constraints</code>：</strong>强制校验 <code>min_number</code>、<code>max_number</code>、<code>allow_values</code> 与 <code>deny_values</code>（例如限制 <code>$.amount &lt;= 50000</code>、<code>$.currency in ["usd","eur"]</code>）。</li>
-                <li><strong>防重放生物识别租约：</strong>高危写操作推送 <code>X25519</code> 加密审批挑战，手机 Face ID / Mac Touch ID 签署带 nonce 去重、<code>TTL</code> 与 <code>max_uses</code> 的 <code>Ed25519</code> 租约（<code>AllowByGrant</code>）。</li>
-                <li><strong>4 个零明文 MCP 工具：</strong><code>veyl_list_handles</code>、<code>veyl_http_request</code>、<code>veyl_request_lease</code>、<code>veyl_status</code> 从协议上杜绝返回真实密钥；OAuth 2.1 令牌在代理内存自动静默续期。</li>
+                <li><strong>防重放生物识别租约与同局域网解锁：</strong>高危写操作推送 <code>X25519</code> 加密审批挑战并签发限时 <code>Ed25519</code> 租约；电脑锁屏时同 Wi-Fi 手机亦可经 <code>X25519</code> 120 秒单次挑战用 Face ID 一键隔空解锁。</li>
+                <li><strong>16 个零明文 MCP 工具 + 全局 Skill：</strong>覆盖自主 <code>.env</code> 加密入库、<code>.kuropass.toml</code> 接管、金库内 CSPRNG 生成开发密钥、E2EE 分享与代理调用，协议级杜绝返回真实密钥。</li>
               </ul>
               <div class="mech-contrast">
                 <strong>对比 Bitwarden / KeePassXC：</strong>均缺少 JSON 请求体策略校验、防重放限时审批租约与原生零明文 MCP 网关。
@@ -928,8 +928,8 @@ OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1</code>
                 <tr data-cat="agent">
                   <td>MCP 工具集与流式脱敏</td>
                   <td class="compare-col-kuro">
-                    <span class="verdict-chip verdict-ok">4 工具 + 4 编码</span>
-                    <span class="cell-detail"><code>veyl_list_handles</code> 等 4 个零明文工具 + Aho-Corasick 尾缓冲覆盖原文/B64/B64U/URL。</span>
+                    <span class="verdict-chip verdict-ok">16 工具 + Skill</span>
+                    <span class="cell-detail">16 个零明文 MCP 工具 + 全局 Skill（自主入库/生成密钥/分享/代理）+ Aho-Corasick 尾缓冲覆盖原文/B64/B64U/URL。</span>
                   </td>
                   <td>
                     <span class="verdict-chip verdict-neutral">未内置</span>

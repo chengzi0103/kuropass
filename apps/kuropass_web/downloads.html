@@ -122,9 +122,10 @@
             Direct verified binaries built from the KuroPass monorepo. Every platform runs the same Rust FFI encryption kernel.
           </p>
           <div class="hero-actions hero-actions-start">
-            <button type="button" class="btn btn-light" data-copy="kuropass init --email you@kuropass.com && kuropass install-chrome-host" data-i18n="dl.hero.btn">
-              Copy quickstart CLI
+            <button type="button" class="btn btn-light" data-copy="curl -fsSL https://kuropass.com/install.sh | sh" data-i18n="dl.hero.btn">
+              Copy one-line CLI installer
             </button>
+            <a href="install.sh" class="btn btn-dark">install.sh</a>
             <a href="downloads/checksums.txt" class="btn btn-dark" data-i18n="dl.verify.cta">View raw checksums.txt</a>
             <a href="downloads/latest.json" class="btn btn-dark">latest.json</a>
           </div>
@@ -132,15 +133,15 @@
 
         <div data-ui class="reveal">
           <div class="ui-head">
-            <span class="ui-title">Verify &amp; Update</span>
-            <span class="ui-tag ui-tag-ok" id="dlVersionBadge">v1.0.0 · SHA-256</span>
+            <span class="ui-title">One-Line CLI Install &amp; AI Setup</span>
+            <span class="ui-tag ui-tag-ok" id="dlVersionBadge">v1.0.2 · SHA-256</span>
           </div>
           <div class="ui-code-box">
-            <div class="ui-code-label">Terminal (macOS / Linux)</div>
-            <pre class="ui-code">curl -fsSL https://kuropass.com/downloads/checksums.txt -o checksums.txt
-shasum -a 256 -c checksums.txt
-kuropass init --email you@kuropass.com
-kuropass update --check</pre>
+            <div class="ui-code-label">Terminal (macOS arm64 / Linux x86_64)</div>
+            <pre class="ui-code">curl -fsSL https://kuropass.com/install.sh | sh
+kuropass install-mcp --client all
+kuropass install-skill --client all
+kuropass doctor</pre>
           </div>
         </div>
       </div>
@@ -181,14 +182,14 @@ Capture:  Screen QR + Hotkey Quick Access</pre>
                 </div>
               </div>
               <div class="dl-meta reveal">
-                <span data-i18n="dl.mac.meta1" data-dl-size>Size: 12.5 MB</span>
+                <span data-i18n="dl.mac.meta1" data-dl-size>Size: 15.4 MB</span>
                 <span data-i18n="dl.mac.meta2">macOS 13+</span>
               </div>
               <div class="sha-row reveal">
-                <code data-dl-sha title="c08b6d686dfe833bdc535781c932d7444faa536e6a62d812214fd6551102aa18">SHA256: c08b6d686dfe833bdc535781c932d7444faa536e6a62d812214fd6551102aa18</code>
-                <button type="button" class="copy-mini" data-copy="c08b6d686dfe833bdc535781c932d7444faa536e6a62d812214fd6551102aa18">Copy</button>
+                <code data-dl-sha title="ebf44e44c87012334e1457d3ac550f796ec7130ec3542f50e7c6cdbe65a4ef10">SHA256: ebf44e44c87012334e1457d3ac550f796ec7130ec3542f50e7c6cdbe65a4ef10</code>
+                <button type="button" class="copy-mini" data-copy="ebf44e44c87012334e1457d3ac550f796ec7130ec3542f50e7c6cdbe65a4ef10">Copy</button>
               </div>
-              <a href="downloads/KuroPass-macos-arm64.zip?v=1.0.0" class="btn btn-cobalt btn-block" download="KuroPass-macos-arm64.zip" data-i18n="dl.mac.cta" data-dl-link>
+              <a href="downloads/KuroPass-macos-arm64.zip?v=1.0.2" class="btn btn-cobalt btn-block" download="KuroPass-macos-arm64.zip" data-i18n="dl.mac.cta" data-dl-link>
                 Download KuroPass-macos-arm64.zip
               </a>
             </article>
@@ -224,7 +225,7 @@ Handler:  kuropass:// deep-link URI</pre>
                 <code data-dl-sha title="e7db46cefea832178c3e2df519b5ac28793811533e63e018ecd6d6d1738689ef">SHA256: e7db46cefea832178c3e2df519b5ac28793811533e63e018ecd6d6d1738689ef</code>
                 <button type="button" class="copy-mini" data-copy="e7db46cefea832178c3e2df519b5ac28793811533e63e018ecd6d6d1738689ef">Copy</button>
               </div>
-              <a href="downloads/KuroPass-linux-x86_64.tar.gz?v=1.0.0" class="btn btn-cobalt btn-block" download="KuroPass-linux-x86_64.tar.gz" data-i18n="dl.lin.cta" data-dl-link>
+              <a href="downloads/KuroPass-linux-x86_64.tar.gz?v=1.0.2" class="btn btn-cobalt btn-block" download="KuroPass-linux-x86_64.tar.gz" data-i18n="dl.lin.cta" data-dl-link>
                 Download KuroPass-linux-x86_64.tar.gz
               </a>
             </article>
@@ -260,7 +261,7 @@ Archive:  KuroPass-windows-x64.zip</pre>
                 <code data-dl-sha title="797d42529692c4d3ea881aa4b9430fa9a0ffc34d7dbbbc4c1636fa9af78ba274">SHA256: 797d42529692c4d3ea881aa4b9430fa9a0ffc34d7dbbbc4c1636fa9af78ba274</code>
                 <button type="button" class="copy-mini" data-copy="797d42529692c4d3ea881aa4b9430fa9a0ffc34d7dbbbc4c1636fa9af78ba274">Copy</button>
               </div>
-              <a href="downloads/KuroPass-windows-x64.zip?v=1.0.0" class="btn btn-cobalt btn-block" download="KuroPass-windows-x64.zip" data-i18n="dl.winbin.cta" data-dl-link>
+              <a href="downloads/KuroPass-windows-x64.zip?v=1.0.2" class="btn btn-cobalt btn-block" download="KuroPass-windows-x64.zip" data-i18n="dl.winbin.cta" data-dl-link>
                 Download KuroPass-windows-x64.zip
               </a>
             </article>
@@ -291,14 +292,14 @@ Install:  ./install.sh (~/.local/bin)</pre>
                 </div>
               </div>
               <div class="dl-meta reveal">
-                <span data-i18n="dl.maccli.meta1" data-dl-size>Size: 14.7 MB</span>
+                <span data-i18n="dl.maccli.meta1" data-dl-size>Size: 16.6 MB</span>
                 <span data-i18n="dl.maccli.meta2">Terminal / CI / MCP</span>
               </div>
               <div class="sha-row reveal">
-                <code data-dl-sha title="f2659c4e7a78e152f2a7cccb28104b5ac996e921b6165710c853e0d8101da711">SHA256: f2659c4e7a78e152f2a7cccb28104b5ac996e921b6165710c853e0d8101da711</code>
-                <button type="button" class="copy-mini" data-copy="f2659c4e7a78e152f2a7cccb28104b5ac996e921b6165710c853e0d8101da711">Copy</button>
+                <code data-dl-sha title="602aaf1e3cd11988b1d759ccff950823d50ad04d02cb00d211e863e126e0870a">SHA256: 602aaf1e3cd11988b1d759ccff950823d50ad04d02cb00d211e863e126e0870a</code>
+                <button type="button" class="copy-mini" data-copy="602aaf1e3cd11988b1d759ccff950823d50ad04d02cb00d211e863e126e0870a">Copy</button>
               </div>
-              <a href="downloads/KuroPass-cli-macos-arm64.tar.gz?v=1.0.0" class="btn btn-cobalt btn-block" download="KuroPass-cli-macos-arm64.tar.gz" data-i18n="dl.maccli.cta" data-dl-link>
+              <a href="downloads/KuroPass-cli-macos-arm64.tar.gz?v=1.0.2" class="btn btn-cobalt btn-block" download="KuroPass-cli-macos-arm64.tar.gz" data-i18n="dl.maccli.cta" data-dl-link>
                 Download KuroPass-cli-macos-arm64.tar.gz
               </a>
             </article>
@@ -334,7 +335,7 @@ Install:  ./install.sh (~/.local/bin)</pre>
                 <code data-dl-sha title="cbd494f4c25104e80cccb14764e3511fdc3b6fcd587d7aa07c1cf30a3745f2a8">SHA256: cbd494f4c25104e80cccb14764e3511fdc3b6fcd587d7aa07c1cf30a3745f2a8</code>
                 <button type="button" class="copy-mini" data-copy="cbd494f4c25104e80cccb14764e3511fdc3b6fcd587d7aa07c1cf30a3745f2a8">Copy</button>
               </div>
-              <a href="downloads/KuroPass-cli-linux-x86_64.tar.gz?v=1.0.0" class="btn btn-cobalt btn-block" download="KuroPass-cli-linux-x86_64.tar.gz" data-i18n="dl.lincli.cta" data-dl-link>
+              <a href="downloads/KuroPass-cli-linux-x86_64.tar.gz?v=1.0.2" class="btn btn-cobalt btn-block" download="KuroPass-cli-linux-x86_64.tar.gz" data-i18n="dl.lincli.cta" data-dl-link>
                 Download KuroPass-cli-linux-x86_64.tar.gz
               </a>
             </article>
@@ -365,14 +366,14 @@ Sync:     https://sync.kuropass.com</pre>
                 </div>
               </div>
               <div class="dl-meta reveal">
-                <span data-i18n="dl.and.meta1" data-dl-size>Size: 41.2 MB</span>
+                <span data-i18n="dl.and.meta1" data-dl-size>Size: 42.0 MB</span>
                 <span data-i18n="dl.and.meta2">arm64-v8a</span>
               </div>
               <div class="sha-row reveal">
-                <code data-dl-sha title="79562b338324f4019d83bd197d72d51813e3d633b2a1575548394b795ceadcb4">SHA256: 79562b338324f4019d83bd197d72d51813e3d633b2a1575548394b795ceadcb4</code>
-                <button type="button" class="copy-mini" data-copy="79562b338324f4019d83bd197d72d51813e3d633b2a1575548394b795ceadcb4">Copy</button>
+                <code data-dl-sha title="a944045e04b3720be1c49812ace2672f8289b8dca8efc8e6e6b883b069bfdad8">SHA256: a944045e04b3720be1c49812ace2672f8289b8dca8efc8e6e6b883b069bfdad8</code>
+                <button type="button" class="copy-mini" data-copy="a944045e04b3720be1c49812ace2672f8289b8dca8efc8e6e6b883b069bfdad8">Copy</button>
               </div>
-              <a href="downloads/KuroPass-android-arm64.apk?v=1.0.0" class="btn btn-cobalt btn-block" download="KuroPass-android-arm64.apk" data-i18n="dl.and.cta" data-dl-link>
+              <a href="downloads/KuroPass-android-arm64.apk?v=1.0.2" class="btn btn-cobalt btn-block" download="KuroPass-android-arm64.apk" data-i18n="dl.and.cta" data-dl-link>
                 Download KuroPass-android-arm64.apk
               </a>
             </article>
@@ -405,10 +406,10 @@ Capture:  Detects new logins &amp; password updates</pre>
                 <span data-i18n="dl.chr.meta2">Shortcut: Alt+Shift+V</span>
               </div>
               <div class="sha-row reveal">
-                <code data-dl-sha title="479d9ede983419249bf3af48e835ca7f6ac342915bf0d7cb26ed58b42b63888e">SHA256: 479d9ede983419249bf3af48e835ca7f6ac342915bf0d7cb26ed58b42b63888e</code>
-                <button type="button" class="copy-mini" data-copy="479d9ede983419249bf3af48e835ca7f6ac342915bf0d7cb26ed58b42b63888e">Copy</button>
+                <code data-dl-sha title="653ce7e0af849bf0cd1706e284977f94b16f97c4e92757230b2a583836c44366">SHA256: 653ce7e0af849bf0cd1706e284977f94b16f97c4e92757230b2a583836c44366</code>
+                <button type="button" class="copy-mini" data-copy="653ce7e0af849bf0cd1706e284977f94b16f97c4e92757230b2a583836c44366">Copy</button>
               </div>
-              <a href="downloads/KuroPass-chrome-mv3.zip?v=1.0.0" class="btn btn-cobalt btn-block" download="KuroPass-chrome-mv3.zip" data-i18n="dl.chr.cta" data-dl-link>
+              <a href="downloads/KuroPass-chrome-mv3.zip?v=1.0.2" class="btn btn-cobalt btn-block" download="KuroPass-chrome-mv3.zip" data-i18n="dl.chr.cta" data-dl-link>
                 Download KuroPass-chrome-mv3.zip
               </a>
             </article>
@@ -449,7 +450,7 @@ Capture:  Detects new logins &amp; password updates</pre>
                 <code data-dl-sha title="797d42529692c4d3ea881aa4b9430fa9a0ffc34d7dbbbc4c1636fa9af78ba274">SHA256: 797d42529692c4d3ea881aa4b9430fa9a0ffc34d7dbbbc4c1636fa9af78ba274</code>
                 <button type="button" class="copy-mini" data-copy="797d42529692c4d3ea881aa4b9430fa9a0ffc34d7dbbbc4c1636fa9af78ba274">Copy</button>
               </div>
-              <a href="downloads/KuroPass-windows-x64.zip?v=1.0.0" class="btn btn-cobalt btn-block mt-10" download="KuroPass-windows-x64.zip" data-dl-link>
+              <a href="downloads/KuroPass-windows-x64.zip?v=1.0.2" class="btn btn-cobalt btn-block mt-10" download="KuroPass-windows-x64.zip" data-dl-link>
                 Download KuroPass-windows-x64.zip
               </a>
             </article>
@@ -499,14 +500,14 @@ Capture:  Detects new logins &amp; password updates</pre>
                 <tr class="reveal">
                   <td class="nowrap-cell"><code>KuroPass-macos-arm64.zip</code></td>
                   <td class="nowrap-cell">macOS 13+ arm64</td>
-                  <td class="nowrap-cell">12.5 MB</td>
-                  <td class="nowrap-cell"><code>c08b6d686dfe833bdc535781c932d7444faa536e6a62d812214fd6551102aa18</code></td>
+                  <td class="nowrap-cell">15.4 MB</td>
+                  <td class="nowrap-cell"><code>ebf44e44c87012334e1457d3ac550f796ec7130ec3542f50e7c6cdbe65a4ef10</code></td>
                 </tr>
                 <tr class="reveal">
                   <td class="nowrap-cell"><code>KuroPass-cli-macos-arm64.tar.gz</code></td>
                   <td class="nowrap-cell">macOS arm64 CLI &amp; Daemon</td>
-                  <td class="nowrap-cell">14.7 MB</td>
-                  <td class="nowrap-cell"><code>f2659c4e7a78e152f2a7cccb28104b5ac996e921b6165710c853e0d8101da711</code></td>
+                  <td class="nowrap-cell">16.6 MB</td>
+                  <td class="nowrap-cell"><code>602aaf1e3cd11988b1d759ccff950823d50ad04d02cb00d211e863e126e0870a</code></td>
                 </tr>
                 <tr class="reveal">
                   <td class="nowrap-cell"><code>KuroPass-linux-x86_64.tar.gz</code></td>
@@ -529,14 +530,14 @@ Capture:  Detects new logins &amp; password updates</pre>
                 <tr class="reveal">
                   <td class="nowrap-cell"><code>KuroPass-android-arm64.apk</code></td>
                   <td class="nowrap-cell">Android arm64-v8a</td>
-                  <td class="nowrap-cell">41.2 MB</td>
-                  <td class="nowrap-cell"><code>79562b338324f4019d83bd197d72d51813e3d633b2a1575548394b795ceadcb4</code></td>
+                  <td class="nowrap-cell">42.0 MB</td>
+                  <td class="nowrap-cell"><code>a944045e04b3720be1c49812ace2672f8289b8dca8efc8e6e6b883b069bfdad8</code></td>
                 </tr>
                 <tr class="reveal">
                   <td class="nowrap-cell"><code>KuroPass-chrome-mv3.zip</code></td>
                   <td class="nowrap-cell">Chrome / Edge MV3</td>
                   <td class="nowrap-cell">33 KB</td>
-                  <td class="nowrap-cell"><code>479d9ede983419249bf3af48e835ca7f6ac342915bf0d7cb26ed58b42b63888e</code></td>
+                  <td class="nowrap-cell"><code>653ce7e0af849bf0cd1706e284977f94b16f97c4e92757230b2a583836c44366</code></td>
                 </tr>
               </tbody>
             </table>
@@ -596,7 +597,7 @@ Capture:  Detects new logins &amp; password updates</pre>
   </footer>
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-  <script src="i18n.js?v=11"></script>
-  <script src="app.js?v=9"></script>
+  <script src="i18n.js?v=12"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

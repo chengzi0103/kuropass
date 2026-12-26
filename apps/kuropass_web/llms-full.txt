@@ -50,7 +50,7 @@ KuroPass solves two connected security problems under one zero-plaintext archite
 | **Local Disk Metadata** | Zero plaintext metadata in SQLite (titles/URIs encrypted in AEAD) | Encrypted metadata within vault formats | Local cache/vault encrypted with vault keys | Single local `.kdbx` file encrypted cleanly at rest |
 | **Desktop Architecture** | Native Flutter + statically linked Rust FFI (`< 20 MB` daemon RSS) | Native per-OS desktop applications | Electron desktop wrapper (cross-platform Chromium runtime) | Native C++ / Qt application |
 | **Zero-Knowledge Sync Model** | Public `sync.kuropass.com` (free 30s auto-sync up to 3 devices / 100 MB, Pro WSS real-time) or unlimited self-hosted `veyl-relay` (`Axum + SQLite`) | 1Password Cloud required (proprietary managed service) | Bitwarden Cloud or self-hosted Bitwarden / Vaultwarden | Offline `.kdbx` file only; manual sync via Syncthing / Nextcloud / cloud drive |
-| **AI Agent Zero-Plaintext Gateway** | Built-in `veyl-proxy` (`veyl_ph_` placeholders injected in RAM), 4 stdio MCP tools, Face ID write leases, stdout redactor | CLI secret references (`op run`) pass plaintext env vars into child process | Secrets Manager CLI / SDKs (`bws run`) pass decrypted env vars to runtime | No native AI agent HTTP/MCP runtime proxy |
+| **AI Agent Zero-Plaintext Gateway** | Built-in `veyl-proxy` (`veyl_ph_` placeholders injected in RAM), 16 stdio MCP tools + global Skill + `.kuropass.toml` autonomous onboarding, unified `0600` App/CLI IPC, same-LAN Face ID unlock, stdout redactor | CLI secret references (`op run`) pass plaintext env vars into child process | Secrets Manager CLI / SDKs (`bws run`) pass decrypted env vars to runtime | No native AI agent HTTP/MCP runtime proxy |
 | **Git Worktree Dev Isolation** | `< 0.5 ms` pure-Rust TOFU directory + commit-SHA binding (`kuropass hook`) | Manual `.env` / `op://` templates per directory | Project tokens (`bws`) | Manual third-party scripts / KeePassXC Secret Service |
 | **Zero-Server Secret Sharing** | Split-channel `.kuroshare` (`#kuroshare=` URL fragment) + web E2EE snapshot up to `64 MiB` (`kuropass.com/share.html`) + `SharedIn` sandbox | 1Password Cloud encrypted link sharing | Bitwarden Send (via server) | Manual `.kdbx` export sharing |
 | **Ideal User** | Developers, AI engineering teams, security-conscious multi-device users wanting native speed + open-core trust | Enterprises and families wanting mature SaaS polish & commercial support | Users wanting broad free cloud sync or Docker self-hosting | Privacy purists wanting pure offline single-file `.kdbx` sovereignty |
@@ -73,15 +73,14 @@ KuroPass solves two connected security problems under one zero-plaintext archite
 
 When developers run coding assistants (`Claude Code`, `Codex`, `Claude Desktop`, `Cursor`), placing `.env` files on disk lets prompt injection, recursive file reads, or stack traces exfiltrate raw API keys. KuroPass removes plaintext from both disk and agent memory:
 
-1. **Launch:** Run `kuropass run -- claude` (or configure stdio MCP via `kuropass mcp --proxy-url http://127.0.0.1:4789`).
+1. **Global Setup & Passwordless Launch:** Run `kuropass install-mcp --client all && kuropass install-skill --client all` once to wire Claude Code, Claude Desktop, Codex, Cursor, and Antigravity. Unlock `KuroPass.app` once (or tap Face ID on your phone over the same Wi-Fi via ephemeral X25519 E2EE / `kuropass unlock --phone`), then run `kuropass run -- claude` passwordlessly over the `0600` Unix IPC socket.
 2. **Handles:** The child process only sees random handles like `OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1zA6sT3`.
-3. **4 Native MCP Tools (`veyl-mcp`):**
-   - `veyl_list_handles`: Returns authorized secret aliases, environments, `allowed_hosts`, and expiry metadata (`None` plaintext).
-   - `veyl_http_request`: Executes an outbound HTTPS request through `kuropassd` with RAM secret injection and response scrubbing (`None` plaintext).
-   - `veyl_request_lease`: Requests a short-lived `veyl_ph_` placeholder handle + proxy route URL (TTL `30s`–`3600s`, `None` plaintext).
-   - `veyl_status`: Reports vault lock state, active lease count, proxy address, forwarded call count, and blocked exfiltration count (`None` plaintext).
+3. **16 Native Zero-Plaintext MCP Tools + Protocol Instructions (`veyl-mcp`):**
+   - Autonomous workspace & vault organization: `kuropass_project_context`, `kuropass_list_items`, `kuropass_onboard_workspace` (encrypts local `.env` straight from disk + writes `.kuropass.toml`), `kuropass_update_metadata`, and `kuropass_generate_secret` (CSPRNG dev secret inside vault; `prod` protected by default).
+   - Metadata & E2EE sharing: `kuropass_list_handles`, `kuropass_list_projects`, `kuropass_list_files`, `kuropass_share_limits`, `kuropass_share_create_link`, `kuropass_share_send_direct`, `kuropass_share_inbox`, `kuropass_share_accept`.
+   - Proxy & leases: `kuropass_http_request`, `kuropass_request_lease` (TTL `30s`–`3600s`), `kuropass_status` (`None` plaintext; legacy `veyl_*` aliases remain supported).
 4. **Outbound Proxy Guardrails (`127.0.0.1:4789`):**
-   - Explicit Reverse Proxy (`http://127.0.0.1:4789/r/<alias>`) needs zero Root CA for standard SDKs (`OPENAI_BASE_URL`, Anthropic, Stripe).
+   - Explicit Reverse Proxy (`http://127.0.0.1:4789/r/<alias>`) needs zero Root CA for standard SDKs (`OPENAI_BASE_URL`, Anthropic, Stripe); non-loopback LAN callers are strictly blocked (`403 Forbidden`) from all proxy/MCP/vault endpoints.
    - Foreign host receiving a `veyl_ph_` handle -> dropped immediately with **HTTP 403 Forbidden** + signed audit entry.
    - High-risk writes (`POST /v1/refunds` exceeding JSON path cap `$.amount > 50000`) pause outbound execution for end-to-end encrypted (`X25519` + `Ed25519`) biometric Face ID / Touch ID lease approval.
 
@@ -92,20 +91,20 @@ When developers run coding assistants (`Claude Code`, `Codex`, `Claude Desktop`,
 Canonical download directory: https://kuropass.com/downloads.html  
 Checksums manifest: https://kuropass.com/downloads/checksums.txt
 
-- **`KuroPass-macos-arm64.zip`** (`12.5 MB`, macOS 13+ Apple Silicon `arm64`, bundles `KuroPass.app`, `libveyl_ffi.dylib`, `kuropassd`, `kuropass`, `kuropass-native-host`)  
-  SHA-256: `c08b6d686dfe833bdc535781c932d7444faa536e6a62d812214fd6551102aa18`
-- **`KuroPass-cli-macos-arm64.tar.gz`** (`14.7 MB`, macOS arm64 CLI, `kuropassd`, `kuropass-relay`, `kuropass-native-host`)  
-  SHA-256: `f2659c4e7a78e152f2a7cccb28104b5ac996e921b6165710c853e0d8101da711`
+- **`KuroPass-macos-arm64.zip`** (`15.4 MB`, macOS 13+ Apple Silicon `arm64`, bundles `KuroPass.app`, `libveyl_ffi.dylib`, `kuropassd`, `kuropass`, `kuropass-native-host`)  
+  SHA-256: `ebf44e44c87012334e1457d3ac550f796ec7130ec3542f50e7c6cdbe65a4ef10`
+- **`KuroPass-cli-macos-arm64.tar.gz`** (`16.6 MB`, macOS arm64 CLI, `kuropassd`, `kuropass-relay`, `kuropass-native-host`)  
+  SHA-256: `602aaf1e3cd11988b1d759ccff950823d50ad04d02cb00d211e863e126e0870a`
 - **`KuroPass-linux-x86_64.tar.gz`** (`19.5 MB`, Linux `x86_64` GTK3 Desktop GUI, `libveyl_ffi.so`, `kuropass://` handler)  
   SHA-256: `e7db46cefea832178c3e2df519b5ac28793811533e63e018ecd6d6d1738689ef`
 - **`KuroPass-cli-linux-x86_64.tar.gz`** (`16.6 MB`, Linux `x86_64` headless CLI, `kuropassd`, `kuropass-relay`, `kuropass-native-host`)  
   SHA-256: `cbd494f4c25104e80cccb14764e3511fdc3b6fcd587d7aa07c1cf30a3745f2a8`
 - **`KuroPass-windows-x64.zip`** (`30.1 MB`, Windows `x64` Desktop GUI, `veyl_ffi.dll`, CLI, daemon, HKCU Chrome host)  
   SHA-256: `797d42529692c4d3ea881aa4b9430fa9a0ffc34d7dbbbc4c1636fa9af78ba274`
-- **`KuroPass-android-arm64.apk`** (`41.2 MB`, Android `arm64-v8a`, Flutter + `libveyl_ffi.so`, 2FA QR scanner, biometric approvals)  
-  SHA-256: `79562b338324f4019d83bd197d72d51813e3d633b2a1575548394b795ceadcb4`
+- **`KuroPass-android-arm64.apk`** (`42.0 MB`, Android `arm64-v8a`, Flutter + `libveyl_ffi.so`, 2FA QR scanner, biometric approvals)  
+  SHA-256: `a944045e04b3720be1c49812ace2672f8289b8dca8efc8e6e6b883b069bfdad8`
 - **`KuroPass-chrome-mv3.zip`** (`33 KB`, Chrome / Edge / Brave Manifest V3 extension via `kuropass install-chrome-host`, shortcut `Alt+Shift+V`)  
-  SHA-256: `479d9ede983419249bf3af48e835ca7f6ac342915bf0d7cb26ed58b42b63888e`
+  SHA-256: `653ce7e0af849bf0cd1706e284977f94b16f97c4e92757230b2a583836c44366`
 - **iOS / iPadOS:** Built cleanly from source via `scripts/build_ios.sh` (`VeylFfi.xcframework`).
 
 ---

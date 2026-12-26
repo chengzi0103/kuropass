@@ -4,10 +4,10 @@
 
 **Zero-plaintext password manager, developer secrets vault, and AI Agent MCP gateway built in Rust.**
 
-[![Release v1.0.0](https://img.shields.io/badge/release-v1.0.0-111827?style=flat-square)](https://github.com/chengzi0103/kuropass/releases/tag/v1.0.0)
+[![Release v1.0.2](https://img.shields.io/badge/release-v1.0.2-111827?style=flat-square)](https://github.com/chengzi0103/kuropass/releases/tag/v1.0.2)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-0ea5e9?style=flat-square)](LICENSE-MIT)
 [![Rust: 9 Core Crates](https://img.shields.io/badge/rust-9%20core%20crates-b7410e?style=flat-square)](#repository-structure--open-core-license-boundary)
-[![MCP: 4 Zero-Plaintext Tools](https://img.shields.io/badge/MCP-4%20zero--plaintext%20tools-10b981?style=flat-square)](#b-connect-claude-code-codex-or-cursor-via-mcp)
+[![MCP: 16 Zero-Plaintext Tools](https://img.shields.io/badge/MCP-16%20zero--plaintext%20tools-10b981?style=flat-square)](#b-connect-claude-code-codex-or-cursor-via-mcp)
 [![Website: kuropass.com](https://img.shields.io/badge/website-kuropass.com-6366f1?style=flat-square)](https://kuropass.com)
 
 [Website](https://kuropass.com) · [Secrets Management Guide](https://kuropass.com/secrets-management.html) · [Downloads](#downloads--automatic-updates) · [中文文档](https://kuropass.com/zh/) · [llms.txt](https://kuropass.com/llms.txt)
@@ -52,6 +52,8 @@ flowchart LR
 - **Streaming Multi-Encoding Redaction (`crates/veyl-policy`)**: `Aho-Corasick` matcher scrubs raw secret values, standard Base64, URL-safe Base64 (no-pad), and RFC 3986 percent-encoded variants from subprocess streams.
 - **Tamper-Evident Local Audit Trail**: Every CLI, proxy, and vault operation appends to a SHA-256 hash chain verified anytime with `kuropass audit-verify`.
 - **Passwords, Passkeys, 2FA & SSH Keys**: Desktop/mobile clients (Flutter + C-ABI `veyl-ffi`) store passwords, WebAuthn ES256 Passkeys, TOTP 2FA codes, `.env` API secrets, and `~/.ssh` keys.
+- **Same-LAN Phone Face ID Remote Unlock**: Unlock a locked Mac/desktop from your iPhone or Android on the same Wi-Fi in one tap (or QR scan + 6-digit `XXX-XXX` code). Privacy-safe `account_tag` and masked `email_hint` auto-match only your own devices without exposing raw emails, while ephemeral X25519 E2EE transfers unlock credentials over a 120s single-use challenge and non-loopback LAN callers remain strictly blocked (`403`) from proxy/MCP/vault endpoints.
+- **Unified App & CLI Passwordless IPC**: Unlock `KuroPass.app` once and run `kuropass run`, `kuropass status`, `kuropass doctor`, `kuropass project onboard`, and `kuropass mcp` passwordlessly over a `0600` same-UID Unix socket (Policy A2: placeholder-proxy mode works passwordlessly everywhere; `--raw-inject` requires `.kuropass.toml` or `kuropass trust`).
 - **Chrome / Brave / Edge MV3 Extension (`apps/veyl_chrome`)**: Native Messaging bridge (`com.kuropass.native`) with `Alt+Shift+V` quick fill and zero background cloud tracking.
 - **Zero-Server Team Sharing**: Export encrypted `.kuroshare` archives, send direct X25519/Ed25519 E2EE inbox shares, or create zero-knowledge drop links whose decryption `#fragment` key stays out-of-band and is decrypted locally in browser WASM via [`kuropass.com/share.html`](https://kuropass.com/share.html).
 
@@ -59,9 +61,12 @@ flowchart LR
 
 ## 30-Second Quickstart
 
-### A. Replace `.env` Files with Git Auto-Bind
+### A. Install CLI & Replace `.env` Files with Git Auto-Bind
 
 ```bash
+# 0. One-line SHA-256 verified CLI & daemon install (macOS arm64 / Linux x86_64)
+curl -fsSL https://kuropass.com/install.sh | sh
+
 # 1. Initialize a local encrypted vault (password-only zero-knowledge)
 kuropass init --email you@example.com
 
@@ -74,22 +79,32 @@ kuropass add-secret \
   --hosts api.openai.com \
   --env dev
 
-# 3. TOFU-pin the current Git repo or worktree (< 0.5 ms auto-load)
-kuropass trust --env dev
+# 3. Onboard the project (encrypt .env -> vault + write zero-plaintext .kuropass.toml)
+kuropass project onboard --project my-app --trust
 
-# 4. Run any command with placeholder-only env injection + stdout redaction
+# 4. Run any command passwordlessly against unlocked KuroPass App / kuropassd + stdout redaction
+kuropass status
+kuropass doctor
 kuropass run -- claude
 
-# Optional: auto-export placeholder-only vars when entering trusted repos
+# Optional: unlock your locked desktop from your phone over the same Wi-Fi (Face ID + E2EE)
+kuropass unlock --phone
+
+# Optional: auto-export placeholder-only vars when entering bound repos
 eval "$(kuropass hook zsh)"
 ```
 
 ### B. Connect Claude Code, Codex, or Cursor via MCP
 
-Unlock `kuropassd` once in your terminal, then configure your client to run `kuropass mcp` over stdio:
+Unlock `KuroPass App` (or run `kuropass unlock`), then install both the MCP config and global Agent Skill across Claude Desktop, Claude Code, Codex, Cursor, and Antigravity:
 
 ```bash
-kuropass unlock
+kuropass install-mcp --client all
+kuropass install-skill --client all
+kuropass doctor
+
+# Or install the standalone Agent Skill directly from this public repo via skills.sh:
+npx skills add chengzi0103/kuropass
 ```
 
 ```json
@@ -103,14 +118,26 @@ kuropass unlock
 }
 ```
 
-`kuropass mcp` exposes **4 zero-plaintext tools** (also accepting `kuropass_*` aliases):
+`kuropass mcp` exposes **16 zero-plaintext tools** plus protocol-level `instructions` (`veyl_*` aliases remain supported for core tools):
 
 | Tool | Plaintext Returned? | Purpose |
 | :--- | :---: | :--- |
-| `veyl_status` | No | Reports daemon/vault lock state, route count, active leases, and blocked exfiltration count. |
-| `veyl_list_handles` | No | Lists authorized secret aliases, environments, and `allowed_hosts` metadata. |
-| `veyl_request_lease` | No | Requests a time-bounded placeholder handle/lease (enforcing policy rules and approval tiers). |
-| `veyl_http_request` | No | Proxies an outbound HTTP request to an allowlisted host with secret injection in RAM and redacted output. |
+| `kuropass_project_context` | No | Inspects workspace `.kuropass.toml`, Git trust, env keys, missing required keys, handles, logins, SSH hosts, notes, and encrypted files. |
+| `kuropass_list_items` | No | Lists item metadata across all kinds (`api_secret`, `env_bundle`, `login`, `ssh_key`, `secure_note`, `secure_file`, `passkey`). |
+| `kuropass_onboard_workspace` | No | Autonomously encrypts/imports local `.env` files straight from disk, TOFU-trusts the repo, and writes `.kuropass.toml`. |
+| `kuropass_update_metadata` | No | Organizes vault items (`project`, `tags`, `repo`) without reading or modifying any secret value. |
+| `kuropass_generate_secret` | No | Generates CSPRNG internal secret env vars (e.g. `JWT_SECRET_KEY`, `WEBHOOK_SECRET`) directly inside the vault. |
+| `kuropass_status` | No | Reports daemon/vault lock state, route count, active leases, and blocked exfiltration count. |
+| `kuropass_list_handles` | No | Lists authorized secret aliases, environments, and `allowed_hosts` metadata. |
+| `kuropass_list_projects` | No | Lists project groups with item counts, environments, and credential kinds. |
+| `kuropass_list_files` | No | Lists encrypted secure file and attachment metadata plus storage quota usage. |
+| `kuropass_share_limits` | No | Queries active relay tier and share limits (max TTL, max claims, max ciphertext size). |
+| `kuropass_share_create_link` | No | Creates an encrypted relay drop link or `--offline` inline link with out-of-band `share_key`. |
+| `kuropass_share_send_direct` | No | End-to-end encrypts (X25519 + Ed25519) and sends secrets directly to another KuroPass user. |
+| `kuropass_share_inbox` | No | Lists and signature-verifies pending incoming E2EE direct shares (metadata preview only). |
+| `kuropass_share_accept` | No | Claims a share link/snippet or accepts/rejects inbox shares into isolated `SharedIn` vault. |
+| `kuropass_request_lease` | No | Requests a time-bounded placeholder handle/lease (enforcing policy rules and approval tiers). |
+| `kuropass_http_request` | No | Proxies an outbound HTTP request to an allowlisted host with secret injection in RAM and redacted output. |
 
 ### C. Zero-Trace Migration & Browser Extension
 
@@ -135,9 +162,12 @@ kuropass share export --repo github.com/org/app --out team-secrets.kuroshare
 # Accept an offline .kuroshare bundle into your SharedIn vault
 kuropass share accept team-secrets.kuroshare --key <share-passphrase>
 
-# Send directly to another KuroPass user (X25519/Ed25519) or create a drop link
+# Check relay tier share limits, send directly (X25519/Ed25519), or create a drop / offline link
+kuropass share limits
 kuropass share send --to teammate@example.com --repo github.com/org/app
 kuropass share drop --repo github.com/org/app --ttl-sec 604800 --max-claims 5
+kuropass share drop --project my-app --offline
+kuropass share claim "<share-url-or-pasted-snippet>"
 ```
 
 Verify your tamper-evident local audit chain anytime:
@@ -155,7 +185,7 @@ kuropass audit-verify
 | Capability | KuroPass | Doppler | Infisical | HashiCorp Vault | SOPS / age |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Primary Model | Local-first E2EE vault + AI proxy | Managed cloud secrets | Open-core cloud/self-host | Enterprise server/KMS | Encrypted files in Git |
-| AI Agent Zero-Plaintext MCP | Built-in (`veyl_ph_*` + 4 tools) | No | No | No | No |
+| AI Agent Zero-Plaintext MCP | Built-in (`veyl_ph_*` + 16 tools + Global Skill + autonomous `.kuropass.toml` onboarding) | No | No | No | No |
 | Streaming Output Redaction | Built-in (Aho-Corasick) | No | No | No | No |
 | Host-Allowlist Outbound Proxy | Built-in (`127.0.0.1:4789`) | No | No | No | No |
 | Self-Hostable Sync | Single Docker container (`kuropass-relay`) | No (SaaS only) | Yes (Docker/K8s) | Yes (heavy ops) | Git only (no server) |
@@ -178,17 +208,17 @@ See the full objective matrices at [kuropass.com/secrets-management.html](https:
 
 ## Downloads & Automatic Updates
 
-Official `v1.0.0` binaries and machine-readable manifests are published at [kuropass.com/downloads.html](https://kuropass.com/downloads.html) ([`latest.json`](apps/kuropass_web/downloads/latest.json) · [`checksums.txt`](apps/kuropass_web/downloads/checksums.txt)).
+Official `v1.0.2` binaries and machine-readable manifests are published at [kuropass.com/downloads.html](https://kuropass.com/downloads.html) ([`latest.json`](apps/kuropass_web/downloads/latest.json) · [`checksums.txt`](apps/kuropass_web/downloads/checksums.txt)).
 
 | Platform | Target | Artifact | Size | SHA-256 |
 | :--- | :--- | :--- | :--- | :--- |
-| macOS Desktop | macOS 13+ arm64 | `KuroPass-macos-arm64.zip` | 12.5 MB | `c08b6d686dfe833bdc535781c932d7444faa536e6a62d812214fd6551102aa18` |
-| macOS CLI & Daemon | macOS arm64 CLI | `KuroPass-cli-macos-arm64.tar.gz` | 14.7 MB | `f2659c4e7a78e152f2a7cccb28104b5ac996e921b6165710c853e0d8101da711` |
+| macOS Desktop | macOS 13+ arm64 | `KuroPass-macos-arm64.zip` | 15.4 MB | `ebf44e44c87012334e1457d3ac550f796ec7130ec3542f50e7c6cdbe65a4ef10` |
+| macOS CLI & Daemon | macOS arm64 CLI | `KuroPass-cli-macos-arm64.tar.gz` | 16.6 MB | `602aaf1e3cd11988b1d759ccff950823d50ad04d02cb00d211e863e126e0870a` |
 | Linux Desktop | Linux x86_64 GUI | `KuroPass-linux-x86_64.tar.gz` | 19.5 MB | `e7db46cefea832178c3e2df519b5ac28793811533e63e018ecd6d6d1738689ef` |
 | Linux CLI & Daemon | Linux x86_64 CLI | `KuroPass-cli-linux-x86_64.tar.gz` | 16.6 MB | `cbd494f4c25104e80cccb14764e3511fdc3b6fcd587d7aa07c1cf30a3745f2a8` |
 | Windows Desktop & CLI | Windows x64 | `KuroPass-windows-x64.zip` | 30.1 MB | `797d42529692c4d3ea881aa4b9430fa9a0ffc34d7dbbbc4c1636fa9af78ba274` |
-| Android Release | Android arm64-v8a | `KuroPass-android-arm64.apk` | 41.2 MB | `79562b338324f4019d83bd197d72d51813e3d633b2a1575548394b795ceadcb4` |
-| Chrome / Edge / Brave | MV3 Extension | `KuroPass-chrome-mv3.zip` | 33 KB | `479d9ede983419249bf3af48e835ca7f6ac342915bf0d7cb26ed58b42b63888e` |
+| Android Release | Android arm64-v8a | `KuroPass-android-arm64.apk` | 42.0 MB | `a944045e04b3720be1c49812ace2672f8289b8dca8efc8e6e6b883b069bfdad8` |
+| Chrome / Edge / Brave | MV3 Extension | `KuroPass-chrome-mv3.zip` | 33 KB | `653ce7e0af849bf0cd1706e284977f94b16f97c4e92757230b2a583836c44366` |
 
 iOS / iPadOS can be built directly from source (see [Build & Test from Source](#build--test-from-source)); automated multi-platform release pipelines live in `.github/workflows/release.yml`.
 

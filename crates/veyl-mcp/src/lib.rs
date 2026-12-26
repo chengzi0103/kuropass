@@ -6,7 +6,22 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use url::Url;
-use veyl_proxy::ProxyState;
+use veyl_proxy::{
+    GenerateSecretReq, OnboardWorkspaceReq, ProxyState, ShareAcceptReq, ShareCreateLinkReq,
+    ShareSendDirectReq, UpdateMetadataReq,
+};
+
+const MCP_SERVER_INSTRUCTIONS: &str = "\
+KuroPass is the local zero-plaintext secrets vault and autonomous AI Agent gateway.
+Mandatory rules for every project workspace (handle secrets autonomously with zero human friction):
+1. NEVER read plaintext `.env*` files, paste raw API keys/passwords/tokens into prompts, or run `kuropass get --reveal`.
+2. Start by calling `kuropass_project_context(cwd)` to inspect `.kuropass.toml`, env keys, missing required keys, API handles, logins, SSH hosts, notes, and encrypted files (zero plaintext).
+3. Handle routine secrets setup AUTONOMOUSLY — do NOT ask the user to manually organize items, run onboard commands, or invent dev secrets:
+   - Unbound workspace or `.env` on disk -> call `kuropass_onboard_workspace(cwd, project?)` to encrypt/import `.env` directly on disk, TOFU-trust the repo, and write `.kuropass.toml` without exposing plaintext.
+   - Unassigned SSH/login/key items belonging to this project -> inspect via `kuropass_list_items(query)` and call `kuropass_update_metadata(item_ids, project, add_tags?, repo?)` to organize them automatically.
+   - Missing internal random dev/test secrets (e.g. `JWT_SECRET_KEY`, `WEBHOOK_SECRET`, `SESSION_SECRET`) or non-secret defaults -> call `kuropass_generate_secret(project, env, entries)` so KuroPass generates CSPRNG values inside the vault without exposing plaintext.
+4. Only ask the user for human action when: (a) KuroPass is locked/offline (`kuropass_status`), or (b) an external third-party credential / production password that cannot be generated locally must be entered once.
+5. For authenticated HTTPS APIs use `kuropass_http_request`; for dev servers/tests/migrations/deploys use `kuropass run -- <cmd>` (or `kuropass run --raw-inject -- <cmd>` in bound dirs).";
 
 enum McpBackend {
     Local(Arc<ProxyState>),
@@ -85,7 +100,8 @@ impl McpServer {
                     "serverInfo": {
                         "name": "kuropass",
                         "version": env!("CARGO_PKG_VERSION")
-                    }
+                    },
+                    "instructions": MCP_SERVER_INSTRUCTIONS
                 }
             }),
             "ping" => json!({ "jsonrpc": "2.0", "id": id, "result": {} }),
@@ -120,9 +136,19 @@ impl McpServer {
 
     async fn call_tool(&self, name: &str, args: &Value) -> (String, bool) {
         match name {
+            "kuropass_project_context" => self.project_context(args).await,
+            "kuropass_list_items" => self.list_items(args).await,
+            "kuropass_onboard_workspace" => self.onboard_workspace(args).await,
+            "kuropass_update_metadata" => self.update_metadata(args).await,
+            "kuropass_generate_secret" => self.generate_secret(args).await,
             "kuropass_list_handles" | "veyl_list_handles" => self.list_handles(args).await,
             "kuropass_list_projects" => self.list_projects(args).await,
             "kuropass_list_files" => self.list_files(args).await,
+            "kuropass_share_limits" => self.share_limits(args).await,
+            "kuropass_share_create_link" => self.share_create_link(args).await,
+            "kuropass_share_send_direct" => self.share_send_direct(args).await,
+            "kuropass_share_inbox" => self.share_inbox(args).await,
+            "kuropass_share_accept" => self.share_accept(args).await,
             "kuropass_request_lease" | "veyl_request_lease" => self.request_lease(args).await,
             "kuropass_http_request" | "veyl_http_request" => self.exec_http_request(args).await,
             "kuropass_status" | "veyl_status" => self.status().await,
@@ -179,6 +205,157 @@ impl McpServer {
         }
         serde_json::from_str(&body)
             .map_err(|e| (Some(status), format!("invalid JSON from kuropassd: {e}")))
+    }
+
+    async fn project_context(&self, args: &Value) -> (String, bool) {
+        let cwd = args["cwd"].as_str();
+        let project = args["project"].as_str();
+        let env = args["env"].as_str();
+        match &self.backend {
+            McpBackend::Local(state) => {
+                state.sync_from_store_if_changed().await;
+                if !state.is_vault_unlocked().await && state.routes.read().await.is_empty() {
+                    return ("vault is locked; unlock KuroPass App or run `kuropass unlock` first".into(), true);
+                }
+                let ctx = state.project_context_metadata(cwd, project, env).await;
+                (ctx.to_string(), false)
+            }
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_get(
+                    http_client,
+                    self.clean_base_url(),
+                    "/_veyl/project-context",
+                    &[("cwd", cwd), ("project", project), ("env", env)],
+                )
+                .await
+                {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+        }
+    }
+
+    async fn list_items(&self, args: &Value) -> (String, bool) {
+        let query = args["query"].as_str();
+        let project = args["project"].as_str();
+        let kind = args["kind"].as_str();
+        let env = args["env"].as_str();
+        match &self.backend {
+            McpBackend::Local(state) => {
+                state.sync_from_store_if_changed().await;
+                if !state.is_vault_unlocked().await && state.routes.read().await.is_empty() {
+                    return ("vault is locked; unlock KuroPass App or run `kuropass unlock` first".into(), true);
+                }
+                let items = state.list_items_metadata(query, project, kind, env).await;
+                (json!({ "items": items }).to_string(), false)
+            }
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_get(
+                    http_client,
+                    self.clean_base_url(),
+                    "/_veyl/items",
+                    &[
+                        ("query", query),
+                        ("project", project),
+                        ("kind", kind),
+                        ("env", env),
+                    ],
+                )
+                .await
+                {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+        }
+    }
+
+    async fn onboard_workspace(&self, args: &Value) -> (String, bool) {
+        let payload = if args.is_null() { json!({}) } else { args.clone() };
+        match &self.backend {
+            McpBackend::Local(state) => {
+                let req: OnboardWorkspaceReq = match serde_json::from_value(payload) {
+                    Ok(r) => r,
+                    Err(e) => return (format!("invalid onboard_workspace arguments: {e}"), true),
+                };
+                match state.onboard_workspace(req).await {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_post(
+                    http_client,
+                    self.clean_base_url(),
+                    "/_veyl/onboard",
+                    payload,
+                )
+                .await
+                {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+        }
+    }
+
+    async fn update_metadata(&self, args: &Value) -> (String, bool) {
+        let payload = if args.is_null() { json!({}) } else { args.clone() };
+        match &self.backend {
+            McpBackend::Local(state) => {
+                let req: UpdateMetadataReq = match serde_json::from_value(payload) {
+                    Ok(r) => r,
+                    Err(e) => return (format!("invalid update_metadata arguments: {e}"), true),
+                };
+                match state.update_items_metadata(req).await {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_post(
+                    http_client,
+                    self.clean_base_url(),
+                    "/_veyl/items/metadata",
+                    payload,
+                )
+                .await
+                {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+        }
+    }
+
+    async fn generate_secret(&self, args: &Value) -> (String, bool) {
+        let payload = if args.is_null() { json!({}) } else { args.clone() };
+        match &self.backend {
+            McpBackend::Local(state) => {
+                let req: GenerateSecretReq = match serde_json::from_value(payload) {
+                    Ok(r) => r,
+                    Err(e) => return (format!("invalid generate_secret arguments: {e}"), true),
+                };
+                match state.generate_secret_env(req).await {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_post(
+                    http_client,
+                    self.clean_base_url(),
+                    "/_veyl/secrets/generate",
+                    payload,
+                )
+                .await
+                {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+        }
     }
 
     async fn list_handles(&self, args: &Value) -> (String, bool) {
@@ -254,6 +431,140 @@ impl McpServer {
                     self.clean_base_url(),
                     "/_veyl/files",
                     &[("project", project_filter), ("query", query)],
+                )
+                .await
+                {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+        }
+    }
+
+    async fn share_limits(&self, args: &Value) -> (String, bool) {
+        let relay_url = args["relay_url"].as_str();
+        match &self.backend {
+            McpBackend::Local(state) => match state.share_limits(relay_url).await {
+                Ok(v) => (v.to_string(), false),
+                Err((_st, msg)) => (msg, true),
+            },
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_get(
+                    http_client,
+                    self.clean_base_url(),
+                    "/_veyl/shares/limits",
+                    &[("relay_url", relay_url)],
+                )
+                .await
+                {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+        }
+    }
+
+    async fn share_create_link(&self, args: &Value) -> (String, bool) {
+        let payload = if args.is_null() { json!({}) } else { args.clone() };
+        match &self.backend {
+            McpBackend::Local(state) => {
+                let req: ShareCreateLinkReq = match serde_json::from_value(payload) {
+                    Ok(r) => r,
+                    Err(e) => return (format!("invalid share_create_link arguments: {e}"), true),
+                };
+                match state.share_create_link(req).await {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_post(
+                    http_client,
+                    self.clean_base_url(),
+                    "/_veyl/shares/drop",
+                    payload,
+                )
+                .await
+                {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+        }
+    }
+
+    async fn share_send_direct(&self, args: &Value) -> (String, bool) {
+        let payload = if args.is_null() { json!({}) } else { args.clone() };
+        match &self.backend {
+            McpBackend::Local(state) => {
+                let req: ShareSendDirectReq = match serde_json::from_value(payload) {
+                    Ok(r) => r,
+                    Err(e) => return (format!("invalid share_send_direct arguments: {e}"), true),
+                };
+                match state.share_send_direct(req).await {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_post(
+                    http_client,
+                    self.clean_base_url(),
+                    "/_veyl/shares/send",
+                    payload,
+                )
+                .await
+                {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+        }
+    }
+
+    async fn share_inbox(&self, args: &Value) -> (String, bool) {
+        let relay_url = args["relay_url"].as_str();
+        let share_key = args["share_key"].as_str();
+        match &self.backend {
+            McpBackend::Local(state) => match state.share_list_inbox(relay_url, share_key).await {
+                Ok(v) => (v.to_string(), false),
+                Err((_st, msg)) => (msg, true),
+            },
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_get(
+                    http_client,
+                    self.clean_base_url(),
+                    "/_veyl/shares/inbox",
+                    &[("relay_url", relay_url), ("share_key", share_key)],
+                )
+                .await
+                {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+        }
+    }
+
+    async fn share_accept(&self, args: &Value) -> (String, bool) {
+        let payload = if args.is_null() { json!({}) } else { args.clone() };
+        match &self.backend {
+            McpBackend::Local(state) => {
+                let req: ShareAcceptReq = match serde_json::from_value(payload) {
+                    Ok(r) => r,
+                    Err(e) => return (format!("invalid share_accept arguments: {e}"), true),
+                };
+                match state.share_accept(req).await {
+                    Ok(v) => (v.to_string(), false),
+                    Err((_st, msg)) => (msg, true),
+                }
+            }
+            McpBackend::Daemon { http_client } => {
+                match Self::daemon_post(
+                    http_client,
+                    self.clean_base_url(),
+                    "/_veyl/shares/accept",
+                    payload,
                 )
                 .await
                 {
@@ -458,6 +769,94 @@ fn extract_error_msg(status: u16, body: &str) -> String {
 fn tool_definitions() -> Vec<Value> {
     vec![
         json!({
+            "name": "kuropass_project_context",
+            "description": "Inspect the full zero-plaintext KuroPass context for a workspace directory (`cwd`) or `project`: discovers `.kuropass.toml`, Git trust status, env variable keys, missing required keys, API handles, logins, SSH hosts, notes, encrypted files, and recommended `kuropass run` commands. Never returns secret values.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "cwd": { "type": "string", "description": "Absolute workspace directory path to inspect for `.kuropass.toml` and Git repo binding." },
+                    "project": { "type": "string", "description": "Optional explicit KuroPass project name." },
+                    "env": { "type": "string", "description": "Optional target environment (e.g. dev, staging, prod)." }
+                }
+            }
+        }),
+        json!({
+            "name": "kuropass_list_items",
+            "description": "List vault item metadata across all kinds (`api_secret`, `env_bundle`, `login`, `ssh_key`, `secure_note`, `secure_file`, `passkey`) filtered by project, kind, env, or search query. Never returns plaintext secrets.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string" },
+                    "kind": { "type": "string" },
+                    "env": { "type": "string" },
+                    "query": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "kuropass_onboard_workspace",
+            "description": "Autonomously onboard a project directory with zero plaintext exposure: encrypts & imports local `.env`/`.env.local` directly from disk into the vault, TOFU-trusts the Git repo, writes `.kuropass.toml`, and reloads proxy routes.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["cwd"],
+                "properties": {
+                    "cwd": { "type": "string", "description": "Absolute project directory path." },
+                    "project": { "type": "string", "description": "Optional explicit KuroPass project name (auto-derived if omitted)." },
+                    "env": { "type": "string", "description": "Target environment (default `dev`)." },
+                    "env_file": { "type": "string", "description": "Optional explicit dotenv path to import." },
+                    "import_dotenv": { "type": "boolean", "description": "Auto-import `.env`/`.env.local` if present (default true)." },
+                    "trust": { "type": "boolean", "description": "TOFU-trust the Git workspace (default true)." },
+                    "write_manifest": { "type": "boolean", "description": "Write zero-plaintext `.kuropass.toml` (default true)." },
+                    "force_manifest": { "type": "boolean", "description": "Overwrite existing `.kuropass.toml` if present (default false)." }
+                }
+            }
+        }),
+        json!({
+            "name": "kuropass_update_metadata",
+            "description": "Autonomously organize vault items by updating ONLY non-secret metadata (`project`, `add_tags`, `remove_tags`, `repo`). Never reads, modifies, or returns passwords, secret values, or private keys.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["item_ids"],
+                "properties": {
+                    "item_ids": { "type": "array", "items": { "type": "string" }, "description": "Vault item IDs to organize." },
+                    "project": { "type": "string", "description": "Assign items to this KuroPass project." },
+                    "clear_project": { "type": "boolean" },
+                    "add_tags": { "type": "array", "items": { "type": "string" } },
+                    "remove_tags": { "type": "array", "items": { "type": "string" } },
+                    "repo": { "type": "string", "description": "Optional Git repository URL/ID to bind on API secrets and env bundles." }
+                }
+            }
+        }),
+        json!({
+            "name": "kuropass_generate_secret",
+            "description": "Autonomously generate CSPRNG internal secret env vars (e.g. `JWT_SECRET_KEY`, `WEBHOOK_SECRET`, `SESSION_SECRET`) or store non-secret public defaults inside the encrypted vault without ever returning plaintext values. Idempotent (`overwrite: false` by default) and blocks `prod` unless `allow_prod: true`.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["project", "entries"],
+                "properties": {
+                    "project": { "type": "string" },
+                    "env": { "type": "string", "description": "Target environment (default `dev`)." },
+                    "repo": { "type": "string" },
+                    "overwrite": { "type": "boolean", "description": "Overwrite existing keys (default false)." },
+                    "allow_prod": { "type": "boolean", "description": "Must be true to write to `prod` (default false)." },
+                    "entries": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["key"],
+                            "properties": {
+                                "key": { "type": "string" },
+                                "generate": { "type": "boolean", "description": "Generate random secret via CSPRNG (default true)." },
+                                "public_value": { "type": "string", "description": "Non-secret public default only (rejected if key/value looks sensitive)." },
+                                "format": { "type": "string", "enum": ["base64url", "hex", "alnum"] },
+                                "bytes": { "type": "integer", "minimum": 16, "maximum": 64 }
+                            }
+                        }
+                    }
+                }
+            }
+        }),
+        json!({
             "name": "kuropass_list_handles",
             "description": "List available KuroPass secret handles, projects, and policy boundaries (metadata only, never exposes secret values).",
             "inputSchema": {
@@ -487,6 +886,83 @@ fn tool_definitions() -> Vec<Value> {
                 "properties": {
                     "project": { "type": "string" },
                     "query": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "kuropass_share_limits",
+            "description": "Query the active relay tier and share limits (max TTL, max claims, max ciphertext payload size).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "relay_url": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "kuropass_share_create_link",
+            "description": "Create an encrypted zero-knowledge share link (web_url, deep_link, and out-of-band share_key) for item_ids, handles, project, or repo_id. Never returns plaintext secret values.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "item_ids": { "type": "array", "items": { "type": "string" } },
+                    "handles": { "type": "array", "items": { "type": "string" } },
+                    "project": { "type": "string" },
+                    "repo_id": { "type": "string" },
+                    "title": { "type": "string" },
+                    "ttl_sec": { "type": "integer", "minimum": 60 },
+                    "max_claims": { "type": "integer", "minimum": 1 },
+                    "share_key": { "type": "string" },
+                    "require_share_key": { "type": "boolean" },
+                    "relay_url": { "type": "string" },
+                    "offline": { "type": "boolean" }
+                }
+            }
+        }),
+        json!({
+            "name": "kuropass_share_send_direct",
+            "description": "End-to-end encrypt (X25519 + Ed25519) and send item_ids, handles, project, or repo_id directly to another KuroPass user by email. Returns metadata and share_key only (never plaintext secrets).",
+            "inputSchema": {
+                "type": "object",
+                "required": ["recipient_email"],
+                "properties": {
+                    "recipient_email": { "type": "string" },
+                    "item_ids": { "type": "array", "items": { "type": "string" } },
+                    "handles": { "type": "array", "items": { "type": "string" } },
+                    "project": { "type": "string" },
+                    "repo_id": { "type": "string" },
+                    "title": { "type": "string" },
+                    "ttl_hours": { "type": "integer", "minimum": 1 },
+                    "share_key": { "type": "string" },
+                    "require_share_key": { "type": "boolean" },
+                    "relay_url": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "kuropass_share_inbox",
+            "description": "List and verify pending incoming E2EE direct shares in your relay inbox (metadata preview only; zero local write, never exposes plaintext secrets).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "share_key": { "type": "string" },
+                    "relay_url": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "kuropass_share_accept",
+            "description": "Claim an encrypted share link/snippet (`uri`) or accept/reject pending inbox direct share(s) (`share_id` / `all` / `reject`) into isolated SharedIn vault. Returns import summary metadata only (never plaintext secrets).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "uri": { "type": "string" },
+                    "fragment_key": { "type": "string" },
+                    "share_id": { "type": "string" },
+                    "all": { "type": "boolean" },
+                    "reject": { "type": "boolean" },
+                    "share_key": { "type": "string" },
+                    "relay_url": { "type": "string" }
                 }
             }
         }),
@@ -555,7 +1031,8 @@ pub fn offline_handle_line(line: &str, proxy_base_url: &str) -> Option<String> {
             "result": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": { "tools": {} },
-                "serverInfo": { "name": "kuropass", "version": env!("CARGO_PKG_VERSION") }
+                "serverInfo": { "name": "kuropass", "version": env!("CARGO_PKG_VERSION") },
+                "instructions": MCP_SERVER_INSTRUCTIONS
             }
         }),
         "ping" => json!({ "jsonrpc": "2.0", "id": id, "result": {} }),
@@ -580,8 +1057,20 @@ pub fn offline_handle_line(line: &str, proxy_base_url: &str) -> Option<String> {
                     .to_string(),
                     false,
                 ),
-                "veyl_list_handles"
+                "kuropass_project_context"
+                | "kuropass_list_items"
+                | "kuropass_onboard_workspace"
+                | "kuropass_update_metadata"
+                | "kuropass_generate_secret"
+                | "veyl_list_handles"
                 | "kuropass_list_handles"
+                | "kuropass_list_projects"
+                | "kuropass_list_files"
+                | "kuropass_share_limits"
+                | "kuropass_share_create_link"
+                | "kuropass_share_send_direct"
+                | "kuropass_share_inbox"
+                | "kuropass_share_accept"
                 | "veyl_http_request"
                 | "kuropass_http_request"
                 | "veyl_request_lease"
@@ -703,9 +1192,27 @@ mod tests {
             .await
             .unwrap();
         assert!(!list_raw.contains("get_plaintext"));
+        assert!(list_raw.contains("kuropass_project_context"));
+        assert!(list_raw.contains("kuropass_list_items"));
+        assert!(list_raw.contains("kuropass_onboard_workspace"));
+        assert!(list_raw.contains("kuropass_update_metadata"));
+        assert!(list_raw.contains("kuropass_generate_secret"));
         assert!(list_raw.contains("kuropass_list_handles"));
+
+        // 1b. initialize must include protocol instructions
+        let init_raw = mcp
+            .handle_line(r#"{"jsonrpc":"2.0","id":10,"method":"initialize"}"#)
+            .await
+            .unwrap();
+        assert!(init_raw.contains("instructions"));
+        assert!(init_raw.contains("kuropass_project_context"));
         assert!(list_raw.contains("kuropass_list_projects"));
         assert!(list_raw.contains("kuropass_list_files"));
+        assert!(list_raw.contains("kuropass_share_limits"));
+        assert!(list_raw.contains("kuropass_share_create_link"));
+        assert!(list_raw.contains("kuropass_share_send_direct"));
+        assert!(list_raw.contains("kuropass_share_inbox"));
+        assert!(list_raw.contains("kuropass_share_accept"));
         assert!(list_raw.contains("kuropass_http_request"));
         assert!(list_raw.contains("kuropass_request_lease"));
         assert!(list_raw.contains("kuropass_status"));
@@ -1065,6 +1572,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(init["result"]["serverInfo"]["name"], "kuropass");
+        assert!(init["result"]["instructions"]
+            .as_str()
+            .unwrap()
+            .contains("kuropass_project_context"));
 
         let tools: Value = serde_json::from_str(
             &offline_handle_line(
@@ -1074,7 +1585,7 @@ mod tests {
             .unwrap(),
         )
         .unwrap();
-        assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 6);
+        assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 16);
 
         let st: Value = serde_json::from_str(
             &offline_handle_line(
@@ -1102,6 +1613,105 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("kuropass unlock"));
+    }
+
+    #[tokio::test]
+    async fn mcp_project_context_and_list_items_expose_all_kinds_zero_plaintext() {
+        let dir = tempdir().unwrap();
+        let db_path = dir.path().join("vault.db");
+        let ws = dir.path().join("acme-ws");
+        std::fs::create_dir_all(&ws).unwrap();
+        std::fs::write(
+            ws.join(".kuropass.toml"),
+            "project = \"AcmeApp\"\ndefault_env = \"dev\"\n[env]\nrequired = [\"DATABASE_URL\", \"MISSING_KEY\"]\n",
+        )
+        .unwrap();
+
+        let mut store = VaultStore::open(&db_path).unwrap();
+        store
+            .init_account("owner@example.com", "Strong#Passw0rd!99", "mac", "macos")
+            .unwrap();
+        let vid = store.default_personal_vault_id().unwrap();
+        store
+            .put_item(
+                &vid,
+                None,
+                ItemPayload::EnvBundle(veyl_store::EnvBundlePayload {
+                    attachments: Vec::new(),
+                    title: "AcmeApp (dev)".into(),
+                    project: "AcmeApp".into(),
+                    env: "dev".into(),
+                    tags: Vec::new(),
+                    git_repos: Vec::new(),
+                    entries: vec![veyl_store::EnvEntry {
+                        key: "DATABASE_URL".into(),
+                        value: "postgres://admin:TOP_SECRET_DB_PASS@db.local/app".into(),
+                        secret: true,
+                    }],
+                }),
+            )
+            .unwrap();
+        store
+            .put_item(
+                &vid,
+                None,
+                ItemPayload::Login(veyl_store::LoginPayload {
+                    attachments: Vec::new(),
+                    title: "AcmeApp Admin Panel".into(),
+                    project: Some("AcmeApp".into()),
+                    tags: vec!["admin".into()],
+                    username: "admin@acme.example".into(),
+                    password: "SUPER_SECRET_ADMIN_PW".into(),
+                    uris: vec![veyl_store::LoginUri {
+                        uri: "https://admin.acme.example".into(),
+                        match_mode: veyl_store::UriMatchMode::Domain,
+                    }],
+                    totp: None,
+                    notes: None,
+                }),
+            )
+            .unwrap();
+
+        let state = ProxyState::new(Some(Arc::new(Mutex::new(store))), true);
+        state.sync_from_store().await;
+        let mcp = McpServer::new(state, "http://127.0.0.1:4789".into());
+
+        let ctx_req = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+                "name": "kuropass_project_context",
+                "arguments": { "cwd": ws.to_string_lossy() }
+            }
+        });
+        let ctx_raw = mcp.handle_line(&ctx_req.to_string()).await.unwrap();
+        assert!(!ctx_raw.contains("TOP_SECRET_DB_PASS"));
+        assert!(!ctx_raw.contains("SUPER_SECRET_ADMIN_PW"));
+        let ctx_v: Value = serde_json::from_str(&ctx_raw).unwrap();
+        assert_eq!(ctx_v["result"]["isError"], false);
+        let body: Value =
+            serde_json::from_str(ctx_v["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["project"], "AcmeApp");
+        assert_eq!(body["resolution_source"], "manifest");
+        assert_eq!(body["env_keys"][0]["key"], "DATABASE_URL");
+        assert_eq!(body["missing_required_env"], json!(["MISSING_KEY"]));
+        assert_eq!(body["logins"][0]["username"], "admin@acme.example");
+
+        let items_req = json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+                "name": "kuropass_list_items",
+                "arguments": { "project": "AcmeApp" }
+            }
+        });
+        let items_raw = mcp.handle_line(&items_req.to_string()).await.unwrap();
+        assert!(!items_raw.contains("TOP_SECRET_DB_PASS"));
+        assert!(!items_raw.contains("SUPER_SECRET_ADMIN_PW"));
+        assert!(items_raw.contains("AcmeApp Admin Panel"));
+        assert!(items_raw.contains("AcmeApp (dev)"));
     }
 
     use std::time::Duration;
@@ -1314,5 +1924,248 @@ mod tests {
         assert!(!http_raw.contains("sk_beta_LIVE_DAEMON_SECRET"));
         assert!(http_raw.contains("[REDACTED:veyl:"));
         approver.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn mcp_share_end_to_end_local_and_daemon_zero_plaintext() {
+        use veyl_relay::{sync_router, RelayState, RelayStore};
+
+        // 1. Start in-memory relay server
+        let relay_state = RelayState::new(RelayStore::open_in_memory().unwrap());
+        let relay_app = sync_router(relay_state);
+        let relay_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let relay_url = format!("http://{}", relay_listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(relay_listener, relay_app).await.unwrap() });
+
+        // 2. Initialize Alice & Bob vaults and register both on relay
+        let secret_val = "sk-mcp-SHARE-ZERO-PLAINTEXT-9999";
+        let dir_a = tempdir().unwrap();
+        let mut store_a = VaultStore::open(&dir_a.path().join("alice.db")).unwrap();
+        store_a
+            .init_account("alice@kuropass.com", "AlicePass#2026!", "AliceMac", "macos")
+            .unwrap();
+        let vid_a = store_a.default_personal_vault_id().unwrap();
+        store_a
+            .put_item(
+                &vid_a,
+                None,
+                ItemPayload::ApiSecret(ApiSecretPayload {
+                    title: "Acme Share Key".into(),
+                    project: Some("acme".into()),
+                    env: "dev".into(),
+                    tags: vec![],
+                    value: secret_val.into(),
+                    env_var: "ACME_API_KEY".into(),
+                    inject_mode: InjectMode::Header,
+                    header_name: Some("Authorization".into()),
+                    header_prefix: Some("Bearer ".into()),
+                    allowed_hosts: vec!["api.acme.dev".into()],
+                    risk_tier: RiskTier::Medium,
+                    expires_at: None,
+                    previous_value: None,
+                    rotation_grace_until: None,
+                    history: vec![],
+                    git_repos: vec![],
+                    rules: vec![],
+                    attachments: vec![],
+                }),
+            )
+            .unwrap();
+
+        let dir_b = tempdir().unwrap();
+        let mut store_b = VaultStore::open(&dir_b.path().join("bob.db")).unwrap();
+        store_b
+            .init_account("bob@kuropass.com", "BobPass#2026!", "BobMac", "macos")
+            .unwrap();
+
+        let http = reqwest::Client::builder().no_proxy().build().unwrap();
+        for st in [&store_a, &store_b] {
+            let exp = st.export_sync_state(true).unwrap();
+            let reg = http
+                .post(format!("{relay_url}/_veyl/auth/register"))
+                .json(&json!({
+                    "bundle": exp.bundle,
+                    "auth_token_b64": exp.auth_token_b64,
+                    "vaults": exp.vaults,
+                    "items": exp.items,
+                }))
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(reg.status().as_u16(), 200);
+            let (pk, auth) = st.export_share_pubkey_bundle().unwrap();
+            let pub_resp = http
+                .post(format!("{relay_url}/_veyl/shares/pubkey"))
+                .header("X-Veyl-Account", &pk.account_id)
+                .header("X-Veyl-Auth", &auth)
+                .json(&pk)
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(pub_resp.status().as_u16(), 200);
+        }
+
+        // 3. Alice runs MCP in Local mode; Bob runs MCP in Daemon mode
+        let state_a = ProxyState::new(Some(Arc::new(Mutex::new(store_a))), true);
+        state_a.sync_from_store().await;
+        let mcp_a = McpServer::new(state_a, "http://127.0.0.1:4789".into());
+
+        let state_b = ProxyState::new(Some(Arc::new(Mutex::new(store_b))), true);
+        state_b.sync_from_store().await;
+        let daemon_b_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let daemon_b_url = format!("http://{}", daemon_b_listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            axum::serve(daemon_b_listener, build_router(state_b))
+                .await
+                .unwrap()
+        });
+        let mcp_b = McpServer::daemon(daemon_b_url);
+
+        // Helper closure to call MCP tool and assert zero plaintext leak
+        async fn call_ok(mcp: &McpServer, id: u64, name: &str, args: Value, secret: &str) -> Value {
+            let req = json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "method": "tools/call",
+                "params": { "name": name, "arguments": args }
+            });
+            let raw = mcp.handle_line(&req.to_string()).await.unwrap();
+            assert!(!raw.contains(secret), "plaintext leaked in {name}: {raw}");
+            let v: Value = serde_json::from_str(&raw).unwrap();
+            assert_eq!(v["result"]["isError"], false, "{name} failed: {raw}");
+            let txt = v["result"]["content"][0]["text"].as_str().unwrap();
+            serde_json::from_str(txt).unwrap()
+        }
+
+        // 4. Share limits (Local & Daemon)
+        let lim_a = call_ok(&mcp_a, 1, "kuropass_share_limits", json!({ "relay_url": relay_url }), secret_val).await;
+        assert_eq!(lim_a["max_share_claims"], 100);
+        let lim_b = call_ok(&mcp_b, 2, "kuropass_share_limits", json!({ "relay_url": relay_url }), secret_val).await;
+        assert_eq!(lim_b["max_share_ttl_sec"], 30 * 86_400);
+
+        // 5. Create relay drop link by project + claim into Bob via MCP daemon
+        let link = call_ok(
+            &mcp_a,
+            3,
+            "kuropass_share_create_link",
+            json!({
+                "project": "acme",
+                "ttl_sec": 3600,
+                "max_claims": 2,
+                "relay_url": relay_url
+            }),
+            secret_val,
+        )
+        .await;
+        assert_eq!(link["mode"], "relay");
+        let web_url = link["web_url"].as_str().unwrap();
+        let share_key = link["share_key"].as_str().unwrap();
+        let claimed = call_ok(
+            &mcp_b,
+            4,
+            "kuropass_share_accept",
+            json!({ "uri": web_url, "share_key": share_key }),
+            secret_val,
+        )
+        .await;
+        assert_eq!(claimed["mode"], "relay");
+        assert_eq!(claimed["imported_count"], 1);
+
+        // 6. Create offline inline link + claim
+        let offline = call_ok(
+            &mcp_a,
+            5,
+            "kuropass_share_create_link",
+            json!({ "project": "acme", "offline": true }),
+            secret_val,
+        )
+        .await;
+        assert_eq!(offline["mode"], "offline");
+        let off_claimed = call_ok(
+            &mcp_b,
+            6,
+            "kuropass_share_accept",
+            json!({
+                "uri": offline["deep_link"],
+                "share_key": offline["share_key"]
+            }),
+            secret_val,
+        )
+        .await;
+        assert_eq!(off_claimed["mode"], "offline");
+        assert_eq!(off_claimed["imported_count"], 1);
+
+        // 7. Bob now sees imported handle via kuropass_list_handles (metadata only)
+        let bob_handles = call_ok(&mcp_b, 7, "kuropass_list_handles", json!({}), secret_val).await;
+        assert!(!bob_handles["handles"].as_array().unwrap().is_empty());
+
+        // 8. Direct E2EE send (accept + reject paths)
+        let sent_accept = call_ok(
+            &mcp_a,
+            8,
+            "kuropass_share_send_direct",
+            json!({
+                "recipient_email": "bob@kuropass.com",
+                "project": "acme",
+                "title": "Direct Accept Test",
+                "relay_url": relay_url
+            }),
+            secret_val,
+        )
+        .await;
+        let sid_accept = sent_accept["share_id"].as_str().unwrap();
+        let key_accept = sent_accept["share_key"].as_str().unwrap();
+
+        let locked_inbox = call_ok(&mcp_b, 9, "kuropass_share_inbox", json!({ "relay_url": relay_url }), secret_val).await;
+        let first_share = &locked_inbox["shares"][0];
+        assert_eq!(first_share["share_id"], sid_accept);
+        assert_eq!(first_share["unlocked"], false);
+
+        let unlocked_inbox = call_ok(
+            &mcp_b,
+            10,
+            "kuropass_share_inbox",
+            json!({ "relay_url": relay_url, "share_key": key_accept }),
+            secret_val,
+        )
+        .await;
+        assert_eq!(unlocked_inbox["shares"][0]["unlocked"], true);
+
+        let accepted = call_ok(
+            &mcp_b,
+            11,
+            "kuropass_share_accept",
+            json!({ "share_id": sid_accept, "share_key": key_accept, "relay_url": relay_url }),
+            secret_val,
+        )
+        .await;
+        assert_eq!(accepted["results"][0]["imported_count"], 1);
+
+        let sent_reject = call_ok(
+            &mcp_a,
+            12,
+            "kuropass_share_send_direct",
+            json!({
+                "recipient_email": "bob@kuropass.com",
+                "project": "acme",
+                "title": "Direct Reject Test",
+                "relay_url": relay_url
+            }),
+            secret_val,
+        )
+        .await;
+        let sid_reject = sent_reject["share_id"].as_str().unwrap();
+        let rejected = call_ok(
+            &mcp_b,
+            13,
+            "kuropass_share_accept",
+            json!({ "share_id": sid_reject, "reject": true, "relay_url": relay_url }),
+            secret_val,
+        )
+        .await;
+        assert_eq!(rejected["results"][0]["action"], "reject");
+
+        let empty_inbox = call_ok(&mcp_b, 14, "kuropass_share_inbox", json!({ "relay_url": relay_url }), secret_val).await;
+        assert!(empty_inbox["shares"].as_array().unwrap().is_empty());
     }
 }

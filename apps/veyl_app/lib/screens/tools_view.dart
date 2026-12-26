@@ -417,7 +417,7 @@ class _ToolsViewState extends State<ToolsView> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '将下列配置添加到 Claude Code / Cursor MCP 配置即可直接提供 `kuropass` (`veyl_http_request` 等 4 个零明文工具)',
+                  '将下列配置添加到 Claude Code / Cursor MCP 配置即可直接提供 kuropass（含零明文代理、项目/文件检索与加密分享共 11 个零明文工具）',
                   style: TextStyle(fontSize: 12, color: muted),
                 ),
                 const SizedBox(height: 10),

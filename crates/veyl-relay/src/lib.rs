@@ -2859,6 +2859,9 @@ async fn devices_list(
         "max_devices": limits.max_devices,
         "storage_bytes": storage_bytes,
         "max_storage_bytes": limits.max_storage_bytes,
+        "max_share_payload_bytes": limits.max_share_payload_bytes,
+        "max_share_ttl_sec": limits.max_share_ttl_sec,
+        "max_share_claims": limits.max_share_claims,
     }))
     .into_response()
 }
@@ -3428,7 +3431,7 @@ mod tests {
             account_id: Some("acct_test".into()),
             from: "KuroPass <noreply@kuropass.com>".into(),
             reply_to: None,
-            alert_to_override: Some("chenzi00103@gmail.com".into()),
+            alert_to_override: Some("alerts@example.com".into()),
             endpoint_override: Some(format!("http://{addr}/send")),
             cooldown_sec: 300,
         });
@@ -3583,7 +3586,7 @@ mod tests {
         assert!(!serialized.contains("192.0.2.88"));
         assert!(!serialized.contains("来源 IP"));
         assert!(!serialized.contains("请求 IP"));
-        assert!(serialized.contains("chenzi00103@gmail.com"));
+        assert!(serialized.contains("alerts@example.com"));
         assert!(serialized.contains("KuroPass-iOS/1.0"));
     }
 
@@ -5896,6 +5899,9 @@ mod tests {
         assert_eq!(list_json["devices"].as_array().unwrap().len(), 10);
         assert!(list_json["max_devices"].is_null());
         assert!(list_json["max_storage_bytes"].is_null());
+        assert_eq!(list_json["max_share_payload_bytes"], 64 * 1024 * 1024);
+        assert_eq!(list_json["max_share_ttl_sec"], 30 * 86_400);
+        assert_eq!(list_json["max_share_claims"], 100);
     }
 
     #[tokio::test]

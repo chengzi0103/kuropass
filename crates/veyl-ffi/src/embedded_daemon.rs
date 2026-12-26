@@ -30,6 +30,12 @@ mod desktop {
         proxy_state: Arc<ProxyState>,
         shutdown_tx: Option<oneshot::Sender<()>>,
         task_handle: Option<tokio::task::JoinHandle<()>>,
+        lan_discovery_shutdown_tx: Option<oneshot::Sender<()>>,
+        lan_discovery_task_handle: Option<tokio::task::JoinHandle<()>>,
+        #[cfg(unix)]
+        ipc_shutdown_tx: Option<oneshot::Sender<()>>,
+        #[cfg(unix)]
+        ipc_task_handle: Option<tokio::task::JoinHandle<()>>,
         bind_addr: String,
         requested_bind_addr: String,
     }
@@ -39,9 +45,27 @@ mod desktop {
             if let Some(tx) = self.shutdown_tx.take() {
                 let _ = tx.send(());
             }
+            if let Some(tx) = self.lan_discovery_shutdown_tx.take() {
+                let _ = tx.send(());
+            }
+            #[cfg(unix)]
+            if let Some(tx) = self.ipc_shutdown_tx.take() {
+                let _ = tx.send(());
+            }
             if let Some(rt) = self.runtime.take() {
                 rt.block_on(self.proxy_state.clear_sensitive_state());
                 if let Some(handle) = self.task_handle.take() {
+                    rt.block_on(async {
+                        let _ = tokio::time::timeout(Duration::from_millis(500), handle).await;
+                    });
+                }
+                if let Some(handle) = self.lan_discovery_task_handle.take() {
+                    rt.block_on(async {
+                        let _ = tokio::time::timeout(Duration::from_millis(300), handle).await;
+                    });
+                }
+                #[cfg(unix)]
+                if let Some(handle) = self.ipc_task_handle.take() {
                     rt.block_on(async {
                         let _ = tokio::time::timeout(Duration::from_millis(500), handle).await;
                     });
@@ -73,6 +97,7 @@ mod desktop {
             store: SharedStore,
             bind_addr: &str,
             ca_dir: Option<&Path>,
+            allow_locked: bool,
         ) -> Result<Value, String> {
             let bind_addr = bind_addr.trim();
             let bind_addr = if bind_addr.is_empty() {
@@ -85,7 +110,7 @@ mod desktop {
                 let guard = lock_store(&store);
                 guard.is_unlocked()
             };
-            if !unlocked {
+            if !unlocked && !allow_locked {
                 return Err("vault must be unlocked before starting embedded MCP daemon".to_string());
             }
 
@@ -155,11 +180,56 @@ mod desktop {
                         .await;
                     });
 
+                    let is_lan_bind =
+                        actual_addr.starts_with("0.0.0.0:") || actual_addr.starts_with("[::]:");
+                    let (lan_discovery_shutdown_tx, lan_discovery_task_handle) = if is_lan_bind {
+                        let (dtx, drx) = oneshot::channel();
+                        let http_port: u16 = actual_addr
+                            .rsplit(':')
+                            .next()
+                            .and_then(|p| p.parse().ok())
+                            .unwrap_or(4789);
+                        let st_disc = proxy_state.clone();
+                        let dhandle = runtime.spawn(async move {
+                            veyl_proxy::serve_lan_discovery_with_shutdown(st_disc, http_port, drx)
+                                .await;
+                        });
+                        (Some(dtx), Some(dhandle))
+                    } else {
+                        (None, None)
+                    };
+
+                    #[cfg(unix)]
+                    let (ipc_shutdown_tx, ipc_task_handle) = {
+                        let (itx, irx) = oneshot::channel();
+                        let sock_path = veyl_proxy::default_ipc_sock_path();
+                        let st_ipc = proxy_state.clone();
+                        let local_port = actual_addr.rsplit(':').next().unwrap_or("4789");
+                        let local_proxy_url = format!("http://127.0.0.1:{local_port}");
+                        let ihandle = runtime.spawn(async move {
+                            let _ = veyl_proxy::serve_local_ipc_with_shutdown(
+                                sock_path,
+                                st_ipc,
+                                local_proxy_url,
+                                None,
+                                irx,
+                            )
+                            .await;
+                        });
+                        (Some(itx), Some(ihandle))
+                    };
+
                     *guard = Some(EmbeddedDaemon {
                         runtime: Some(runtime),
                         proxy_state,
                         shutdown_tx: Some(shutdown_tx),
                         task_handle: Some(task_handle),
+                        lan_discovery_shutdown_tx,
+                        lan_discovery_task_handle,
+                        #[cfg(unix)]
+                        ipc_shutdown_tx,
+                        #[cfg(unix)]
+                        ipc_task_handle,
                         bind_addr: actual_addr.clone(),
                         requested_bind_addr: bind_addr.to_string(),
                     });
@@ -311,6 +381,7 @@ mod mobile {
             _store: SharedStore,
             _bind_addr: &str,
             _ca_dir: Option<&Path>,
+            _allow_locked: bool,
         ) -> Result<Value, String> {
             Ok(json!({
                 "supported": false,

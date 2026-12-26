@@ -48,19 +48,24 @@ pub async fn serve_proxy_with_connect_shutdown(
             biased;
             _ = &mut shutdown => break,
             res = listener.accept() => {
-                let (stream, _) = res?;
-                spawn_proxy_connection(stream, state.clone(), app.clone());
+                let (stream, peer_addr) = res?;
+                spawn_proxy_connection(stream, peer_addr.ip().is_loopback(), state.clone(), app.clone());
             }
         }
     }
     Ok(())
 }
 
-fn spawn_proxy_connection(stream: TcpStream, state: Arc<ProxyState>, app: Router) {
+fn spawn_proxy_connection(
+    stream: TcpStream,
+    is_loopback: bool,
+    state: Arc<ProxyState>,
+    app: Router,
+) {
     tokio::spawn(async move {
         let io = TokioIo::new(stream);
         let svc = service_fn(move |req| {
-            dispatch_connection_request(req, state.clone(), app.clone())
+            dispatch_connection_request(req, is_loopback, state.clone(), app.clone())
         });
         let _ = http1::Builder::new()
             .preserve_header_case(true)
@@ -70,11 +75,68 @@ fn spawn_proxy_connection(stream: TcpStream, state: Arc<ProxyState>, app: Router
     });
 }
 
+/// Strict LAN security allowlist when the daemon listens on `0.0.0.0:4789`.
+/// Non-loopback LAN peers may ONLY access health metadata, approval decisions,
+/// E2EE remote-unlock endpoints, and LAN sync routes — NEVER local MCP/proxy/item endpoints.
+pub(crate) fn is_lan_allowed_request(method: &Method, path: &str) -> bool {
+    if method == Method::GET && path == "/_veyl/health" {
+        return true;
+    }
+    if method == Method::GET && path == "/_veyl/approvals" {
+        return true;
+    }
+    if method == Method::POST
+        && path.starts_with("/_veyl/approvals/")
+        && path.ends_with("/decide")
+    {
+        return true;
+    }
+    if method == Method::POST && path == "/_veyl/unlock/challenge" {
+        return true;
+    }
+    if method == Method::GET && path == "/_veyl/unlock/challenges" {
+        return true;
+    }
+    if method == Method::GET && path.starts_with("/_veyl/unlock/challenge/") {
+        return true;
+    }
+    if method == Method::POST
+        && path.starts_with("/_veyl/unlock/challenge/")
+        && path.ends_with("/approve")
+    {
+        return true;
+    }
+    if path.starts_with("/_veyl/sync/") || path == "/_veyl/sync" {
+        return true;
+    }
+    false
+}
+
 async fn dispatch_connection_request(
     req: Request<Incoming>,
+    is_loopback: bool,
     state: Arc<ProxyState>,
     app: Router,
 ) -> Result<Response<Body>, Infallible> {
+    if !is_loopback {
+        if req.method() == Method::CONNECT || req.uri().scheme().is_some() {
+            return Ok((
+                StatusCode::FORBIDDEN,
+                Json(serde_json::json!({ "error": "proxy forwarding is restricted to localhost" })),
+            )
+                .into_response());
+        }
+        if !is_lan_allowed_request(req.method(), req.uri().path()) {
+            return Ok((
+                StatusCode::FORBIDDEN,
+                Json(serde_json::json!({
+                    "error": "endpoint is restricted to localhost (LAN peers may only access approvals, E2EE remote unlock, and sync)"
+                })),
+            )
+                .into_response());
+        }
+    }
+
     if req.method() == Method::CONNECT {
         return Ok(handle_connect_request(req, state).await);
     }
@@ -85,7 +147,12 @@ async fn dispatch_connection_request(
         return Ok(handle_forward_http_request(req, state, target_host, target_port, false).await);
     }
 
-    let axum_req = req.map(Body::new);
+    let mut axum_req = req.map(Body::new);
+    axum_req.headers_mut().remove("x-kuropass-peer-loopback");
+    axum_req.headers_mut().insert(
+        axum::http::header::HeaderName::from_static("x-kuropass-peer-loopback"),
+        axum::http::HeaderValue::from_static(if is_loopback { "1" } else { "0" }),
+    );
     let resp = app
         .oneshot(axum_req)
         .await
@@ -909,5 +976,30 @@ mod tests {
 
         assert_eq!(hits.load(Ordering::Relaxed), 0);
         assert!(state.blocked_exfils.load(Ordering::Relaxed) >= 2);
+    }
+
+    #[test]
+    fn lan_allowlist_restricts_local_mcp_and_proxy_routes_to_loopback() {
+        // Allowed for LAN mobile approvals, E2EE remote unlock, and sync
+        assert!(is_lan_allowed_request(&Method::GET, "/_veyl/health"));
+        assert!(is_lan_allowed_request(&Method::GET, "/_veyl/approvals"));
+        assert!(is_lan_allowed_request(&Method::POST, "/_veyl/approvals/abc/decide"));
+        assert!(is_lan_allowed_request(&Method::POST, "/_veyl/unlock/challenge"));
+        assert!(is_lan_allowed_request(&Method::GET, "/_veyl/unlock/challenges"));
+        assert!(is_lan_allowed_request(&Method::GET, "/_veyl/unlock/challenge/abc"));
+        assert!(is_lan_allowed_request(&Method::POST, "/_veyl/unlock/challenge/abc/approve"));
+        assert!(is_lan_allowed_request(&Method::POST, "/_veyl/sync/pull"));
+
+        // Blocked for non-loopback LAN callers
+        assert!(!is_lan_allowed_request(&Method::GET, "/_veyl/items"));
+        assert!(!is_lan_allowed_request(&Method::GET, "/_veyl/routes"));
+        assert!(!is_lan_allowed_request(&Method::GET, "/_veyl/projects"));
+        assert!(!is_lan_allowed_request(&Method::GET, "/_veyl/project-context"));
+        assert!(!is_lan_allowed_request(&Method::POST, "/_veyl/onboard"));
+        assert!(!is_lan_allowed_request(&Method::POST, "/_veyl/items/metadata"));
+        assert!(!is_lan_allowed_request(&Method::POST, "/_veyl/secrets/generate"));
+        assert!(!is_lan_allowed_request(&Method::POST, "/_veyl/mcp/http"));
+        assert!(!is_lan_allowed_request(&Method::POST, "/_veyl/leases"));
+        assert!(!is_lan_allowed_request(&Method::GET, "/r/openai/v1/models"));
     }
 }

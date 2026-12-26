@@ -22,17 +22,18 @@ use veyl_cli::item_ops::{
     EditPatch,
 };
 use veyl_cli::mcp_install::{install_mcp_configs, McpClientTarget};
+use veyl_cli::skill_install::{install_skill_files, SkillClientTarget};
 use veyl_crypto::{
     derive_account_keys, evaluate_password_strength, validate_email, validate_master_password,
     KdfParams,
 };
 use veyl_policy::StreamingRedactor;
 use veyl_store::{
-    canonicalize_git_url, detect_git_workspace, import_dotenv_for_project, ssh_import,
-    AccountSharePubkeyBundle, ApiSecretPayload, GitRepoBinding, InjectMode, ItemPayload,
-    ItemSummary, PolicyAction, PolicyRule, ResolvedEnvVar, RiskTier, SecureFilePayload,
-    SyncAccountBundle, SyncApplyResult, SyncBlobRecord, SyncItemRecord, SyncVaultRecord,
-    VaultStore,
+    canonicalize_git_url, detect_git_workspace, discover_project_manifest,
+    import_dotenv_for_project, render_project_manifest, ssh_import, AccountSharePubkeyBundle,
+    ApiSecretPayload, GitRepoBinding, InjectMode, ItemPayload, ItemSummary, PolicyAction,
+    PolicyRule, ResolvedEnvVar, RiskTier, SecureFilePayload, SyncAccountBundle, SyncApplyResult,
+    SyncBlobRecord, SyncItemRecord, SyncVaultRecord, VaultStore, MANIFEST_FILE_NAME,
 };
 use zeroize::Zeroizing;
 
@@ -145,7 +146,6 @@ enum Commands {
         json: bool,
     },
     /// Partially update an existing vault item by ID or title
-    #[command(visible_alias = "update")]
     Edit {
         /// Item ID or title (exact or unique substring)
         id_or_title: String,
@@ -320,13 +320,15 @@ enum Commands {
         #[arg(long, default_value = "dev")]
         env: String,
     },
-    /// Export or accept E2EE .kuroshare bundles for project secret sharing
+    /// Create/claim encrypted share links, send/receive E2EE direct shares, export offline bundles, or inspect tier limits
     Share {
         #[command(subcommand)]
         action: ShareCommands,
     },
-    /// Run a subprocess with bound repo env vars (placeholders by default; --raw-inject for memory-only values) + streaming redaction
+    /// Run a subprocess with bound project/repo env vars (placeholders by default; --raw-inject for memory-only values) + streaming redaction
     Run {
+        #[arg(long)]
+        project: Option<String>,
         #[arg(long)]
         env: Option<String>,
         #[arg(long)]
@@ -347,9 +349,29 @@ enum Commands {
     HookEnv {
         dir: Option<PathBuf>,
         #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
         env: Option<String>,
         #[arg(long)]
         proxy_connect: bool,
+    },
+    /// Show KuroPass daemon/App unlock status and current project workspace binding (zero plaintext)
+    Status {
+        #[arg(long)]
+        dir: Option<PathBuf>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        env: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run a full environment check (daemon/App, MCP clients, global skill, shell hook, workspace manifest)
+    Doctor {
+        #[arg(long)]
+        dir: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
     },
     /// Manage the Local Proxy Root CA and inspect live HTTPS CONNECT proxy status
     Proxy {
@@ -373,12 +395,19 @@ enum Commands {
         #[arg(long)]
         standalone: bool,
     },
-    /// Install or print MCP client config for Claude Desktop, Cursor, Codex, or Antigravity
+    /// Install or print MCP client config for Claude Desktop, Claude Code, Cursor, Codex, or Antigravity
     InstallMcp {
         #[arg(long, value_enum, default_value_t = McpClientTarget::Print)]
         client: McpClientTarget,
         #[arg(long)]
         bin: Option<PathBuf>,
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Install or print the global `kuropass` Agent Skill (`SKILL.md`) for Claude Code, Codex, Cursor, and Antigravity
+    InstallSkill {
+        #[arg(long, value_enum, default_value_t = SkillClientTarget::All)]
+        client: SkillClientTarget,
         #[arg(long)]
         dry_run: bool,
     },
@@ -390,6 +419,12 @@ enum Commands {
         bind: Option<String>,
         #[arg(long)]
         lan: bool,
+        /// Request E2EE Face ID / Touch ID unlock approval from an unlocked phone on the same LAN
+        #[arg(long)]
+        phone: bool,
+        /// Timeout in seconds when waiting for `--phone` approval (default 120)
+        #[arg(long, default_value_t = 120)]
+        timeout_sec: u64,
     },
     /// Lock kuropassd and wipe in-memory keys, routes, leases, and pending approvals
     Lock,
@@ -656,6 +691,25 @@ enum ProjectCommands {
         #[arg(long)]
         json: bool,
     },
+    /// Onboard a workspace: optionally import `.env` into KuroPass, bind trust, and write zero-plaintext `.kuropass.toml`
+    #[command(visible_alias = "init")]
+    Onboard {
+        dir: Option<PathBuf>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long, default_value = "dev")]
+        env: String,
+        #[arg(long)]
+        env_file: Option<PathBuf>,
+        #[arg(long)]
+        no_import: bool,
+        #[arg(long)]
+        trust: bool,
+        #[arg(long)]
+        force: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// Share all credentials, env vars, and encrypted files of a project (`--to`, `--out`, or `--drop`)
     Share {
         name: String,
@@ -663,8 +717,10 @@ enum ProjectCommands {
         to: Option<String>,
         #[arg(long, conflicts_with_all = ["to", "drop"])]
         out: Option<PathBuf>,
-        #[arg(long, conflicts_with_all = ["to", "out"])]
+        #[arg(long, conflicts_with_all = ["to", "out", "offline"])]
         drop: bool,
+        #[arg(long, conflicts_with_all = ["to", "out", "drop"])]
+        offline: bool,
         #[arg(long)]
         title: Option<String>,
         #[arg(long)]
@@ -765,7 +821,7 @@ enum ShareCommands {
         #[arg(long)]
         json: bool,
     },
-    /// Create a zero-knowledge relay encrypted share link (fragment key & access key stay out-of-band!)
+    /// Create a zero-knowledge relay encrypted share link (or offline `kuropass://share-inline#...` with `--offline`)
     Drop {
         #[arg(long, conflicts_with = "project")]
         repo: Option<String>,
@@ -784,17 +840,26 @@ enum ShareCommands {
         #[arg(long)]
         no_share_key: bool,
         #[arg(long)]
+        offline: bool,
+        #[arg(long)]
         relay: Option<String>,
         #[arg(long)]
         json: bool,
     },
-    /// Claim and decrypt a zero-knowledge relay share link (`share.html?id=...#...` or `kuropass://share/<id>#<key>`)
+    /// Claim and decrypt a relay share link, offline `kuropass://share-inline#...` link, or multi-line share snippet
     Claim {
         uri_or_id: String,
         #[arg(long)]
         key: Option<String>,
         #[arg(long)]
         share_key: Option<String>,
+        #[arg(long)]
+        relay: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show active relay tier and share limits (max TTL, max claims, max ciphertext payload size)
+    Limits {
         #[arg(long)]
         relay: Option<String>,
         #[arg(long)]
@@ -898,11 +963,99 @@ fn main() -> Result<()> {
                     return Ok(());
                 }
             }
+            Commands::Run {
+                project,
+                env,
+                raw_inject,
+                proxy_connect,
+                dir,
+                cmd,
+            } => {
+                if let Some(code) = try_daemon_run(
+                    &sock_path,
+                    &clean_proxy,
+                    dir.as_deref(),
+                    project.as_deref(),
+                    env.as_deref(),
+                    *raw_inject,
+                    *proxy_connect,
+                    cmd,
+                )? {
+                    std::process::exit(code);
+                }
+            }
+            Commands::Project {
+                action:
+                    ProjectCommands::Onboard {
+                        dir,
+                        project,
+                        env,
+                        env_file,
+                        no_import,
+                        trust,
+                        force,
+                        json,
+                    },
+            } => {
+                if try_daemon_project_onboard(
+                    &sock_path,
+                    &clean_proxy,
+                    dir.as_deref(),
+                    project.as_deref(),
+                    env,
+                    env_file.as_deref(),
+                    *no_import,
+                    *trust,
+                    *force,
+                    *json,
+                )? {
+                    return Ok(());
+                }
+            }
             _ => {}
         }
     }
 
     match &cli.command {
+        Commands::Status {
+            dir,
+            project,
+            env,
+            json,
+        } => {
+            veyl_cli::doctor::run_status_command(
+                &sock_path,
+                &clean_proxy,
+                &db_path,
+                dir.as_deref(),
+                project.as_deref(),
+                env.as_deref(),
+                *json,
+            )?;
+            return Ok(());
+        }
+        Commands::Doctor { dir, json } => {
+            veyl_cli::doctor::run_doctor_command(
+                &sock_path,
+                &clean_proxy,
+                &db_path,
+                dir.as_deref(),
+                *json,
+            )?;
+            return Ok(());
+        }
+        Commands::InstallSkill { client, dry_run } => {
+            let results = install_skill_files(*client, *dry_run)?;
+            for r in results {
+                if let Some(path) = r.path {
+                    let verb = if r.dry_run { "Would install" } else { "Installed" };
+                    println!("{verb} {} -> {}", r.client_name, path.display());
+                } else {
+                    println!("{}", r.content);
+                }
+            }
+            return Ok(());
+        }
         Commands::Hook { shell } => {
             print_shell_hook(shell)?;
             return Ok(());
@@ -1131,6 +1284,7 @@ fn main() -> Result<()> {
         }
         Commands::HookEnv {
             dir,
+            project,
             env,
             proxy_connect,
         } => {
@@ -1140,6 +1294,7 @@ fn main() -> Result<()> {
             let ipc_req = serde_json::json!({
                 "cmd": "hook_env",
                 "dir": target_abs.to_string_lossy(),
+                "project": project,
                 "env": env,
                 "proxy_connect": *proxy_connect,
             });
@@ -1160,9 +1315,13 @@ fn main() -> Result<()> {
                 Err(_) => {
                     if cli.password.is_some() {
                         if let Ok(store) = open_and_unlock(&db_path, cli.password.as_deref()) {
-                            if let Ok(vars) = store.resolve_repo_env(&target_abs, env.as_deref()) {
+                            if let Ok(res) = store.resolve_workspace_env(
+                                &target_abs,
+                                project.as_deref(),
+                                env.as_deref(),
+                            ) {
                                 let resolved =
-                                    resolve_proxy_env_bindings(&vars, proxy_url, *proxy_connect);
+                                    resolve_proxy_env_bindings(&res.vars, proxy_url, *proxy_connect);
                                 for (k, v) in resolved.exports {
                                     println!("export {}='{}'", k, shell_escape(&v));
                                 }
@@ -1177,15 +1336,28 @@ fn main() -> Result<()> {
             no_autostart,
             bind,
             lan,
+            phone,
+            timeout_sec,
         } => {
-            run_daemon_unlock(
-                &sock_path,
-                &db_path,
-                cli.password.as_deref(),
-                *no_autostart,
-                bind.as_deref(),
-                *lan,
-            )?;
+            if *phone {
+                run_phone_lan_unlock(
+                    &sock_path,
+                    &db_path,
+                    &clean_proxy,
+                    *no_autostart,
+                    bind.as_deref(),
+                    *timeout_sec,
+                )?;
+            } else {
+                run_daemon_unlock(
+                    &sock_path,
+                    &db_path,
+                    cli.password.as_deref(),
+                    *no_autostart,
+                    bind.as_deref(),
+                    *lan,
+                )?;
+            }
             return Ok(());
         }
         Commands::Lock => {
@@ -1193,7 +1365,7 @@ fn main() -> Result<()> {
             return Ok(());
         }
         Commands::Daemon { action } => {
-            handle_daemon_command(action, &sock_path, &db_path)?;
+            handle_daemon_command(action, &sock_path, &db_path, &clean_proxy)?;
             return Ok(());
         }
         Commands::Update {
@@ -1608,11 +1780,37 @@ fn main() -> Result<()> {
                     .collect();
                 print_item_summaries(&items, json)?;
             }
+            ProjectCommands::Onboard {
+                dir,
+                project,
+                env,
+                env_file,
+                no_import,
+                trust,
+                force,
+                json,
+            } => {
+                let mutated = handle_project_onboard_local(
+                    &mut store,
+                    dir.as_deref(),
+                    project.as_deref(),
+                    &env,
+                    env_file.as_deref(),
+                    no_import,
+                    trust,
+                    force,
+                    json,
+                )?;
+                if mutated {
+                    post_write_sync_and_reload(&mut store, &clean_proxy, no_sync);
+                }
+            }
             ProjectCommands::Share {
                 name,
                 to,
                 out,
                 drop,
+                offline,
                 title,
                 ttl_hours,
                 ttl_sec,
@@ -1674,7 +1872,7 @@ fn main() -> Result<()> {
                             println!("Share Access Key (send separately)  : {sk}");
                         }
                     }
-                } else if drop {
+                } else if drop || offline {
                     run_share_drop(
                         &store,
                         None,
@@ -1685,11 +1883,12 @@ fn main() -> Result<()> {
                         max_claims,
                         share_key.as_deref(),
                         !no_share_key,
+                        offline,
                         relay.as_deref(),
                         json,
                     )?;
                 } else {
-                    bail!("specify one share mode: --to <EMAIL>, --out <FILE>, or --drop");
+                    bail!("specify one share mode: --to <EMAIL>, --out <FILE>, --drop, or --offline");
                 }
             }
         },
@@ -1876,6 +2075,7 @@ fn main() -> Result<()> {
                 max_claims,
                 share_key,
                 no_share_key,
+                offline,
                 relay,
                 json,
             } => {
@@ -1889,6 +2089,7 @@ fn main() -> Result<()> {
                     max_claims,
                     share_key.as_deref(),
                     !no_share_key,
+                    offline,
                     relay.as_deref(),
                     json,
                 )?;
@@ -1910,8 +2111,12 @@ fn main() -> Result<()> {
                 )?;
                 post_write_sync_and_reload(&mut store, &clean_proxy, no_sync);
             }
+            ShareCommands::Limits { relay, json } => {
+                run_share_limits(&store, relay.as_deref(), json)?;
+            }
         },
         Commands::Run {
+            project,
             env,
             raw_inject,
             proxy_connect,
@@ -1919,9 +2124,22 @@ fn main() -> Result<()> {
             cmd,
         } => {
             let target = dir.unwrap_or_else(|| PathBuf::from("."));
-            let vars = store.resolve_repo_env(&target, env.as_deref())?;
-            let code =
-                exec_with_redactor(&mut store, &vars, raw_inject, proxy_connect, &clean_proxy, &cmd)?;
+            let resolution =
+                store.resolve_workspace_env(&target, project.as_deref(), env.as_deref())?;
+            if !resolution.missing_required.is_empty() {
+                eprintln!(
+                    "kuropass: warning: missing required env key(s) from .kuropass.toml: {}",
+                    resolution.missing_required.join(", ")
+                );
+            }
+            let code = exec_with_redactor(
+                &mut store,
+                &resolution.vars,
+                raw_inject,
+                proxy_connect,
+                &clean_proxy,
+                &cmd,
+            )?;
             std::process::exit(code);
         }
         Commands::ImportBitwarden {
@@ -1994,8 +2212,11 @@ fn main() -> Result<()> {
         }
         Commands::Hook { .. }
         | Commands::HookEnv { .. }
+        | Commands::Status { .. }
+        | Commands::Doctor { .. }
         | Commands::Mcp { .. }
         | Commands::InstallMcp { .. }
+        | Commands::InstallSkill { .. }
         | Commands::Unlock { .. }
         | Commands::Lock
         | Commands::Daemon { .. }
@@ -2692,7 +2913,14 @@ fn fetch_share_inbox_raw(
         let st = resp.status();
         let body = resp.text().await.unwrap_or_default();
         if !st.is_success() {
-            bail!("relay inbox fetch failed (HTTP {st}): {body}");
+            bail!(
+                "{}",
+                veyl_proxy::format_relay_share_error(
+                    st.as_u16(),
+                    &body,
+                    "读取分享收件箱失败"
+                )
+            );
         }
         serde_json::from_str(&body).context("invalid inbox JSON")
     })?;
@@ -2723,7 +2951,14 @@ fn ack_share_inbox_raw(
         let st = resp.status();
         if !st.is_success() {
             let body = resp.text().await.unwrap_or_default();
-            bail!("inbox ack failed (HTTP {st}): {body}");
+            bail!(
+                "{}",
+                veyl_proxy::format_relay_share_error(
+                    st.as_u16(),
+                    &body,
+                    "确认分享收件箱失败"
+                )
+            );
         }
         Ok(())
     })
@@ -2873,7 +3108,14 @@ fn run_share_send(
         let st = resp.status();
         let body = resp.text().await.unwrap_or_default();
         if !st.is_success() {
-            bail!("recipient pubkey lookup failed (HTTP {st}): {body}");
+            bail!(
+                "{}",
+                veyl_proxy::format_relay_share_error(
+                    st.as_u16(),
+                    &body,
+                    "查询接收方公钥失败"
+                )
+            );
         }
         serde_json::from_str(&body).context("invalid pubkey lookup JSON")
     })?;
@@ -2916,7 +3158,14 @@ fn run_share_send(
         let st = resp.status();
         let body = resp.text().await.unwrap_or_default();
         if !st.is_success() {
-            bail!("send direct share failed (HTTP {st}): {body}");
+            bail!(
+                "{}",
+                veyl_proxy::format_relay_share_error(
+                    st.as_u16(),
+                    &body,
+                    "发送端到端加密分享失败"
+                )
+            );
         }
         serde_json::from_str(&body).context("invalid send share JSON")
     })?;
@@ -3149,6 +3398,95 @@ fn run_share_accept_inbox(
     Ok(())
 }
 
+fn run_share_limits(
+    store: &VaultStore,
+    relay_opt: Option<&str>,
+    json_out: bool,
+) -> Result<()> {
+    let relay = resolve_cli_relay_url(store, relay_opt);
+    let (rt, client) = build_http_client()?;
+    let (my_pub, auth_token_b64) = store.export_share_pubkey_bundle()?;
+    let decoded: serde_json::Value = rt.block_on(async {
+        let resp = client
+            .get(format!("{relay}/_veyl/devices"))
+            .header("X-Veyl-Account", &my_pub.account_id)
+            .header("X-Veyl-Auth", &auth_token_b64)
+            .send()
+            .await
+            .context("failed to fetch relay share limits")?;
+        let st = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        if !st.is_success() {
+            bail!(
+                "{}",
+                veyl_proxy::format_relay_share_error(
+                    st.as_u16(),
+                    &body,
+                    "读取分享套餐上限失败"
+                )
+            );
+        }
+        serde_json::from_str(&body).context("invalid devices JSON")
+    })?;
+    let tier = decoded["tier"].as_str().unwrap_or("").trim().to_ascii_lowercase();
+    let max_ttl = decoded["max_share_ttl_sec"].as_i64().or_else(|| {
+        if tier.is_empty() {
+            None
+        } else if tier == "free" {
+            Some(7 * 86_400)
+        } else {
+            Some(30 * 86_400)
+        }
+    });
+    let max_claims = decoded["max_share_claims"].as_i64().or_else(|| {
+        if tier.is_empty() {
+            None
+        } else if tier == "free" {
+            Some(5)
+        } else {
+            Some(100)
+        }
+    });
+    let max_bytes = decoded["max_share_payload_bytes"].as_u64().or_else(|| {
+        if tier.is_empty() {
+            None
+        } else if tier == "free" {
+            Some(5 * 1024 * 1024)
+        } else {
+            Some(64 * 1024 * 1024)
+        }
+    });
+    if json_out {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "ok": true,
+                "relay_url": relay,
+                "tier": tier,
+                "max_share_ttl_sec": max_ttl,
+                "max_share_claims": max_claims,
+                "max_share_payload_bytes": max_bytes,
+            }))?
+        );
+    } else {
+        println!("Relay Share Limits ({relay}):");
+        println!("  Tier            : {}", if tier.is_empty() { "unknown" } else { &tier });
+        println!(
+            "  Max TTL         : {}",
+            max_ttl.map(|s| format!("{s}s ({}d)", s / 86_400)).unwrap_or_else(|| "-".into())
+        );
+        println!(
+            "  Max Claims      : {}",
+            max_claims.map(|c| c.to_string()).unwrap_or_else(|| "-".into())
+        );
+        println!(
+            "  Max Payload B64 : {}",
+            max_bytes.map(format_bytes).unwrap_or_else(|| "-".into())
+        );
+    }
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn run_share_drop(
     store: &VaultStore,
@@ -3160,6 +3498,7 @@ fn run_share_drop(
     max_claims: i64,
     share_key_opt: Option<&str>,
     use_share_key: bool,
+    offline: bool,
     relay_opt: Option<&str>,
     json_out: bool,
 ) -> Result<()> {
@@ -3178,8 +3517,44 @@ fn run_share_drop(
         share_key_opt,
         use_share_key,
     )?;
-    let sealed_b64 = STANDARD.encode(&exported.sealed_bytes);
 
+    if offline {
+        let sealed_b64u =
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&exported.sealed_bytes);
+        let deep_link = format!("kuropass://share-inline#{sealed_b64u}.{}", exported.fragment_key);
+        if json_out {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "ok": true,
+                    "mode": "offline",
+                    "deep_link": deep_link,
+                    "fragment_key": exported.fragment_key,
+                    "share_key": exported.share_key,
+                    "requires_share_key": use_share_key,
+                    "share_scope": exported.share_scope,
+                    "repo_id": exported.repo_id,
+                    "title": exported.title,
+                    "item_count": exported.count,
+                    "expires_at": exported.expires_at,
+                    "max_claims": 0,
+                }))?
+            );
+        } else {
+            println!(
+                "Created offline share link ({} item(s), `{}`):",
+                exported.count, exported.title
+            );
+            println!("App Link         : {deep_link}");
+            if let Some(sk) = exported.share_key {
+                println!("Share Access Key : {sk}");
+            }
+            println!("Note             : Zero relay upload; ciphertext and fragment key stay client-side.");
+        }
+        return Ok(());
+    }
+
+    let sealed_b64 = STANDARD.encode(&exported.sealed_bytes);
     let relay = resolve_cli_relay_url(store, relay_opt);
     let (rt, client) = build_http_client()?;
     let (my_pub, auth_token_b64) = store.export_share_pubkey_bundle()?;
@@ -3200,7 +3575,14 @@ fn run_share_drop(
         let st = resp.status();
         let body = resp.text().await.unwrap_or_default();
         if !st.is_success() {
-            bail!("create share drop failed (HTTP {st}): {body}");
+            bail!(
+                "{}",
+                veyl_proxy::format_relay_share_error(
+                    st.as_u16(),
+                    &body,
+                    "创建云端加密分享链接失败"
+                )
+            );
         }
         serde_json::from_str(&body).context("invalid share drop JSON")
     })?;
@@ -3280,8 +3662,65 @@ fn run_share_claim(
     relay_opt: Option<&str>,
     json_out: bool,
 ) -> Result<()> {
-    let (share_id, frag_from_uri, relay_from_uri, key_from_uri) =
-        parse_share_claim_input(uri_or_id)?;
+    let parsed = veyl_proxy::parse_share_link_or_snippet(uri_or_id)
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+
+    let (share_id_opt, remaining_claims, sealed_bytes, frag_from_uri, key_from_uri) = match parsed {
+        veyl_proxy::ParsedShareLink::InlineArchive {
+            sealed_b64,
+            fragment_key,
+            share_key,
+        } => {
+            let bytes = STANDARD
+                .decode(sealed_b64.trim())
+                .context("invalid inline share sealed_b64")?;
+            (None, None, bytes, fragment_key, share_key)
+        }
+        veyl_proxy::ParsedShareLink::RelayDrop {
+            share_id,
+            fragment_key,
+            relay_url,
+            share_key,
+        } => {
+            let effective_relay_opt = relay_opt.or(relay_url.as_deref());
+            let relay = resolve_cli_relay_url(store, effective_relay_opt);
+            let (rt, client) = build_http_client()?;
+            let claim_json: serde_json::Value = rt.block_on(async {
+                let resp = client
+                    .post(format!("{relay}/_veyl/shares/drop/{share_id}/claim"))
+                    .send()
+                    .await
+                    .context("failed to claim share drop")?;
+                let st = resp.status();
+                let body = resp.text().await.unwrap_or_default();
+                if !st.is_success() {
+                    bail!(
+                        "{}",
+                        veyl_proxy::format_relay_share_error(
+                            st.as_u16(),
+                            &body,
+                            "提取云端分享密文失败"
+                        )
+                    );
+                }
+                serde_json::from_str(&body).context("invalid claim response JSON")
+            })?;
+            let sealed_b64 = claim_json["sealed_b64"]
+                .as_str()
+                .context("missing sealed_b64 in claim response")?;
+            let bytes = STANDARD
+                .decode(sealed_b64.trim())
+                .context("invalid sealed_b64")?;
+            (
+                Some(share_id),
+                claim_json["remaining_claims"].as_i64(),
+                bytes,
+                fragment_key,
+                share_key,
+            )
+        }
+    };
+
     let fragment = key_opt
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
@@ -3292,29 +3731,6 @@ fn run_share_claim(
         .filter(|s| !s.is_empty())
         .or(key_from_uri);
 
-    let effective_relay_opt = relay_opt.or(relay_from_uri.as_deref());
-    let relay = resolve_cli_relay_url(store, effective_relay_opt);
-    let (rt, client) = build_http_client()?;
-    let claim_json: serde_json::Value = rt.block_on(async {
-        let resp = client
-            .post(format!("{relay}/_veyl/shares/drop/{share_id}/claim"))
-            .send()
-            .await
-            .context("failed to claim share drop")?;
-        let st = resp.status();
-        let body = resp.text().await.unwrap_or_default();
-        if !st.is_success() {
-            bail!("claim share drop failed (HTTP {st}): {body}");
-        }
-        serde_json::from_str(&body).context("invalid claim response JSON")
-    })?;
-
-    let sealed_b64 = claim_json["sealed_b64"]
-        .as_str()
-        .context("missing sealed_b64 in claim response")?;
-    let sealed_bytes = STANDARD
-        .decode(sealed_b64.trim())
-        .context("invalid sealed_b64")?;
     let res = store.accept_share_bytes_with_key(
         &sealed_bytes,
         &fragment,
@@ -3326,8 +3742,8 @@ fn run_share_claim(
             "{}",
             serde_json::to_string_pretty(&serde_json::json!({
                 "ok": true,
-                "share_id": share_id,
-                "remaining_claims": claim_json["remaining_claims"],
+                "share_id": share_id_opt,
+                "remaining_claims": remaining_claims,
                 "vault_id": res.vault_id,
                 "share_scope": res.share_scope,
                 "repo_id": res.repo_id,
@@ -3347,8 +3763,11 @@ fn run_share_claim(
         } else {
             &res.repo_id
         };
+        let src = share_id_opt
+            .map(|id| format!("share drop `{id}`"))
+            .unwrap_or_else(|| "offline share link".to_string());
         println!(
-            "Claimed share drop `{share_id}` -> imported {} item(s) for `{}` into SharedIn vault {}",
+            "Claimed {src} -> imported {} item(s) for `{}` into SharedIn vault {}",
             res.imported_count, target_label, res.vault_id
         );
     }
@@ -3828,15 +4247,10 @@ fn exec_with_redactor(
         .map(|v| (v.handle.clone(), v.value.clone()))
         .collect();
 
-    let mut command = Command::new(&cmd[0]);
-    if cmd.len() > 1 {
-        command.args(&cmd[1..]);
-    }
-
-    if raw_inject {
-        for v in vars {
-            command.env(&v.key, &v.value);
-        }
+    let exports: Vec<(String, String)> = if raw_inject {
+        vars.iter()
+            .map(|v| (v.key.clone(), v.value.clone()))
+            .collect()
     } else {
         let resolved = resolve_proxy_env_bindings(vars, proxy_url, proxy_connect);
         if resolved.relay_unreachable {
@@ -3850,9 +4264,45 @@ fn exec_with_redactor(
                 resolved.non_http_masked
             );
         }
-        for (k, val) in resolved.exports {
-            command.env(k, val);
-        }
+        resolved.exports
+    };
+
+    let (code, total_redactions) = run_subprocess_with_redactor(&exports, redactor_seeds, cmd)?;
+
+    let _ = store.append_audit(
+        &cmd[0],
+        if total_redactions > 0 {
+            "redacted_output"
+        } else {
+            "run_exec"
+        },
+        None,
+        None,
+        None,
+        None,
+        Some(i64::from(code)),
+        &serde_json::json!({
+            "raw_inject": raw_inject,
+            "redactions": total_redactions,
+            "var_count": vars.len()
+        })
+        .to_string(),
+    );
+
+    Ok(code)
+}
+
+fn run_subprocess_with_redactor(
+    exports: &[(String, String)],
+    redactor_seeds: Vec<(String, String)>,
+    cmd: &[String],
+) -> Result<(i32, usize)> {
+    let mut command = Command::new(&cmd[0]);
+    if cmd.len() > 1 {
+        command.args(&cmd[1..]);
+    }
+    for (k, val) in exports {
+        command.env(k, val);
     }
 
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -3870,31 +4320,498 @@ fn exec_with_redactor(
     let t_err = thread::spawn(move || pipe_redacted(child_stderr, std::io::stderr(), seeds_err));
 
     let status = child.wait()?;
-    let redacted_out = t_out.join().map_err(|_| anyhow::anyhow!("stdout thread panicked"))??;
-    let redacted_err = t_err.join().map_err(|_| anyhow::anyhow!("stderr thread panicked"))??;
-    let total_redactions = redacted_out + redacted_err;
+    let redacted_out = t_out
+        .join()
+        .map_err(|_| anyhow::anyhow!("stdout thread panicked"))??;
+    let redacted_err = t_err
+        .join()
+        .map_err(|_| anyhow::anyhow!("stderr thread panicked"))??;
+    Ok((status.code().unwrap_or(1), redacted_out + redacted_err))
+}
 
-    let _ = store.append_audit(
-        &cmd[0],
-        if total_redactions > 0 {
-            "redacted_output"
+#[allow(clippy::too_many_arguments)]
+fn try_daemon_run(
+    sock_path: &Path,
+    proxy_url: &str,
+    dir: Option<&Path>,
+    project: Option<&str>,
+    env: Option<&str>,
+    raw_inject: bool,
+    proxy_connect: bool,
+    cmd: &[String],
+) -> Result<Option<i32>> {
+    let target = dir
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let target_abs = fs::canonicalize(&target).unwrap_or(target);
+
+    let req = serde_json::json!({
+        "cmd": "resolve_run_env",
+        "dir": target_abs.to_string_lossy(),
+        "project": project,
+        "env": env,
+        "raw_inject": raw_inject,
+        "proxy_connect": proxy_connect,
+    });
+
+    match veyl_cli::daemon_ipc::ipc_call(sock_path, &req) {
+        Ok(resp) => {
+            if resp["ok"].as_bool() == Some(true) {
+                let exports: Vec<(String, String)> = resp["exports"]
+                    .as_array()
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|p| {
+                                Some((p[0].as_str()?.to_string(), p[1].as_str()?.to_string()))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let redactor_seeds: Vec<(String, String)> = resp["redactor_seeds"]
+                    .as_array()
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|p| {
+                                Some((p[0].as_str()?.to_string(), p[1].as_str()?.to_string()))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+
+                if let Some(missing) = resp["missing_required"].as_array() {
+                    if !missing.is_empty() {
+                        let names: Vec<&str> = missing.iter().filter_map(|v| v.as_str()).collect();
+                        eprintln!(
+                            "kuropass: warning: missing required env key(s) from .kuropass.toml: {}",
+                            names.join(", ")
+                        );
+                    }
+                }
+                if !raw_inject {
+                    if let Some(masked) = resp["non_http_masked"].as_array() {
+                        if !masked.is_empty() {
+                            let names: Vec<&str> =
+                                masked.iter().filter_map(|v| v.as_str()).collect();
+                            eprintln!(
+                                "kuropass: masked non-HTTP secret(s) {:?} with placeholders; pass --raw-inject for memory-only injection",
+                                names
+                            );
+                        }
+                    }
+                }
+
+                let (code, total_redactions) =
+                    run_subprocess_with_redactor(&exports, redactor_seeds, cmd)?;
+                let _ = veyl_cli::daemon_ipc::ipc_call(
+                    sock_path,
+                    &serde_json::json!({
+                        "cmd": "audit_run",
+                        "actor": &cmd[0],
+                        "project": resp["project"],
+                        "raw_inject": raw_inject,
+                        "redactions": total_redactions,
+                        "var_count": resp["var_count"].as_u64().unwrap_or(exports.len() as u64),
+                        "exit_code": code,
+                    }),
+                );
+                return Ok(Some(code));
+            }
+
+            if resp["denied"].as_bool() == Some(true) {
+                bail!(
+                    "{}",
+                    resp["error"]
+                        .as_str()
+                        .unwrap_or("request denied by KuroPass security policy")
+                );
+            }
+            if resp["locked"].as_bool() == Some(true) {
+                if !std::io::stdin().is_terminal() {
+                    bail!(
+                        "{}",
+                        resp["error"]
+                            .as_str()
+                            .unwrap_or("KuroPass vault is locked; unlock KuroPass App or run `kuropass unlock`")
+                    );
+                }
+                return Ok(None);
+            }
+            bail!(
+                "{}",
+                resp["error"]
+                    .as_str()
+                    .unwrap_or("kuropassd failed to resolve workspace environment")
+            );
+        }
+        Err(_) => {
+            if !std::io::stdin().is_terminal() {
+                if let Some(h) = veyl_cli::doctor::probe_http_health(proxy_url) {
+                    let src = h["source"].as_str().unwrap_or("kuropass");
+                    bail!(
+                        "KuroPass HTTP proxy ({src}) is online at {proxy_url}, but local Unix IPC socket {} is unavailable. Restart updated KuroPass App or run `kuropass unlock`.",
+                        sock_path.display()
+                    );
+                }
+                bail!(
+                    "KuroPass daemon/App is not running. Unlock KuroPass App or run `kuropass unlock` first."
+                );
+            }
+            Ok(None)
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn try_daemon_project_onboard(
+    sock_path: &Path,
+    proxy_url: &str,
+    dir: Option<&Path>,
+    project: Option<&str>,
+    env: &str,
+    env_file: Option<&Path>,
+    no_import: bool,
+    trust: bool,
+    force: bool,
+    json_out: bool,
+) -> Result<bool> {
+    let target_dir = dir
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let target_abs = fs::canonicalize(&target_dir).unwrap_or(target_dir);
+
+    // Prefer passwordless local IPC onboarding (handles `.env` import, `--trust`, and `.kuropass.toml` directly inside unlocked daemon/App).
+    let ipc_req = serde_json::json!({
+        "cmd": "onboard_workspace",
+        "cwd": target_abs.to_string_lossy(),
+        "project": project,
+        "env": env,
+        "env_file": env_file.map(|p| p.to_string_lossy().to_string()),
+        "import_dotenv": !no_import,
+        "trust": trust,
+        "write_manifest": true,
+        "force_manifest": force,
+    });
+    if let Ok(resp) = veyl_cli::daemon_ipc::ipc_call(sock_path, &ipc_req) {
+        if resp["ok"].as_bool() == Some(true) {
+            if json_out {
+                println!("{}", serde_json::to_string_pretty(&resp)?);
+            } else {
+                let pname = resp["project"].as_str().unwrap_or("project");
+                let mpath = resp["manifest_path"].as_str().unwrap_or(".kuropass.toml");
+                let key_count = resp["required_env_keys"]
+                    .as_array()
+                    .map(|a| a.len())
+                    .unwrap_or(0);
+                println!(
+                    "Onboarded `{pname}` -> {mpath} ({key_count} env key(s) linked, zero plaintext)"
+                );
+                if let Some(files) = resp["imported_files"].as_array() {
+                    if !files.is_empty() {
+                        let api_n = resp["imported_api_secrets"].as_u64().unwrap_or(0);
+                        let bnd_n = resp["imported_bundle_entries"].as_u64().unwrap_or(0);
+                        println!(
+                            "  Imported   : {} file(s) ({api_n} API secret(s), {bnd_n} bundle var(s))",
+                            files.len()
+                        );
+                    }
+                }
+                if resp["trusted"].as_bool() == Some(true) {
+                    println!("  Git Trust  : TOFU-pinned current workspace (env={env})");
+                }
+                println!("  Next       : kuropass status");
+                println!("               kuropass run -- <your-command>");
+            }
+            return Ok(true);
+        }
+        if let Some(err) = resp["error"].as_str() {
+            if !err.contains("locked") && !err.contains("unsupported ipc cmd") {
+                bail!("{err}");
+            }
+        }
+    }
+
+    if trust {
+        return Ok(false);
+    }
+
+    let detected_env_file = if no_import {
+        None
+    } else if let Some(p) = env_file {
+        Some(p.to_path_buf())
+    } else {
+        let candidate = target_abs.join(".env");
+        if candidate.is_file() {
+            Some(candidate)
         } else {
-            "run_exec"
-        },
-        None,
-        None,
-        None,
-        None,
-        status.code().map(i64::from),
-        &serde_json::json!({
-            "raw_inject": raw_inject,
-            "redactions": total_redactions,
-            "var_count": vars.len()
-        })
-        .to_string(),
-    );
+            None
+        }
+    };
+    if detected_env_file.is_some() {
+        // Needs vault write to import `.env`
+        return Ok(false);
+    }
 
-    Ok(status.code().unwrap_or(1))
+    let Some(ctx) =
+        veyl_cli::doctor::fetch_http_project_context(proxy_url, &target_abs, project, Some(env))
+    else {
+        return Ok(false);
+    };
+    if ctx["unlocked"].as_bool() != Some(true) {
+        return Ok(false);
+    }
+
+    let existing_manifest = discover_project_manifest(&target_abs).ok().flatten();
+    let detected_git = detect_git_workspace(&target_abs).ok().flatten();
+    let project_name = resolve_onboard_project_name(
+        project,
+        existing_manifest.as_ref().map(|m| m.project.as_str()),
+        ctx["project"].as_str(),
+        detected_git.as_ref().map(|g| g.repo_id.as_str()),
+        &target_abs,
+    );
+    let repo_id = detected_git.map(|g| g.repo_id);
+
+    let mut required_keys: Vec<String> = ctx["env_keys"]
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .filter(|k| {
+                    let e = k["env"].as_str().unwrap_or("dev");
+                    e.eq_ignore_ascii_case(env) || e == "*" || e == "oauth"
+                })
+                .filter_map(|k| k["key"].as_str().map(ToString::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    required_keys.sort();
+    required_keys.dedup();
+
+    let mut files_map = BTreeMap::new();
+    if let Some(arr) = ctx["files"].as_array() {
+        for f in arr {
+            if let Some(fname) = f["file_name"].as_str() {
+                let alias = fname
+                    .split('.')
+                    .next()
+                    .unwrap_or(fname)
+                    .to_ascii_lowercase();
+                files_map.entry(alias).or_insert_with(|| fname.to_string());
+            }
+        }
+    }
+
+    let manifest_path = target_abs.join(MANIFEST_FILE_NAME);
+    if manifest_path.exists() && !force {
+        bail!(
+            "{} already exists (pass --force to overwrite)",
+            manifest_path.display()
+        );
+    }
+    let rendered = render_project_manifest(
+        &project_name,
+        env,
+        repo_id.as_deref(),
+        &required_keys,
+        &BTreeMap::new(),
+        &files_map,
+    );
+    fs::write(&manifest_path, rendered)?;
+
+    if json_out {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "ok": true,
+                "mode": "daemon_metadata",
+                "project": project_name,
+                "env": env,
+                "repo": repo_id,
+                "manifest_path": manifest_path.display().to_string(),
+                "required_env_count": required_keys.len(),
+                "imported_env_file": serde_json::Value::Null,
+                "trusted": false,
+            }))?
+        );
+    } else {
+        println!(
+            "Onboarded `{}` -> {} ({} vault env key(s) linked, zero plaintext written)",
+            project_name,
+            manifest_path.display(),
+            required_keys.len()
+        );
+        println!("  Next: kuropass status");
+        println!("        kuropass run -- <your-command>");
+    }
+    Ok(true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn handle_project_onboard_local(
+    store: &mut VaultStore,
+    dir: Option<&Path>,
+    project: Option<&str>,
+    env: &str,
+    env_file: Option<&Path>,
+    no_import: bool,
+    trust: bool,
+    force: bool,
+    json_out: bool,
+) -> Result<bool> {
+    let target_dir = dir
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let target_abs = fs::canonicalize(&target_dir).unwrap_or(target_dir);
+
+    let existing_manifest = discover_project_manifest(&target_abs).ok().flatten();
+    let detected_git = detect_git_workspace(&target_abs).ok().flatten();
+    let project_name = resolve_onboard_project_name(
+        project,
+        existing_manifest.as_ref().map(|m| m.project.as_str()),
+        None,
+        detected_git.as_ref().map(|g| g.repo_id.as_str()),
+        &target_abs,
+    );
+    let repo_id = detected_git.as_ref().map(|g| g.repo_id.clone());
+
+    let mut mutated = false;
+    let mut imported_file_str: Option<String> = None;
+    let mut imported_api_count = 0usize;
+    let mut imported_bundle_count = 0usize;
+
+    let env_path = if no_import {
+        None
+    } else if let Some(p) = env_file {
+        Some(p.to_path_buf())
+    } else {
+        let candidate = target_abs.join(".env");
+        if candidate.is_file() {
+            Some(candidate)
+        } else {
+            None
+        }
+    };
+
+    if let Some(p) = env_path {
+        let content = Zeroizing::new(
+            fs::read_to_string(&p)
+                .with_context(|| format!("failed to read {}", p.display()))?,
+        );
+        let vault_id = store.default_personal_vault_id()?;
+        let res = import_dotenv_for_project(
+            store,
+            &vault_id,
+            &content,
+            env,
+            repo_id.as_deref(),
+            Some(&project_name),
+            &project_name,
+        )?;
+        imported_api_count = res.api_secrets.len();
+        imported_bundle_count = res.bundle_entries;
+        imported_file_str = Some(p.display().to_string());
+        mutated = true;
+    }
+
+    let mut trusted_now = false;
+    if trust && detected_git.is_some() {
+        let _ = store.trust_workspace(&target_abs, Some(env))?;
+        trusted_now = true;
+        mutated = true;
+    }
+
+    let resolved = store
+        .resolve_project_env(&project_name, Some(env))
+        .unwrap_or_default();
+    let mut required_keys: Vec<String> = resolved.into_iter().map(|v| v.key).collect();
+    required_keys.sort();
+    required_keys.dedup();
+
+    let manifest_path = target_abs.join(MANIFEST_FILE_NAME);
+    if manifest_path.exists() && !force {
+        bail!(
+            "{} already exists (pass --force to overwrite)",
+            manifest_path.display()
+        );
+    }
+    let rendered = render_project_manifest(
+        &project_name,
+        env,
+        repo_id.as_deref(),
+        &required_keys,
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+    );
+    fs::write(&manifest_path, rendered)?;
+
+    if json_out {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "ok": true,
+                "mode": "local",
+                "project": project_name,
+                "env": env,
+                "repo": repo_id,
+                "manifest_path": manifest_path.display().to_string(),
+                "imported_env_file": imported_file_str,
+                "imported_api_secrets": imported_api_count,
+                "imported_bundle_entries": imported_bundle_count,
+                "required_env_count": required_keys.len(),
+                "trusted": trusted_now,
+            }))?
+        );
+    } else {
+        println!(
+            "Onboarded `{}` -> {} ({} env key(s) declared, zero plaintext)",
+            project_name,
+            manifest_path.display(),
+            required_keys.len()
+        );
+        if let Some(ref f) = imported_file_str {
+            println!(
+                "  Imported   : {f} ({imported_api_count} API secret(s), {imported_bundle_count} bundle var(s))"
+            );
+            println!("  Cleanup    : You can now remove `{f}` after verifying `kuropass run -- <cmd>`");
+        }
+        if trusted_now {
+            println!("  Git Trust  : TOFU-pinned current workspace (env={env})");
+        }
+        println!("  Next       : kuropass status");
+        println!("               kuropass run -- <your-command>");
+    }
+
+    Ok(mutated)
+}
+
+fn resolve_onboard_project_name(
+    explicit: Option<&str>,
+    manifest_proj: Option<&str>,
+    ctx_proj: Option<&str>,
+    repo_id: Option<&str>,
+    dir: &Path,
+) -> String {
+    if let Some(p) = explicit.map(str::trim).filter(|s| !s.is_empty()) {
+        return p.to_string();
+    }
+    if let Some(p) = manifest_proj.map(str::trim).filter(|s| !s.is_empty()) {
+        return p.to_string();
+    }
+    if let Some(p) = ctx_proj.map(str::trim).filter(|s| !s.is_empty()) {
+        return p.to_string();
+    }
+    if let Some(tail) = repo_id
+        .and_then(|r| r.rsplit('/').next())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        return tail.to_string();
+    }
+    dir.file_name()
+        .and_then(|n| n.to_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("default-project")
+        .to_string()
 }
 
 fn pipe_redacted<R: Read, W: Write>(
@@ -4006,6 +4923,128 @@ async fn run_mcp_proxy_stdio(sock_path: &Path, proxy_url: &str) -> Result<()> {
     Ok(())
 }
 
+fn run_phone_lan_unlock(
+    sock_path: &Path,
+    db_path: &Path,
+    proxy_url: &str,
+    no_autostart: bool,
+    bind: Option<&str>,
+    timeout_sec: u64,
+) -> Result<()> {
+    let clean_proxy = proxy_url.trim().trim_end_matches('/').to_string();
+    let http_already_online = veyl_cli::doctor::probe_http_health(&clean_proxy).is_some();
+    if !http_already_online && !no_autostart {
+        let _ = veyl_cli::daemon_ipc::ensure_daemon_started(sock_path, db_path, bind, true)?;
+    }
+
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .connect_timeout(Duration::from_secs(2))
+        .timeout(Duration::from_secs(5))
+        .build()?;
+
+    let host_label = std::env::var("HOSTNAME")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| format!("KuroPass CLI ({})", std::env::consts::OS));
+
+    let created: serde_json::Value = rt.block_on(async {
+        let resp = client
+            .post(format!("{clean_proxy}/_veyl/unlock/challenge"))
+            .json(&serde_json::json!({
+                "requester_name": host_label,
+                "ttl_sec": timeout_sec.clamp(30, 300),
+            }))
+            .send()
+            .await
+            .with_context(|| format!("failed to reach KuroPass daemon at {clean_proxy}"))?;
+        let status = resp.status();
+        let body: serde_json::Value = resp.json().await.context("invalid challenge response")?;
+        if !status.is_success() {
+            bail!(
+                "{}",
+                body["error"]
+                    .as_str()
+                    .unwrap_or("failed to create remote unlock challenge")
+            );
+        }
+        Ok::<_, anyhow::Error>(body)
+    })?;
+
+    if created["already_unlocked"].as_bool() == Some(true) {
+        println!(
+            "KuroPass is already unlocked ({}).",
+            created["email"].as_str().unwrap_or("vault")
+        );
+        return Ok(());
+    }
+
+    let ch = &created["challenge"];
+    let cid = ch["challenge_id"]
+        .as_str()
+        .context("missing challenge_id")?;
+    let code = ch["verification_code"]
+        .as_str()
+        .context("missing verification_code")?;
+    let lan_ip = detect_lan_ipv4().unwrap_or_else(|| "127.0.0.1".to_string());
+    let port = clean_proxy.rsplit(':').next().unwrap_or("4789");
+
+    println!("Waiting for phone Face ID / Touch ID unlock on same LAN (up to {timeout_sec}s)...");
+    println!("  LAN URL           : http://{lan_ip}:{port}");
+    println!("  Verification Code : {code}");
+    println!("  Phone Action      : Open KuroPass on your phone -> Agent 审批 -> verify `{code}` -> Approve");
+
+    let deadline = std::time::Instant::now() + Duration::from_secs(timeout_sec.clamp(30, 300));
+    loop {
+        if std::time::Instant::now() >= deadline {
+            bail!("remote unlock timed out after {timeout_sec}s");
+        }
+        std::thread::sleep(Duration::from_secs(1));
+        let poll: Option<serde_json::Value> = rt.block_on(async {
+            let resp = client
+                .get(format!("{clean_proxy}/_veyl/unlock/challenge/{cid}"))
+                .send()
+                .await
+                .ok()?;
+            if !resp.status().is_success() {
+                return None;
+            }
+            resp.json::<serde_json::Value>().await.ok()
+        });
+        let Some(v) = poll else {
+            continue;
+        };
+        let status_str = v["challenge"]["status"].as_str().unwrap_or("pending");
+        if v["unlocked"].as_bool() == Some(true) || status_str == "approved" {
+            let by = v["challenge"]["approved_by"]
+                .as_str()
+                .unwrap_or("phone");
+            println!("Unlocked KuroPass via {by}!");
+            return Ok(());
+        }
+        if status_str == "denied" {
+            bail!("remote unlock request was denied on phone");
+        }
+        if status_str == "expired" {
+            bail!("remote unlock challenge expired");
+        }
+    }
+}
+
+fn detect_lan_ipv4() -> Option<String> {
+    let sock = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    sock.connect("1.1.1.1:80").ok()?;
+    let ip = sock.local_addr().ok()?.ip();
+    if ip.is_ipv4() && !ip.is_loopback() {
+        Some(ip.to_string())
+    } else {
+        None
+    }
+}
+
 fn run_daemon_unlock(
     sock_path: &Path,
     db_path: &Path,
@@ -4067,7 +5106,12 @@ fn run_daemon_lock(sock_path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn handle_daemon_command(action: &DaemonCommands, sock_path: &Path, db_path: &Path) -> Result<()> {
+fn handle_daemon_command(
+    action: &DaemonCommands,
+    sock_path: &Path,
+    db_path: &Path,
+    proxy_url: &str,
+) -> Result<()> {
     match action {
         DaemonCommands::Start { bind, lan } => {
             let st = veyl_cli::daemon_ipc::ensure_daemon_started(
@@ -4127,11 +5171,40 @@ fn handle_daemon_command(action: &DaemonCommands, sock_path: &Path, db_path: &Pa
                     }
                 }
                 Err(e) => {
-                    if *json {
+                    if let Some(health) = veyl_cli::doctor::probe_http_health(proxy_url) {
+                        let source = health["source"].as_str().unwrap_or("kuropass-app");
+                        let unlocked = health["unlocked"].as_bool().unwrap_or(false);
+                        let routes = health["routes_count"].as_u64().unwrap_or(0);
+                        if *json {
+                            println!(
+                                "{}",
+                                serde_json::to_string_pretty(&serde_json::json!({
+                                    "online": true,
+                                    "ipc_online": false,
+                                    "http_online": true,
+                                    "source": source,
+                                    "unlocked": unlocked,
+                                    "routes": routes,
+                                    "proxy_base_url": proxy_url,
+                                    "sock_path": sock_path.to_string_lossy(),
+                                    "db_path": db_path.to_string_lossy(),
+                                    "hint": "HTTP proxy is active; restart updated KuroPass App to also expose Unix IPC",
+                                }))?
+                            );
+                        } else {
+                            println!("KuroPass Daemon Status: HTTP ONLINE ({source}, IPC socket offline)");
+                            println!("  Unlocked          : {unlocked}");
+                            println!("  Routes            : {routes}");
+                            println!("  Proxy URL         : {proxy_url}");
+                            println!("  Socket            : {} (offline)", sock_path.display());
+                        }
+                    } else if *json {
                         println!(
                             "{}",
                             serde_json::to_string_pretty(&serde_json::json!({
                                 "online": false,
+                                "ipc_online": false,
+                                "http_online": false,
                                 "sock_path": sock_path.to_string_lossy(),
                                 "db_path": db_path.to_string_lossy(),
                                 "error": e.to_string(),
@@ -4139,7 +5212,7 @@ fn handle_daemon_command(action: &DaemonCommands, sock_path: &Path, db_path: &Pa
                         );
                     } else {
                         println!("kuropassd Status: OFFLINE ({})", sock_path.display());
-                        println!("  Start & unlock with `kuropass unlock` (or `kuropass daemon start`).");
+                        println!("  Start & unlock with `kuropass unlock` (or unlock KuroPass App).");
                     }
                 }
             }
@@ -4201,6 +5274,56 @@ mod share_cli_tests {
         assert_eq!(sid5, "drop-2");
         assert_eq!(frag5.as_deref(), Some("frag2"));
         assert_eq!(relay5.as_deref(), Some("http://127.0.0.1:8787"));
+    }
+
+    #[test]
+    fn parses_offline_inline_links_and_snippets_and_formats_relay_errors() {
+        let sample = b"cli-offline-share-payload-bytes-0123456789";
+        let b64u = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(sample);
+        let inline_uri = format!("kuropass://share-inline#{b64u}.fragCli");
+        match veyl_proxy::parse_share_link_or_snippet(&inline_uri).unwrap() {
+            veyl_proxy::ParsedShareLink::InlineArchive {
+                sealed_b64,
+                fragment_key,
+                share_key,
+            } => {
+                assert_eq!(STANDARD.decode(sealed_b64).unwrap(), sample);
+                assert_eq!(fragment_key.as_deref(), Some("fragCli"));
+                assert_eq!(share_key, None);
+            }
+            other => panic!("expected InlineArchive, got {other:?}"),
+        }
+
+        let snippet = "KuroPass 加密分享（API）\n打开或导入：https://kuropass.com/share.html?id=drop-cli#FragCLI\n提取密钥：KP-CLI9-8765";
+        match veyl_proxy::parse_share_link_or_snippet(snippet).unwrap() {
+            veyl_proxy::ParsedShareLink::RelayDrop {
+                share_id,
+                fragment_key,
+                relay_url,
+                share_key,
+            } => {
+                assert_eq!(share_id, "drop-cli");
+                assert_eq!(fragment_key.as_deref(), Some("FragCLI"));
+                assert_eq!(relay_url.as_deref(), Some("https://sync.kuropass.com"));
+                assert_eq!(share_key.as_deref(), Some("KP-CLI9-8765"));
+            }
+            other => panic!("expected RelayDrop, got {other:?}"),
+        }
+
+        assert!(veyl_proxy::format_relay_share_error(
+            402,
+            r#"{"code":"SHARE_TTL_EXCEEDED","max_share_ttl_sec":604800}"#,
+            "fail"
+        )
+        .contains("7 天"));
+        assert!(veyl_proxy::format_relay_share_error(413, "length limit exceeded", "fail")
+            .contains("载荷上限"));
+        assert!(veyl_proxy::format_relay_share_error(
+            410,
+            r#"{"error":"share drop claim limit reached"}"#,
+            "fail"
+        )
+        .contains("次数已用完"));
     }
 }
 

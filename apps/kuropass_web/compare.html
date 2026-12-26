@@ -213,7 +213,7 @@ Index:    5,000 items decrypted in &lt; 10 ms
 Git TOFU: &lt; 0.5 ms pure-Rust worktree commondir
 Proxy:    127.0.0.1:4789 (P99 &lt; 2 ms, zero-MITM bypass)
 Redactor: Aho-Corasick · 4 encodings · tail buffer
-MCP:      4 stdio tools · 0 raw secrets returned</pre>
+MCP:      16 stdio tools + Global Skill · 0 raw secrets returned</pre>
           </div>
         </div>
       </div>
@@ -719,11 +719,11 @@ OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1</code>
                 <h3>4-stage policy engine, MCP &amp; OAuth refresh</h3>
                 <span class="mech-crate">veyl-policy · veyl-mcp</span>
               </div>
-              <p>Allowlisting a hostname still leaves room for confused-deputy abuse. KuroPass evaluates HTTP semantics and JSON bodies before replacing a handle in RAM — and exposes 4 protocol-safe MCP tools.</p>
+              <p>Allowlisting a hostname still leaves room for confused-deputy abuse. KuroPass evaluates HTTP semantics and JSON bodies before replacing a handle in RAM — and exposes 16 protocol-safe MCP tools plus a global Agent Skill.</p>
               <ul class="mech-list">
                 <li><strong>JSON <code>body_constraints</code>:</strong> Enforces <code>min_number</code>, <code>max_number</code>, <code>allow_values</code>, and <code>deny_values</code> (e.g. <code>$.amount &lt;= 50000</code>, <code>$.currency in ["usd","eur"]</code>) before touching secrets.</li>
-                <li><strong>Replay-protected biometric leases:</strong> High-risk writes trigger <code>X25519</code>-encrypted approval challenges signed via <code>Ed25519</code> with consumed nonces, <code>TTL</code>, and <code>max_uses</code> (<code>AllowByGrant</code>).</li>
-                <li><strong>4 zero-plaintext MCP tools:</strong> <code>veyl_list_handles</code>, <code>veyl_http_request</code>, <code>veyl_request_lease</code>, and <code>veyl_status</code> never return raw secret strings; OAuth 2.1 tokens refresh silently in proxy RAM.</li>
+                <li><strong>Replay-protected biometric leases &amp; LAN unlock:</strong> High-risk writes trigger <code>X25519</code>-encrypted approval challenges signed via <code>Ed25519</code> with consumed nonces, <code>TTL</code>, and <code>max_uses</code>; locked desktops can also be unlocked on the same Wi-Fi in one tap via phone Face ID (<code>X25519</code> 120s challenge).</li>
+                <li><strong>16 zero-plaintext MCP tools + Skill:</strong> Includes autonomous workspace onboarding (<code>.env</code> -> vault + <code>.kuropass.toml</code>), metadata organization, CSPRNG dev secret generation, E2EE sharing, and proxy calls—never returning raw secret strings.</li>
               </ul>
               <div class="mech-contrast">
                 <strong>Vs. Bitwarden / KeePassXC:</strong> Neither provides JSON body policy enforcement, replay-proof task leases, or native zero-plaintext MCP tooling.
@@ -928,8 +928,8 @@ OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1</code>
                 <tr data-cat="agent">
                   <td>MCP Server &amp; Streaming Redactor</td>
                   <td class="compare-col-kuro">
-                    <span class="verdict-chip verdict-ok">4 Tools + 4-Enc</span>
-                    <span class="cell-detail">Zero-plaintext MCP (<code>veyl_list_handles</code>, <code>veyl_http_request</code>, <code>veyl_request_lease</code>, <code>veyl_status</code>) + Aho-Corasick tail buffer across raw/B64/B64U/URL.</span>
+                    <span class="verdict-chip verdict-ok">16 Tools + Skill</span>
+                    <span class="cell-detail">16 zero-plaintext MCP tools + global Agent Skill (autonomous <code>.env</code> onboard, CSPRNG secret gen, proxy &amp; E2EE share) + Aho-Corasick tail buffer across raw/B64/B64U/URL.</span>
                   </td>
                   <td>
                     <span class="verdict-chip verdict-neutral">None Built-In</span>
