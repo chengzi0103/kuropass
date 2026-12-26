@@ -214,9 +214,9 @@ Official `v1.0.2` binaries and machine-readable manifests are published at [kuro
 | :--- | :--- | :--- | :--- | :--- |
 | macOS Desktop | macOS 13+ arm64 | `KuroPass-macos-arm64.zip` | 15.4 MB | `ebf44e44c87012334e1457d3ac550f796ec7130ec3542f50e7c6cdbe65a4ef10` |
 | macOS CLI & Daemon | macOS arm64 CLI | `KuroPass-cli-macos-arm64.tar.gz` | 16.6 MB | `602aaf1e3cd11988b1d759ccff950823d50ad04d02cb00d211e863e126e0870a` |
-| Linux Desktop | Linux x86_64 GUI | `KuroPass-linux-x86_64.tar.gz` | 19.5 MB | `e7db46cefea832178c3e2df519b5ac28793811533e63e018ecd6d6d1738689ef` |
-| Linux CLI & Daemon | Linux x86_64 CLI | `KuroPass-cli-linux-x86_64.tar.gz` | 16.6 MB | `cbd494f4c25104e80cccb14764e3511fdc3b6fcd587d7aa07c1cf30a3745f2a8` |
-| Windows Desktop & CLI | Windows x64 | `KuroPass-windows-x64.zip` | 30.1 MB | `797d42529692c4d3ea881aa4b9430fa9a0ffc34d7dbbbc4c1636fa9af78ba274` |
+| Linux Desktop | Linux x86_64 GUI | `KuroPass-linux-x86_64.tar.gz` | 22.7 MB | `0c45a7dcd58afe6742f7f0c9c57cfe17e2be236105af8e49aa59db8c94645ed1` |
+| Linux CLI & Daemon | Linux x86_64 CLI | `KuroPass-cli-linux-x86_64.tar.gz` | 18.6 MB | `a659996514d6f30f6c11c4b0ba7b21dbafcb8fdb7adf1cea4dc6dc4f55d0bf0b` |
+| Windows Desktop & CLI | Windows x64 | `KuroPass-windows-x64.zip` | 34.9 MB | `ce4f29884e61b697f416622f326c4567cc050687abe6d66cad2a75290aa0bc33` |
 | Android Release | Android arm64-v8a | `KuroPass-android-arm64.apk` | 42.0 MB | `a944045e04b3720be1c49812ace2672f8289b8dca8efc8e6e6b883b069bfdad8` |
 | Chrome / Edge / Brave | MV3 Extension | `KuroPass-chrome-mv3.zip` | 33 KB | `653ce7e0af849bf0cd1706e284977f94b16f97c4e92757230b2a583836c44366` |
 

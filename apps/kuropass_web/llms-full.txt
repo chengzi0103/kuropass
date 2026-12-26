@@ -95,12 +95,12 @@ Checksums manifest: https://kuropass.com/downloads/checksums.txt
   SHA-256: `ebf44e44c87012334e1457d3ac550f796ec7130ec3542f50e7c6cdbe65a4ef10`
 - **`KuroPass-cli-macos-arm64.tar.gz`** (`16.6 MB`, macOS arm64 CLI, `kuropassd`, `kuropass-relay`, `kuropass-native-host`)  
   SHA-256: `602aaf1e3cd11988b1d759ccff950823d50ad04d02cb00d211e863e126e0870a`
-- **`KuroPass-linux-x86_64.tar.gz`** (`19.5 MB`, Linux `x86_64` GTK3 Desktop GUI, `libveyl_ffi.so`, `kuropass://` handler)  
-  SHA-256: `e7db46cefea832178c3e2df519b5ac28793811533e63e018ecd6d6d1738689ef`
-- **`KuroPass-cli-linux-x86_64.tar.gz`** (`16.6 MB`, Linux `x86_64` headless CLI, `kuropassd`, `kuropass-relay`, `kuropass-native-host`)  
-  SHA-256: `cbd494f4c25104e80cccb14764e3511fdc3b6fcd587d7aa07c1cf30a3745f2a8`
-- **`KuroPass-windows-x64.zip`** (`30.1 MB`, Windows `x64` Desktop GUI, `veyl_ffi.dll`, CLI, daemon, HKCU Chrome host)  
-  SHA-256: `797d42529692c4d3ea881aa4b9430fa9a0ffc34d7dbbbc4c1636fa9af78ba274`
+- **`KuroPass-linux-x86_64.tar.gz`** (`22.7 MB`, Linux `x86_64` GTK3 Desktop GUI, `libveyl_ffi.so`, `kuropass://` handler)  
+  SHA-256: `0c45a7dcd58afe6742f7f0c9c57cfe17e2be236105af8e49aa59db8c94645ed1`
+- **`KuroPass-cli-linux-x86_64.tar.gz`** (`18.6 MB`, Linux `x86_64` headless CLI, `kuropassd`, `kuropass-relay`, `kuropass-native-host`)  
+  SHA-256: `a659996514d6f30f6c11c4b0ba7b21dbafcb8fdb7adf1cea4dc6dc4f55d0bf0b`
+- **`KuroPass-windows-x64.zip`** (`34.9 MB`, Windows `x64` Desktop GUI, `veyl_ffi.dll`, CLI, daemon, HKCU Chrome host)  
+  SHA-256: `ce4f29884e61b697f416622f326c4567cc050687abe6d66cad2a75290aa0bc33`
 - **`KuroPass-android-arm64.apk`** (`42.0 MB`, Android `arm64-v8a`, Flutter + `libveyl_ffi.so`, 2FA QR scanner, biometric approvals)  
   SHA-256: `a944045e04b3720be1c49812ace2672f8289b8dca8efc8e6e6b883b069bfdad8`
 - **`KuroPass-chrome-mv3.zip`** (`33 KB`, Chrome / Edge / Brave Manifest V3 extension via `kuropass install-chrome-host`, shortcut `Alt+Shift+V`)  

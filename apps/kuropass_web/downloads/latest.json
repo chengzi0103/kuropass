@@ -2,11 +2,11 @@
   "schema_version": 1,
   "version": "1.0.2",
   "tag": "v1.0.2",
-  "published_at": "2026-12-26T15:27:14Z",
+  "published_at": "2026-12-26T15:59:22Z",
   "release_notes_url": "https://github.com/chengzi0103/kuropass/releases/tag/v1.0.2",
   "downloads_page_url": "https://kuropass.com/downloads.html",
   "min_supported_version": "1.0.0",
-  "notes": "KuroPass v1.0.2 release: 16 zero-plaintext MCP tools & global Agent Skill, autonomous .kuropass.toml onboarding, unified 0600 App/CLI IPC, same-LAN E2EE phone Face ID unlock, dark-theme UI polish, and SHA-256 verified installers.",
+  "notes": "KuroPass v1.0.2 release: 16 zero-plaintext MCP tools & global Agent Skill, autonomous .kuropass.toml onboarding, unified 0600 App/CLI IPC, same-LAN E2EE phone Face ID unlock, dark-theme UI polish, and SHA-256 verified installers across all 7 platforms.",
   "platforms": {
     "macos-arm64": {
       "label": "macOS Desktop",
@@ -33,30 +33,30 @@
       "target": "Linux x86_64 Desktop GUI",
       "filename": "KuroPass-linux-x86_64.tar.gz",
       "url": "https://kuropass.com/downloads/KuroPass-linux-x86_64.tar.gz",
-      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.0/KuroPass-linux-x86_64.tar.gz",
-      "sha256": "e7db46cefea832178c3e2df519b5ac28793811533e63e018ecd6d6d1738689ef",
-      "size_bytes": 20402016,
-      "size_human": "19.5 MB"
+      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.2/KuroPass-linux-x86_64.tar.gz",
+      "sha256": "0c45a7dcd58afe6742f7f0c9c57cfe17e2be236105af8e49aa59db8c94645ed1",
+      "size_bytes": 23767455,
+      "size_human": "22.7 MB"
     },
     "linux-cli-x86_64": {
       "label": "Linux CLI & Daemon",
       "target": "Linux x86_64 CLI & Daemon",
       "filename": "KuroPass-cli-linux-x86_64.tar.gz",
       "url": "https://kuropass.com/downloads/KuroPass-cli-linux-x86_64.tar.gz",
-      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.0/KuroPass-cli-linux-x86_64.tar.gz",
-      "sha256": "cbd494f4c25104e80cccb14764e3511fdc3b6fcd587d7aa07c1cf30a3745f2a8",
-      "size_bytes": 17373460,
-      "size_human": "16.6 MB"
+      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.2/KuroPass-cli-linux-x86_64.tar.gz",
+      "sha256": "a659996514d6f30f6c11c4b0ba7b21dbafcb8fdb7adf1cea4dc6dc4f55d0bf0b",
+      "size_bytes": 19547457,
+      "size_human": "18.6 MB"
     },
     "windows-x64": {
       "label": "Windows Desktop & CLI",
       "target": "Windows x64",
       "filename": "KuroPass-windows-x64.zip",
       "url": "https://kuropass.com/downloads/KuroPass-windows-x64.zip",
-      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.0/KuroPass-windows-x64.zip",
-      "sha256": "797d42529692c4d3ea881aa4b9430fa9a0ffc34d7dbbbc4c1636fa9af78ba274",
-      "size_bytes": 31541788,
-      "size_human": "30.1 MB"
+      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.2/KuroPass-windows-x64.zip",
+      "sha256": "ce4f29884e61b697f416622f326c4567cc050687abe6d66cad2a75290aa0bc33",
+      "size_bytes": 36556785,
+      "size_human": "34.9 MB"
     },
     "android-arm64": {
       "label": "Android Release",
