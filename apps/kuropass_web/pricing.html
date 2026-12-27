@@ -86,7 +86,7 @@
             "name": "What happens to my passwords and keys if my Pro or Team subscription expires?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "KuroPass enforces a strict Fail-Open data sovereignty rule: expired accounts never lock local data. You retain 100% access to unlock, read, edit, AutoFill, run local AI proxy, and export FIDO CXF or backups, while cloud sync gracefully reverts to Free quotas."
+              "text": "KuroPass enforces a strict Fail-Open data sovereignty rule: expired accounts never lock local data. You retain 100% access to unlock, read, edit, AutoFill, run local AI proxy, and export FIDO CXF or backups, while cloud sync reverts to Free quotas (after the 60-day free cloud trial, new cloud writes pause while read-only pull and deletions remain unlocked)."
             }
           },
           {
@@ -624,7 +624,7 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
             <details class="faq-item">
               <summary>What happens if my Pro or Team subscription expires?</summary>
               <div class="faq-answer">
-                <p>KuroPass follows a strict <strong>Fail-Open data sovereignty</strong> rule. After a 7-day offline grace period, your local encrypted database remains 100% readable, editable, autofillable, and exportable (FIDO CXF, <code>.kuroshare</code>, or backup snapshot). Pro accounts simply revert to 30s polling and Free device/storage caps without deleting data.</p>
+                <p>KuroPass follows a strict <strong>Fail-Open data sovereignty</strong> rule. After a 7-day offline grace period, your local encrypted database remains 100% readable, editable, autofillable, and exportable (FIDO CXF, <code>.kuroshare</code>, or backup snapshot). Cloud relay reverts to Free quotas (after the 60-day trial, new cloud writes pause while read-only pull and deletions remain unlocked without deleting data).</p>
               </div>
             </details>
 
@@ -712,7 +712,7 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
   </footer>
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-  <script src="i18n.js?v=11"></script>
+  <script src="i18n.js?v=13"></script>
   <script src="app.js?v=11"></script>
 </body>
 </html>

@@ -16,7 +16,7 @@ KuroPass stores passwords, Passkeys (WebAuthn ES256), TOTP 2FA codes, `.env` API
 ## Technical Reference & Releases
 - [Security Architecture](https://kuropass.com/security.html): Password-only Argon2id + KPR1 recovery, domain-separated HKDF, AAD anti-rollback, `veyl-policy` simulator, and Rust performance budgets.
 - [CLI & MCP Reference](https://kuropass.com/docs.html): `kuropass` CLI subcommands, `< 0.5 ms` Git worktree TOFU binding, explicit reverse proxy vs CONNECT guardrails, and stdio MCP setup.
-- [Client Downloads & Checksums](https://kuropass.com/downloads.html): Verified `v1.0.2` releases — macOS Apple Silicon Desktop & CLI, Linux x86_64 Desktop & CLI, Windows x64, Android arm64, Chrome/Edge/Brave MV3 extension, and iOS source build.
+- [Client Downloads & Checksums](https://kuropass.com/downloads.html): Verified `v1.0.3` releases — macOS Apple Silicon Desktop & CLI, Linux x86_64 Desktop & CLI, Windows x64, Android arm64, Chrome/Edge/Brave MV3 extension, and iOS source build.
 - [Zero-Knowledge Sync Relay](https://kuropass.com/sync.html): Live `sync.kuropass.com` relay protocol endpoints, QR `#fragment` isolation, 30s auto-sync, and self-hosting with `veyl-relay`.
 - [Privacy Policy](https://kuropass.com/privacy.html): Zero-knowledge privacy policy, Chrome MV3 permission audit table, and Limited Use disclosure.
 - [Terms of Service & 14-Day Refund Policy](https://kuropass.com/terms.html): Managed cloud plan terms, 500-seat Founder rate lock-in rules, Merchant of Record disclosure (Creem & Paddle), 14-day full refund policy, and Fail-Open guarantee.

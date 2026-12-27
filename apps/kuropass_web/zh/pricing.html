@@ -87,7 +87,7 @@
             "name": "Pro 或 Team 订阅到期不续费后，我的密码和密钥会被锁死吗？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "绝不锁死。KuroPass 严格执行 Fail-Open 数据主权红线：到期超过 7 天宽限期后，本地解锁、读写、AutoFill、本机 AI 代理与 FIDO CXF/离线备份导出 100% 继续可用，云端仅优雅降级至 Free 配额，绝不删库或挟持数据。"
+              "text": "绝不锁死。KuroPass 严格执行 Fail-Open 数据主权红线：到期超过 7 天宽限期后，本地解锁、读写、AutoFill、本机 AI 代理与 FIDO CXF/离线备份导出 100% 继续可用；云端退回 Free 额度（含 60 天体验、≤ 2 台设备、100 MB），超出体验期后仅暂停新增云写入并保留只读拉取与删减操作，绝不删库或挟持数据。"
             }
           },
           {
@@ -713,7 +713,7 @@
   </footer>
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-  <script src="/i18n.js?v=11"></script>
+  <script src="/i18n.js?v=13"></script>
   <script src="/app.js?v=11"></script>
 </body>
 </html>

@@ -106,7 +106,7 @@
             "name": "如果停止付费订阅，或者想脱离官方 sync.kuropass.com，我的数据会被锁死吗？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "绝不会。全部 9 个 Rust 核心 Crate、客户端与 kuropass-relay 均采用 MIT OR Apache-2.0 双许可开源，Docker 或单二进制自建零限制且无许可证校验。官方托管云严格执行 Fail-Open 主权原则：付费到期（过 7 天宽限期）后，本机解锁、读取、自动填充、本机 AI 代理与导出 100% 永久可用，云端仅优雅退回免费额度（30s 同步、≤2 设备、100 MB）。"
+              "text": "绝不会。全部 9 个 Rust 核心 Crate、客户端与 kuropass-relay 均采用 MIT OR Apache-2.0 双许可开源，Docker 或单二进制自建永久零限制且无许可证校验。官方托管云严格执行 Fail-Open 主权原则：付费到期（过 7 天宽限期）后，本机解锁、读取、自动填充、本机 AI 代理与导出 100% 永久可用；云端退回 Free 额度（含 60 天体验、≤2 设备、100 MB，超出体验期后仅暂停新增云写入并保留只读拉取与删减操作）。"
             }
           }
         ]
@@ -669,7 +669,7 @@ OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1</code>
                       <span class="compare-step-dot" aria-hidden="true"></span>
                       <div class="compare-step-body">
                         <span class="compare-step-title">单二进制 MIT/Apache-2.0 同步中继</span>
-                        <p class="compare-step-desc">免费用 <code>sync.kuropass.com</code> 30s 同步（≤2 设备/100 MB），Pro 解锁 WSS，或通过 Docker 一键自建零限制、无授权校验的 <code>kuropass-relay</code>。</p>
+                        <p class="compare-step-desc">官方 <code>sync.kuropass.com</code> 享 60 天免费 30s 同步体验（≤2 设备/100 MB），Pro 解锁最多 10 台设备与 WSS，或通过 Docker 一键自建永久零限制、无授权校验的 <code>kuropass-relay</code>。</p>
                       </div>
                     </li>
                     <li class="compare-step">
@@ -1170,8 +1170,8 @@ OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1</code>
                 <tr data-cat="sovereignty">
                   <td>同步架构与自建门槛</td>
                   <td class="compare-col-kuro">
-                    <span class="verdict-chip verdict-ok">免费 30s + 单二进制</span>
-                    <span class="cell-detail">开源自建：单二进制 SQLite 3（<code>kuropass-relay</code>，用户自管备份）。官方托管 <code>sync.kuropass.com</code>：每 6h WAL 热备 + AES-256 密钥包 + 每周空盘恢复演练（Free ≤2 设备/100 MB；Pro WSS）。</span>
+                    <span class="verdict-chip verdict-ok">60 天云体验 + 无限自建</span>
+                    <span class="cell-detail">开源自建：单二进制 SQLite 3（<code>kuropass-relay</code>，永久无限制，用户自管备份）。官方托管 <code>sync.kuropass.com</code>：每 6h WAL 热备 + AES-256 密钥包 + 每周空盘恢复演练（Free 60 天体验 ≤2 设备/100 MB；Pro ≤10 设备 WSS）。</span>
                   </td>
                   <td>
                     <span class="verdict-chip verdict-bad">仅限官方云</span>
@@ -1373,7 +1373,7 @@ OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1</code>
             </details>
             <details class="faq-item">
               <summary>如果停止付费订阅，或者想脱离官方 sync.kuropass.com，我的数据会被锁死吗？</summary>
-              <div class="faq-answer"><p>绝不会。全部 9 个 Rust 核心 Crate、客户端与 <code>kuropass-relay</code> 均采用 MIT OR Apache-2.0 双许可开源，Docker 或单二进制自建零限制且无许可证校验。官方托管云严格执行 Fail-Open 主权原则：付费到期（过 7 天宽限期）后，本机解锁、读取、自动填充、本机 AI 代理与导出 100% 永久可用，云端仅优雅退回免费额度（30s 同步、≤2 设备、100 MB）。</p></div>
+              <div class="faq-answer"><p>绝不会。全部 9 个 Rust 核心 Crate、客户端与 <code>kuropass-relay</code> 均采用 MIT OR Apache-2.0 双许可开源，Docker 或单二进制自建永久零限制且无许可证校验。官方托管云严格执行 Fail-Open 主权原则：付费到期（过 7 天宽限期）后，本机解锁、读取、自动填充、本机 AI 代理与导出 100% 永久可用；云端退回 Free 额度（含 60 天体验、≤2 设备、100 MB，超出体验期后仅暂停新增云写入并保留只读拉取与删减操作）。</p></div>
             </details>
           </div>
         </section>
@@ -1396,7 +1396,7 @@ OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1</code>
             </a>
             <a href="/zh/pricing.html" class="hub-card reveal">
               <h3>定价方案与 Fail-Open 承诺</h3>
-              <p>免费 30s 同步、无限 MIT/Apache-2.0 自建、¥58/年 创始锁价及团队外包代理。</p>
+              <p>60 天免费云体验、永久无限 MIT/Apache-2.0 自建、¥58/年 创始锁价及团队外包代理。</p>
               <span class="text-link">对比所有档位</span>
             </a>
             <a href="/zh/migrate.html" class="hub-card reveal">
@@ -1461,7 +1461,7 @@ OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1</code>
   </footer>
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-  <script src="/i18n.js?v=11"></script>
+  <script src="/i18n.js?v=13"></script>
   <script src="/app.js?v=9"></script>
 </body>
 </html>

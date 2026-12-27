@@ -1,4 +1,4 @@
-const String kCurrentAppVersion = '1.0.2';
+const String kCurrentAppVersion = '1.0.3';
 const String kAppBundleId = 'com.kuropass.app';
 
 /// Compile-time distribution mode. Store distributions pass

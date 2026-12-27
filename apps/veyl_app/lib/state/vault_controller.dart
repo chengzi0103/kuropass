@@ -2447,6 +2447,12 @@ class VaultController extends ChangeNotifier {
         switch (code) {
           case 'DEVICE_LIMIT_EXCEEDED':
             return '该同步节点已达设备数量上限，请先解绑闲置设备或切换其他同步节点';
+          case 'CLOUD_TRIAL_EXPIRED':
+            return '该同步节点的免费云同步体验期已结束；本机密文库读写与导出不受影响，可切换自建同步节点';
+          case 'DEVICE_REVOKE_LIMIT_EXCEEDED':
+            return '该同步节点在最近 30 天内的设备解绑次数已达上限，请稍后再试或切换其他同步节点';
+          case 'DEVICE_REVOKE_OTP_REQUIRED':
+            return '该同步节点要求完成邮箱验证码确认后方可解绑设备';
           case 'STORAGE_QUOTA_EXCEEDED':
             return '该同步节点密文存储空间已达上限，请清理旧条目或切换其他同步节点';
           case 'SHARE_PAYLOAD_TOO_LARGE':

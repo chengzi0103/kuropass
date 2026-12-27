@@ -236,7 +236,13 @@ void main() {
 
   test('Relay quota errors do not steer users to external billing URLs',
       () async {
-    final quotaCodes = ['DEVICE_LIMIT_EXCEEDED', 'STORAGE_QUOTA_EXCEEDED'];
+    final quotaCodes = [
+      'DEVICE_LIMIT_EXCEEDED',
+      'CLOUD_TRIAL_EXPIRED',
+      'DEVICE_REVOKE_LIMIT_EXCEEDED',
+      'DEVICE_REVOKE_OTP_REQUIRED',
+      'STORAGE_QUOTA_EXCEEDED',
+    ];
     for (final code in quotaCodes) {
       final client = MockClient((req) async {
         if (req.url.path.endsWith('/_veyl/sync/bootstrap')) {

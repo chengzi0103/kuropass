@@ -56,7 +56,7 @@
 7. **本地数据库和云端中继服务器能看到我存了哪些网站的账号或密钥标题吗？**  
    不能。本地 SQLite 与 `sync.kuropass.com` 只存密文信封、版本号与设备公钥，标题、URL 与白名单策略全部密文存储。
 8. **如何验证自己下载的 KuroPass 安装包官方正品且未被篡改？**  
-   运行 `curl -fsSL https://kuropass.com/downloads/checksums.txt -o checksums.txt && shasum -a 256 -c checksums.txt`，当前 `v1.0.2` 官方预编译包覆盖 macOS Apple Silicon 桌面与 CLI、Linux x86_64 桌面与 CLI、Windows x64、Android arm64 及 Chrome MV3；iOS 可通过源码脚本构建。
+   运行 `curl -fsSL https://kuropass.com/downloads/checksums.txt -o checksums.txt && shasum -a 256 -c checksums.txt`，当前 `v1.0.3` 官方预编译包覆盖 macOS Apple Silicon 桌面与 CLI、Linux x86_64 桌面与 CLI、Windows x64、Android arm64 及 Chrome MV3；iOS 可通过源码脚本构建。
 9. **支持自建私有同步中继吗？**  
    支持。`cargo build --release -p veyl-relay` 即可编译单文件 Rust 同步服务端（Axum + SQLite），与客户端 Wire 协议 100% 兼容。
 10. **`kuropass.com` 与游戏圈的“Kuro Pass”有何关系？**  

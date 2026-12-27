@@ -1,21 +1,21 @@
 {
   "schema_version": 1,
-  "version": "1.0.2",
-  "tag": "v1.0.2",
-  "published_at": "2026-12-26T15:59:22Z",
-  "release_notes_url": "https://github.com/chengzi0103/kuropass/releases/tag/v1.0.2",
+  "version": "1.0.3",
+  "tag": "v1.0.3",
+  "published_at": "2026-12-27T08:09:18Z",
+  "release_notes_url": "https://github.com/chengzi0103/kuropass/releases/tag/v1.0.3",
   "downloads_page_url": "https://kuropass.com/downloads.html",
   "min_supported_version": "1.0.0",
-  "notes": "KuroPass v1.0.2 release: 16 zero-plaintext MCP tools & global Agent Skill, autonomous .kuropass.toml onboarding, unified 0600 App/CLI IPC, same-LAN E2EE phone Face ID unlock, dark-theme UI polish, and SHA-256 verified installers across all 7 platforms.",
+  "notes": "KuroPass v1.0.3 release: hardened Creem billing & self-service portal, 60-day free cloud sync trial (<=2 devices / 2 swaps per 30d), Pro/Founder 10-device & email-OTP device revocation with security alerts, client error handling for new relay policies, and SHA-256 verified installers across all 7 platforms.",
   "platforms": {
     "macos-arm64": {
       "label": "macOS Desktop",
       "target": "macOS 13+ arm64",
       "filename": "KuroPass-macos-arm64.zip",
       "url": "https://kuropass.com/downloads/KuroPass-macos-arm64.zip",
-      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.2/KuroPass-macos-arm64.zip",
-      "sha256": "ebf44e44c87012334e1457d3ac550f796ec7130ec3542f50e7c6cdbe65a4ef10",
-      "size_bytes": 16098403,
+      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.3/KuroPass-macos-arm64.zip",
+      "sha256": "c6832fdb855965b60694a3278fa2bc4d23fe682b8e207647b321cae4ae5114b5",
+      "size_bytes": 16098716,
       "size_human": "15.4 MB"
     },
     "macos-cli-arm64": {
@@ -23,9 +23,9 @@
       "target": "macOS arm64 CLI & Daemon",
       "filename": "KuroPass-cli-macos-arm64.tar.gz",
       "url": "https://kuropass.com/downloads/KuroPass-cli-macos-arm64.tar.gz",
-      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.2/KuroPass-cli-macos-arm64.tar.gz",
-      "sha256": "602aaf1e3cd11988b1d759ccff950823d50ad04d02cb00d211e863e126e0870a",
-      "size_bytes": 17364504,
+      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.3/KuroPass-cli-macos-arm64.tar.gz",
+      "sha256": "0cc36431dcdffa423df68b5119c0b5b3776b6f194445cdf84c0d8617441aa824",
+      "size_bytes": 17393434,
       "size_human": "16.6 MB"
     },
     "linux-x86_64": {
@@ -63,8 +63,8 @@
       "target": "Android arm64-v8a",
       "filename": "KuroPass-android-arm64.apk",
       "url": "https://kuropass.com/downloads/KuroPass-android-arm64.apk",
-      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.2/KuroPass-android-arm64.apk",
-      "sha256": "a944045e04b3720be1c49812ace2672f8289b8dca8efc8e6e6b883b069bfdad8",
+      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.3/KuroPass-android-arm64.apk",
+      "sha256": "ca4bc9419cc21903ea206d68782769ad99598f261ce7d3fae80e01682d74fa13",
       "size_bytes": 44056192,
       "size_human": "42.0 MB"
     },
@@ -73,8 +73,8 @@
       "target": "Chrome / Edge MV3",
       "filename": "KuroPass-chrome-mv3.zip",
       "url": "https://kuropass.com/downloads/KuroPass-chrome-mv3.zip",
-      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.2/KuroPass-chrome-mv3.zip",
-      "sha256": "653ce7e0af849bf0cd1706e284977f94b16f97c4e92757230b2a583836c44366",
+      "github_url": "https://github.com/chengzi0103/kuropass/releases/download/v1.0.3/KuroPass-chrome-mv3.zip",
+      "sha256": "c8d6bb1fbcb4617893dabb985fdaa55fd89fd02acebb51c8399cc572b45c9cc2",
       "size_bytes": 33641,
       "size_human": "33 KB"
     }

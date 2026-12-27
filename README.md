@@ -4,7 +4,7 @@
 
 **Zero-plaintext password manager, developer secrets vault, and AI Agent MCP gateway built in Rust.**
 
-[![Release v1.0.2](https://img.shields.io/badge/release-v1.0.2-111827?style=flat-square)](https://github.com/chengzi0103/kuropass/releases/tag/v1.0.2)
+[![Release v1.0.3](https://img.shields.io/badge/release-v1.0.3-111827?style=flat-square)](https://github.com/chengzi0103/kuropass/releases/tag/v1.0.3)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-0ea5e9?style=flat-square)](LICENSE-MIT)
 [![Rust: 9 Core Crates](https://img.shields.io/badge/rust-9%20core%20crates-b7410e?style=flat-square)](#repository-structure--open-core-license-boundary)
 [![MCP: 16 Zero-Plaintext Tools](https://img.shields.io/badge/MCP-16%20zero--plaintext%20tools-10b981?style=flat-square)](#b-connect-claude-code-codex-or-cursor-via-mcp)
@@ -208,17 +208,17 @@ See the full objective matrices at [kuropass.com/secrets-management.html](https:
 
 ## Downloads & Automatic Updates
 
-Official `v1.0.2` binaries and machine-readable manifests are published at [kuropass.com/downloads.html](https://kuropass.com/downloads.html) ([`latest.json`](apps/kuropass_web/downloads/latest.json) · [`checksums.txt`](apps/kuropass_web/downloads/checksums.txt)).
+Official `v1.0.3` binaries and machine-readable manifests are published at [kuropass.com/downloads.html](https://kuropass.com/downloads.html) ([`latest.json`](apps/kuropass_web/downloads/latest.json) · [`checksums.txt`](apps/kuropass_web/downloads/checksums.txt)).
 
 | Platform | Target | Artifact | Size | SHA-256 |
 | :--- | :--- | :--- | :--- | :--- |
-| macOS Desktop | macOS 13+ arm64 | `KuroPass-macos-arm64.zip` | 15.4 MB | `ebf44e44c87012334e1457d3ac550f796ec7130ec3542f50e7c6cdbe65a4ef10` |
-| macOS CLI & Daemon | macOS arm64 CLI | `KuroPass-cli-macos-arm64.tar.gz` | 16.6 MB | `602aaf1e3cd11988b1d759ccff950823d50ad04d02cb00d211e863e126e0870a` |
+| macOS Desktop | macOS 13+ arm64 | `KuroPass-macos-arm64.zip` | 15.4 MB | `c6832fdb855965b60694a3278fa2bc4d23fe682b8e207647b321cae4ae5114b5` |
+| macOS CLI & Daemon | macOS arm64 CLI | `KuroPass-cli-macos-arm64.tar.gz` | 16.6 MB | `0cc36431dcdffa423df68b5119c0b5b3776b6f194445cdf84c0d8617441aa824` |
 | Linux Desktop | Linux x86_64 GUI | `KuroPass-linux-x86_64.tar.gz` | 22.7 MB | `0c45a7dcd58afe6742f7f0c9c57cfe17e2be236105af8e49aa59db8c94645ed1` |
 | Linux CLI & Daemon | Linux x86_64 CLI | `KuroPass-cli-linux-x86_64.tar.gz` | 18.6 MB | `a659996514d6f30f6c11c4b0ba7b21dbafcb8fdb7adf1cea4dc6dc4f55d0bf0b` |
 | Windows Desktop & CLI | Windows x64 | `KuroPass-windows-x64.zip` | 34.9 MB | `ce4f29884e61b697f416622f326c4567cc050687abe6d66cad2a75290aa0bc33` |
-| Android Release | Android arm64-v8a | `KuroPass-android-arm64.apk` | 42.0 MB | `a944045e04b3720be1c49812ace2672f8289b8dca8efc8e6e6b883b069bfdad8` |
-| Chrome / Edge / Brave | MV3 Extension | `KuroPass-chrome-mv3.zip` | 33 KB | `653ce7e0af849bf0cd1706e284977f94b16f97c4e92757230b2a583836c44366` |
+| Android Release | Android arm64-v8a | `KuroPass-android-arm64.apk` | 42.0 MB | `ca4bc9419cc21903ea206d68782769ad99598f261ce7d3fae80e01682d74fa13` |
+| Chrome / Edge / Brave | MV3 Extension | `KuroPass-chrome-mv3.zip` | 33 KB | `c8d6bb1fbcb4617893dabb985fdaa55fd89fd02acebb51c8399cc572b45c9cc2` |
 
 iOS / iPadOS can be built directly from source (see [Build & Test from Source](#build--test-from-source)); automated multi-platform release pipelines live in `.github/workflows/release.yml`.
 
@@ -284,7 +284,7 @@ KuroPass separates the open-source vault core from the managed cloud control pla
 | `apps/veyl_chrome` | `MIT OR Apache-2.0` | Chrome / Brave / Edge MV3 extension (`com.kuropass.native`, `Alt+Shift+V`) |
 | `apps/kuropass_web` | `MIT OR Apache-2.0` | Official website (`kuropass.com`), local WASM `.kuroshare` viewer, downloads & `llms*.txt` |
 | `deploy/` & `scripts/` | `MIT OR Apache-2.0` | Self-hosted Docker Compose relay, WAL backup & restore drill scripts, build scripts, E2E test suites |
-| `cloud/kuropass-cloud` | `LicenseRef-KuroPass-Commercial` | Hosted billing, quotas (Free 3 devices -> Paid Unlimited), email OTP, Founder vouchers, Creem/Paddle MoR webhooks (`https://sync.kuropass.com`), SQLite 3 WAL today (PostgreSQL + R2 scale path for Team/Enterprise), automated 6h WAL online backups (14d retention), AES-256 encrypted signing-key/config bundles (optional R2/S3 offsite hook), weekly bare-metal restore drills, and dedicated 30-day query-stripped zero-knowledge logs |
+| `cloud/kuropass-cloud` | `LicenseRef-KuroPass-Commercial` | Hosted billing, quotas (Free 60-day trial ≤2 devices & 100 MB -> Pro/Founder ≤10 devices & 1 GiB -> Team Unlimited devices & 10 GiB/seat), email OTP (including device-revoke OTP), Founder vouchers, Creem MoR webhooks (`https://sync.kuropass.com`), SQLite 3 WAL today (PostgreSQL + R2 scale path for Team/Enterprise), automated 6h WAL online backups (14d retention), AES-256 encrypted signing-key/config bundles (optional R2/S3 offsite hook), weekly bare-metal restore drills, and dedicated 30-day query-stripped zero-knowledge logs |
 
 - Open-source licenses: [LICENSE-MIT](LICENSE-MIT) · [LICENSE-APACHE](LICENSE-APACHE)
 - Protocol specification: [SPEC.md](SPEC.md)
