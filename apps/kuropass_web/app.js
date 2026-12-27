@@ -266,11 +266,80 @@
 
   function initPolicySimulator() {
     const btns = document.querySelectorAll(".sim-btn");
-    if (!btns.length) return;
-    for (const btn of btns) {
-      btn.addEventListener("click", () => renderSim(btn.dataset.sim || "allow"));
+    if (btns.length) {
+      for (const btn of btns) {
+        btn.addEventListener("click", () => renderSim(btn.dataset.sim || "allow"));
+      }
+      renderSim("approval");
     }
-    renderSim("approval");
+
+    const storyRoot = document.querySelector("[data-story-demo]");
+    if (!storyRoot) return;
+    const isZh = (document.documentElement.lang || "").toLowerCase().startsWith("zh");
+    const stories = {
+      normal: {
+        cls: "kp-pill-mint",
+        boxCls: "",
+        badge: isZh ? "本地内存自动放行 · < 2ms" : "Allowed in RAM · < 2ms",
+        what: isZh
+          ? "你让 Claude / Cursor 调 OpenAI 写代码。AI 进程里只有随机假句柄 veyl_ph_...，全程接触不到真密钥。"
+          : "Claude or Cursor calls OpenAI. The agent only sees a dummy handle (veyl_ph_...) and never reads your real key.",
+        result: isZh
+          ? "本地代理确认目标域名在白名单（api.openai.com）内后，在内存中瞬时替换真密钥发出；如果代码不小心把密钥打进日志，流式脱敏器立刻抹除。"
+          : "The local proxy verifies api.openai.com is allowlisted, swaps in the real key in RAM, and scrubs stdout if anything tries to echo it."
+      },
+      refund: {
+        cls: "kp-pill-warn",
+        boxCls: "is-warn",
+        badge: isZh ? "挂起请求 · 等你点同意" : "Paused · Awaiting approval",
+        what: isZh
+          ? "AI 助手准备发起一笔 300 美元的 Stripe 退款（在 500 美元安全线内，但属于高危写操作规则 RequireApproval）。"
+          : "Your AI assistant attempts a $300 Stripe refund — within your $500 cap, but flagged as a sensitive write action.",
+        result: isZh
+          ? "代理立即挂起这条 HTTP 连接（最多等 120 秒），KuroPass 审批弹窗列出调用进程、目标网址与原因；只有你点「批准 5 分钟租约」，代理才注入密钥放行。"
+          : "The proxy holds the HTTP connection (up to 120s) and surfaces the caller, host, and path in KuroPass Approvals — injecting the key only after you grant a 5-minute lease."
+      },
+      steal: {
+        cls: "kp-pill-danger",
+        boxCls: "is-danger",
+        badge: isZh ? "当场 403 硬拦截" : "Blocked 403 instantly",
+        what: isZh
+          ? "AI 被提示词注入骗去发起 650 美元超额退款（超出 500 美元硬上限），或试图把假凭据发往陌生外部网站。"
+          : "Prompt injection pushes a $650 refund (over your $500 hard cap) or tries sending credentials to an untrusted external server.",
+        result: isZh
+          ? "策略引擎在注入密钥之前直接 403 硬拒绝并写入防篡改 SHA-256 审计账本——连审批机会都不给，真实密钥一个字节都不会流出。"
+          : "The policy engine returns HTTP 403 before touching the secret and writes a tamper-evident SHA-256 audit entry — zero bytes leaked."
+      }
+    };
+
+    const tabBtns = storyRoot.querySelectorAll("[data-story-key]");
+    const whatEl = storyRoot.querySelector("[data-story-what]");
+    const resEl = storyRoot.querySelector("[data-story-result]");
+    const badgeEl = storyRoot.querySelector("[data-story-badge]");
+    const resBox = storyRoot.querySelector("[data-story-result-box]");
+
+    function renderStory(key) {
+      const s = stories[key] || stories.refund;
+      if (whatEl) whatEl.textContent = s.what;
+      if (resEl) resEl.textContent = s.result;
+      if (badgeEl) {
+        badgeEl.className = `kp-pill ${s.cls}`;
+        badgeEl.textContent = s.badge;
+      }
+      if (resBox) {
+        resBox.className = `kp-story-step is-result ${s.boxCls}`.trim();
+      }
+      for (const b of tabBtns) {
+        const on = b.dataset.storyKey === key;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+    }
+
+    for (const b of tabBtns) {
+      b.addEventListener("click", () => renderStory(b.dataset.storyKey || "refund"));
+    }
+    renderStory("refund");
   }
 
   // ==================== RELAY HEALTH PROBE ====================
@@ -417,6 +486,7 @@
       renderHeroMode(activeModeIdx);
       renderSim(activeSimKey);
       renderRelayUi();
+      updateRecommendedDownload(detectedOsKey, cachedManifest);
     });
 
     const staticLang = document.body?.dataset?.staticLang;
@@ -453,20 +523,85 @@
     }
   }
 
+  function updateRecommendedDownload(os, manifest) {
+    const recBtn = document.getElementById("dlRecBtn");
+    if (!recBtn) return;
+    const isZh = (I18N ? I18N.getLang() : document.documentElement.lang || "en")
+      .toLowerCase()
+      .startsWith("zh");
+    const map = {
+      macos: {
+        key: "macos-arm64",
+        nameEn: "macOS Desktop (Apple Silicon)",
+        nameZh: "macOS 桌面端（Apple Silicon）",
+        subEn: "Includes KuroPass.app, Chrome bridge, background daemon & AI MCP gateway.",
+        subZh: "内置 KuroPass.app 桌面保险库、浏览器填充桥接与 AI 零明文代理。",
+        file: "KuroPass-macos-arm64.zip",
+        size: "15.4 MB"
+      },
+      windows: {
+        key: "windows-x64",
+        nameEn: "Windows Desktop & CLI (x64)",
+        nameZh: "Windows 桌面端与 CLI（x64）",
+        subEn: "Includes KuroPass.exe, CLI, local daemon & Chrome Native Host installer.",
+        subZh: "解压即用，内置桌面保险库、CLI 代理与 Chrome 自动填充注册脚本。",
+        file: "KuroPass-windows-x64.zip",
+        size: "34.9 MB"
+      },
+      linux: {
+        key: "linux-x86_64",
+        nameEn: "Linux Desktop (x86_64 GTK3)",
+        nameZh: "Linux 桌面端（x86_64 GTK3）",
+        subEn: "Native Flutter + Rust FFI desktop app with ./install.sh and kuropass:// handler.",
+        subZh: "原生 Flutter + Rust 桌面版，附 ./install.sh 一键安装脚本。",
+        file: "KuroPass-linux-x86_64.tar.gz",
+        size: "22.7 MB"
+      },
+      android: {
+        key: "android-arm64",
+        nameEn: "Android App (arm64-v8a APK)",
+        nameZh: "Android 客户端（arm64 APK）",
+        subEn: "Includes 2FA QR scanner, same-LAN Face ID/biometric desktop unlock & remote approvals.",
+        subZh: "内置 2FA 扫码、同局域网一键解锁电脑与高危操作远程审批。",
+        file: "KuroPass-android-arm64.apk",
+        size: "42.0 MB"
+      }
+    };
+    const chosen = map[os] || map.macos;
+    const info = manifest && manifest.platforms ? manifest.platforms[chosen.key] : null;
+    const ver = (manifest && manifest.version) || "1.0.3";
+    const filename = (info && info.filename) || chosen.file;
+    const sizeHuman = (info && info.size_human) || chosen.size;
+
+    const titleEl = document.getElementById("dlRecTitle");
+    const subEl = document.getElementById("dlRecSub");
+    const metaEl = document.getElementById("dlRecMeta");
+    if (titleEl) titleEl.textContent = isZh ? chosen.nameZh : chosen.nameEn;
+    if (subEl) subEl.textContent = isZh ? chosen.subZh : chosen.subEn;
+    if (metaEl) metaEl.textContent = `v${ver} · ${sizeHuman} · SHA-256`;
+    recBtn.href = `downloads/${encodeURIComponent(filename)}?v=${encodeURIComponent(ver)}`;
+    recBtn.download = filename;
+    recBtn.textContent = isZh ? `下载 ${filename}` : `Download ${filename}`;
+  }
+
+  let detectedOsKey = "";
+  let cachedManifest = null;
+
   function initOsDetect() {
-    const cards = document.querySelectorAll("[data-os]");
-    if (!cards.length) return;
     const ua = navigator.userAgent.toLowerCase();
-    let os = "";
-    if (/android/.test(ua)) os = "android";
-    else if (/iphone|ipad|ipod/.test(ua)) os = "ios";
-    else if (/mac os x|macintosh/.test(ua)) os = "macos";
-    else if (/windows/.test(ua)) os = "windows";
-    else if (/linux/.test(ua)) os = "linux";
-    if (!os) return;
-    for (const card of cards) {
-      if (card.dataset.os === os) card.classList.add("is-detected");
+    if (/android/.test(ua)) detectedOsKey = "android";
+    else if (/iphone|ipad|ipod/.test(ua)) detectedOsKey = "ios";
+    else if (/mac os x|macintosh/.test(ua)) detectedOsKey = "macos";
+    else if (/windows/.test(ua)) detectedOsKey = "windows";
+    else if (/linux/.test(ua)) detectedOsKey = "linux";
+
+    const cards = document.querySelectorAll("[data-os]");
+    if (detectedOsKey && cards.length) {
+      for (const card of cards) {
+        if (card.dataset.os === detectedOsKey) card.classList.add("is-detected");
+      }
     }
+    updateRecommendedDownload(detectedOsKey, cachedManifest);
   }
 
   function initDocsScrollSpy() {
@@ -791,9 +926,9 @@
           } else if (slot === "pro-founder") {
             link.textContent = isZh
               ? (currency === "CNY"
-                  ? (useCnyStore ? "购买国内创始年卡（¥58/年）" : "立即开通创始席位（在线直付 / 卡密）")
-                  : "前往 Creem 在线结账（$15/年）")
-              : (currency === "CNY" ? "Claim Founder (¥58 / $15 yr)" : "Claim Founder ($15/yr) · Instant Checkout");
+                  ? (useCnyStore ? "购买创始年卡（¥58/年）" : "立即开通创始席位")
+                  : "Creem 开通（$15/年）")
+              : (currency === "CNY" ? "Claim Founder (¥58/yr)" : "Claim Founder ($15/yr)");
           } else if (slot === "panel-primary") {
             link.textContent = isZh
               ? (useCnyStore ? "去购买国内卡密 / 在线结账" : "去在线结账 / 核销卡密")
@@ -949,6 +1084,8 @@
       if (!resp.ok) return;
       const manifest = await resp.json();
       if (!manifest || !manifest.platforms) return;
+      cachedManifest = manifest;
+      updateRecommendedDownload(detectedOsKey, cachedManifest);
 
       const badge = document.getElementById("dlVersionBadge");
       if (badge && manifest.version) {

@@ -92,15 +92,15 @@ Canonical download directory: https://kuropass.com/downloads.html
 Checksums manifest: https://kuropass.com/downloads/checksums.txt
 
 - **`KuroPass-macos-arm64.zip`** (`15.4 MB`, macOS 13+ Apple Silicon `arm64`, bundles `KuroPass.app`, `libveyl_ffi.dylib`, `kuropassd`, `kuropass`, `kuropass-native-host`)  
-  SHA-256: `c6832fdb855965b60694a3278fa2bc4d23fe682b8e207647b321cae4ae5114b5`
+  SHA-256: `d2867994b9011eac3effb5793328884d87092be0884d95b71294caebb5dd688c`
 - **`KuroPass-cli-macos-arm64.tar.gz`** (`16.6 MB`, macOS arm64 CLI, `kuropassd`, `kuropass-relay`, `kuropass-native-host`)  
-  SHA-256: `0cc36431dcdffa423df68b5119c0b5b3776b6f194445cdf84c0d8617441aa824`
+  SHA-256: `e5eb709f42464a144e3282c7f7f2a82befa84119195c9224b007fa55bc90d5f0`
 - **`KuroPass-linux-x86_64.tar.gz`** (`22.7 MB`, Linux `x86_64` GTK3 Desktop GUI, `libveyl_ffi.so`, `kuropass://` handler)  
-  SHA-256: `0c45a7dcd58afe6742f7f0c9c57cfe17e2be236105af8e49aa59db8c94645ed1`
-- **`KuroPass-cli-linux-x86_64.tar.gz`** (`18.6 MB`, Linux `x86_64` headless CLI, `kuropassd`, `kuropass-relay`, `kuropass-native-host`)  
-  SHA-256: `a659996514d6f30f6c11c4b0ba7b21dbafcb8fdb7adf1cea4dc6dc4f55d0bf0b`
+  SHA-256: `29b4dc7607f2a512acd1616f974d9c15322af545d0e7dd166de84547c10ffaff`
+- **`KuroPass-cli-linux-x86_64.tar.gz`** (`18.7 MB`, Linux `x86_64` headless CLI, `kuropassd`, `kuropass-relay`, `kuropass-native-host`)  
+  SHA-256: `1025a83b38affd3e1c8e51f65db0c226d864a957683d15ca27b5b1e810582c73`
 - **`KuroPass-windows-x64.zip`** (`34.9 MB`, Windows `x64` Desktop GUI, `veyl_ffi.dll`, CLI, daemon, HKCU Chrome host)  
-  SHA-256: `ce4f29884e61b697f416622f326c4567cc050687abe6d66cad2a75290aa0bc33`
+  SHA-256: `99679297ee194b8eb90d5f1d8df3dc2c73c82de5e7862740140ff4d81fde8134`
 - **`KuroPass-android-arm64.apk`** (`42.0 MB`, Android `arm64-v8a`, Flutter + `libveyl_ffi.so`, 2FA QR scanner, biometric approvals)  
   SHA-256: `ca4bc9419cc21903ea206d68782769ad99598f261ce7d3fae80e01682d74fa13`
 - **`KuroPass-chrome-mv3.zip`** (`33 KB`, Chrome / Edge / Brave Manifest V3 extension via `kuropass install-chrome-host`, shortcut `Alt+Shift+V`)  

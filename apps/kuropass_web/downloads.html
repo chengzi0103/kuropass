@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Download KuroPass Password Manager (macOS, Android, iOS, Windows, Chrome) · KuroPass</title>
-  <meta name="description" content="Download verified KuroPass password manager binaries with SHA-256 checksums for macOS Apple Silicon (Desktop &amp; CLI), Linux x86_64 (Desktop &amp; CLI), Windows x64, Android arm64, and Chrome MV3, or build iOS from source." />
+  <title>Download KuroPass (macOS, Windows, Linux, Android, iOS, Chrome) · KuroPass</title>
+  <meta name="description" content="Download verified KuroPass v1.0.3 binaries with SHA-256 checksums for macOS Apple Silicon (Desktop &amp; CLI), Linux x86_64 (Desktop &amp; CLI), Windows x64, Android arm64, and Chrome MV3, or build iOS from source." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://kuropass.com/downloads.html" />
   <link rel="describedby" type="text/markdown" href="https://kuropass.com/llms.txt" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="KuroPass" />
   <meta property="og:locale" content="en_US" />
-  <meta property="og:title" content="Download KuroPass Password Manager (macOS, Linux, Android, iOS, Windows, Chrome)" />
-  <meta property="og:description" content="Download verified KuroPass password manager binaries with SHA-256 checksums for macOS Apple Silicon (Desktop &amp; CLI), Linux x86_64 (Desktop &amp; CLI), Windows x64, Android arm64, and Chrome MV3." />
+  <meta property="og:title" content="Download KuroPass Password Manager &amp; AI Secret Firewall" />
+  <meta property="og:description" content="Verified macOS arm64, Linux x86_64 (GUI &amp; CLI), Windows x64, Android APK, and Chrome MV3 downloads backed by SHA-256 checksums." />
   <meta property="og:url" content="https://kuropass.com/downloads.html" />
   <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
   <meta property="og:image:width" content="1200" />
@@ -23,7 +23,7 @@
   <meta name="twitter:description" content="Verified macOS arm64, Linux x86_64 (GUI &amp; CLI), Windows x64, Android APK, and Chrome MV3 downloads backed by SHA-256 checksums." />
   <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
   <link rel="icon" type="image/png" href="favicon.png" />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=15" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -66,22 +66,15 @@
         <span>KuroPass</span>
       </a>
       <nav class="nav-links" aria-label="Main navigation">
-        <a href="index.html" data-i18n="nav.home">Home</a>
-        <a href="compare.html" data-i18n="nav.compare">Compare</a>
         <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
         <a href="downloads.html" aria-current="page" data-i18n="nav.downloads">Downloads</a>
-        <a href="security.html" data-i18n="nav.security">Security</a>
-        <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
-        <a href="sync.html" data-i18n="nav.sync">Sync</a>
+        <a href="compare.html" data-i18n="nav.compare">Compare</a>
+        <a href="docs.html" data-i18n="nav.docs">Docs</a>
         <a href="account.html" data-i18n="nav.account">Account</a>
       </nav>
       <div class="topbar-actions">
-        <a href="sync.html" class="relay-pill" title="Zero-knowledge sync relay">
-          <span class="status-dot" id="relayDot"></span>
-          <span id="relayPillText" data-i18n="relay.checking">Checking sync.kuropass.com…</span>
-        </a>
         <button type="button" class="lang-btn" id="langToggleBtn" data-i18n="nav.langToggle">中文</button>
-        <a href="downloads.html" class="btn btn-light btn-sm" data-i18n="nav.cta">Get KuroPass</a>
+        <a href="downloads.html" class="btn btn-light btn-sm" data-i18n="nav.cta">Download</a>
         <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="Open menu" aria-expanded="false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <line x1="4" y1="7" x2="20" y2="7"></line>
@@ -94,54 +87,64 @@
   </header>
 
   <nav class="mobile-drawer hidden" id="mobileDrawer" aria-label="Mobile navigation">
-    <a href="index.html" data-i18n="nav.home">Home</a>
-    <a href="compare.html" data-i18n="nav.compare">Compare</a>
     <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
     <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
-    <a href="security.html" data-i18n="nav.security">Security</a>
-    <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
-    <a href="sync.html" data-i18n="nav.sync">Sync</a>
+    <a href="compare.html" data-i18n="nav.compare">Compare</a>
+    <a href="docs.html" data-i18n="nav.docs">Docs</a>
     <a href="account.html" data-i18n="nav.account">Account</a>
     <div class="mobile-drawer-row">
       <button type="button" class="btn btn-dark btn-block" id="mobileLangBtn" data-i18n="nav.langToggle">中文</button>
-      <a href="downloads/checksums.txt" class="btn btn-light btn-block" data-i18n="dl.verify.cta">View raw checksums.txt</a>
+      <a href="downloads/checksums.txt" class="btn btn-light btn-block" data-i18n="dl.verify.cta">checksums.txt</a>
     </div>
   </nav>
 
   <main>
-    <section class="subhero">
-      <div class="wrap subhero-inner">
-        <div>
-          <nav class="breadcrumb" aria-label="Breadcrumb">
-            <a href="index.html" data-i18n="nav.home">Home</a>
-            <span class="breadcrumb-sep">/</span>
-            <span aria-current="page" data-i18n="nav.downloads">Downloads</span>
-          </nav>
-          <h1 class="subhero-title" data-i18n="dl.hero.title">Client downloads &amp; release checksums</h1>
-          <p class="subhero-lead" data-i18n="dl.hero.sub">
-            Direct verified binaries built from the KuroPass monorepo. Every platform runs the same Rust FFI encryption kernel.
-          </p>
-          <div class="hero-actions hero-actions-start">
-            <button type="button" class="btn btn-light" data-copy="curl -fsSL https://kuropass.com/install.sh | sh" data-i18n="dl.hero.btn">
-              Copy one-line CLI installer
-            </button>
-            <a href="install.sh" class="btn btn-dark">install.sh</a>
-            <a href="downloads/checksums.txt" class="btn btn-dark" data-i18n="dl.verify.cta">View raw checksums.txt</a>
-            <a href="downloads/latest.json" class="btn btn-dark">latest.json</a>
+    <section class="kp-dl-hero">
+      <div class="wrap">
+        <div class="kp-dl-head">
+          <div>
+            <h1 data-i18n="dl.hero.title">Download KuroPass</h1>
+            <p data-i18n="dl.hero.sub">
+              One Rust zero-plaintext encryption core across desktop, mobile, browser, and CLI. Every installer is verified by SHA-256.
+            </p>
           </div>
+          <span class="kp-pill kp-pill-mint tabular" id="dlVersionBadge">v1.0.3 · SHA-256</span>
         </div>
 
-        <div data-ui class="reveal">
-          <div class="ui-head">
-            <span class="ui-title">One-Line CLI Install &amp; AI Setup</span>
-            <span class="ui-tag ui-tag-ok" id="dlVersionBadge">v1.0.3 · SHA-256</span>
+        <div class="kp-dl-spotlight">
+          <div class="kp-dl-rec">
+            <div>
+              <div class="kp-dl-rec-top">
+                <span class="kp-pill kp-pill-mint">Recommended for your device</span>
+                <span class="kp-mock-label tabular" id="dlRecMeta">v1.0.3 · 15.4 MB · SHA-256</span>
+              </div>
+              <h2 id="dlRecTitle">macOS Desktop (Apple Silicon)</h2>
+              <p id="dlRecSub">Includes KuroPass.app, Chrome bridge, background daemon &amp; AI MCP gateway.</p>
+            </div>
+            <div class="kp-dl-rec-actions">
+              <a id="dlRecBtn" href="downloads/KuroPass-macos-arm64.zip?v=1.0.3" download="KuroPass-macos-arm64.zip" class="btn btn-light">
+                Download KuroPass-macos-arm64.zip
+              </a>
+              <a href="downloads/checksums.txt" class="btn btn-dark" data-i18n="dl.verify.cta">View checksums.txt</a>
+            </div>
           </div>
-          <div class="ui-code-box">
-            <div class="ui-code-label">Terminal (macOS arm64 / Linux x86_64)</div>
-            <pre class="ui-code">curl -fsSL https://kuropass.com/install.sh | sh
+
+          <div class="kp-dl-cli-card">
+            <div>
+              <h2>One-line CLI &amp; AI MCP setup</h2>
+              <p>Install the terminal CLI, local zero-plaintext proxy, and connect Claude Code / Codex / Cursor in 10 seconds.</p>
+            </div>
+            <pre>curl -fsSL https://kuropass.com/install.sh | sh
 kuropass install-mcp --client all
-kuropass install-skill --client all
-kuropass doctor</pre>
+kuropass install-skill --client all</pre>
+            <div class="kp-dl-cli-links">
+              <button type="button" class="btn btn-dark btn-sm" data-copy="curl -fsSL https://kuropass.com/install.sh | sh" data-i18n="dl.hero.btn">
+                Copy install command
+              </button>
+              <a href="install.sh" class="text-link">install.sh</a>
+              <a href="downloads/latest.json" class="text-link">latest.json</a>
+              <a href="https://github.com/chengzi0103/kuropass/releases/latest" class="text-link">GitHub Releases</a>
+            </div>
           </div>
         </div>
       </div>
@@ -150,343 +153,282 @@ kuropass doctor</pre>
     <div class="sheet">
       <div class="wrap sheet-stack">
         <section aria-labelledby="prebuiltTitle">
-          <div class="highlights-head reveal">
+          <div class="highlights-head">
             <div>
-              <h2 id="prebuiltTitle" class="section-heading" data-i18n="dl.sec.prebuilt">Prebuilt releases</h2>
-              <p class="section-sub" data-i18n="dl.sec.prebuiltSub">SHA-256 hashes match downloads/checksums.txt verbatim.</p>
+              <h2 id="prebuiltTitle" class="section-heading" data-i18n="dl.sec.prebuilt">All platforms</h2>
+              <p class="section-sub" data-i18n="dl.sec.prebuiltSub">Every package matches downloads/checksums.txt verbatim.</p>
             </div>
           </div>
 
-          <div class="grid-3">
-            <article class="dl-card reveal" data-os="macos" data-platform="macos-arm64">
-              <div class="dl-card-head">
-                <h3 data-i18n="dl.mac.title">macOS Desktop</h3>
-                <span class="dl-arch">Apple Silicon (arm64)</span>
+          <div class="kp-dl-grid">
+            <article class="kp-dl-card" data-os="macos" data-platform="macos-arm64">
+              <div class="kp-dl-card-head">
+                <div class="kp-dl-card-title">
+                  <h3 data-i18n="dl.mac.title">macOS Desktop</h3>
+                </div>
+                <span class="dl-arch">Apple Silicon</span>
               </div>
-              <p class="dl-desc" data-i18n="dl.mac.desc">
-                Unzip and move KuroPass.app to Applications. Includes background daemon, MCP gateway, screen QR capture, and CLI bridge.
+              <p class="kp-dl-card-desc" data-i18n="dl.mac.desc">
+                Unzip and drag KuroPass.app to Applications. Includes background daemon, MCP gateway, screen QR scanner, and CLI bridge.
               </p>
-              <div data-ui class="ui-bento-inner">
-                <div class="ui-head">
-                  <span class="ui-title">KuroPass.app</span>
-                  <span class="ui-tag ui-tag-cobalt">Ad-hoc Signed</span>
+              <ul class="kp-dl-specs">
+                <li>KuroPass.app</li>
+                <li>Touch ID</li>
+                <li>Daemon &amp; MCP</li>
+              </ul>
+              <div class="kp-dl-card-foot">
+                <div class="kp-dl-meta-row">
+                  <span data-i18n="dl.mac.meta1" data-dl-size>Size: 15.4 MB</span>
+                  <span data-i18n="dl.mac.meta2">macOS 13+</span>
                 </div>
-                <pre class="ui-code">Bundle:   KuroPass.app/Contents/MacOS/KuroPass
-FFI:      @rpath/libveyl_ffi.dylib (arm64)
-Daemon:   kuropassd (&lt; 20 MB RSS)
-CLI:      kuropass &amp; kuropass-native-host
-Capture:  Screen QR + Hotkey Quick Access</pre>
-                <div class="ui-head">
-                  <span class="ui-sub">codesign --verify --deep</span>
-                  <span class="ui-sub">macOS 13+</span>
-                </div>
+                <a href="downloads/KuroPass-macos-arm64.zip?v=1.0.3" class="btn btn-light btn-block" download="KuroPass-macos-arm64.zip" data-i18n="dl.mac.cta" data-dl-link>
+                  Download KuroPass-macos-arm64.zip
+                </a>
+                <details class="kp-dl-sha-fold">
+                  <summary>SHA-256 checksum</summary>
+                  <div class="sha-row">
+                    <code data-dl-sha title="d2867994b9011eac3effb5793328884d87092be0884d95b71294caebb5dd688c">SHA256: d2867994b9011eac3effb5793328884d87092be0884d95b71294caebb5dd688c</code>
+                    <button type="button" class="copy-mini" data-copy="d2867994b9011eac3effb5793328884d87092be0884d95b71294caebb5dd688c">Copy</button>
+                  </div>
+                </details>
               </div>
-              <div class="dl-meta reveal">
-                <span data-i18n="dl.mac.meta1" data-dl-size>Size: 15.4 MB</span>
-                <span data-i18n="dl.mac.meta2">macOS 13+</span>
-              </div>
-              <div class="sha-row reveal">
-                <code data-dl-sha title="c6832fdb855965b60694a3278fa2bc4d23fe682b8e207647b321cae4ae5114b5">SHA256: c6832fdb855965b60694a3278fa2bc4d23fe682b8e207647b321cae4ae5114b5</code>
-                <button type="button" class="copy-mini" data-copy="c6832fdb855965b60694a3278fa2bc4d23fe682b8e207647b321cae4ae5114b5">Copy</button>
-              </div>
-              <a href="downloads/KuroPass-macos-arm64.zip?v=1.0.3" class="btn btn-cobalt btn-block" download="KuroPass-macos-arm64.zip" data-i18n="dl.mac.cta" data-dl-link>
-                Download KuroPass-macos-arm64.zip
-              </a>
             </article>
 
-            <article class="dl-card reveal" data-os="linux" data-platform="linux-x86_64">
-              <div class="dl-card-head">
-                <h3 data-i18n="dl.lin.title">Linux Desktop</h3>
-                <span class="dl-arch">x86_64 (GTK3)</span>
-              </div>
-              <p class="dl-desc" data-i18n="dl.lin.desc">
-                Extract and run ./install.sh to register kuropass-gui and kuropass:// deep links. Bundles native Rust FFI library and GTK3 runtime files.
-              </p>
-              <div data-ui class="ui-bento-inner">
-                <div class="ui-head">
-                  <span class="ui-title">kuropass-gui</span>
-                  <span class="ui-tag ui-tag-ok">X11 · D-Bus</span>
+            <article class="kp-dl-card" data-os="windows" data-platform="windows-x64">
+              <div class="kp-dl-card-head">
+                <div class="kp-dl-card-title">
+                  <h3 data-i18n="dl.winbin.title">Windows Desktop &amp; CLI</h3>
                 </div>
-                <pre class="ui-code">Binary:   kuropass-gui (Flutter + GTK3)
-FFI:      lib/libveyl_ffi.so (x86_64)
-Data:     $XDG_DATA_HOME/kuropass/kuropass.db
-Install:  ./install.sh (~/.local)
-Handler:  kuropass:// deep-link URI</pre>
-                <div class="ui-head">
-                  <span class="ui-sub">libgtk-3-0 · libsecret-1-0</span>
-                  <span class="ui-sub">Ubuntu 22.04+</span>
-                </div>
-              </div>
-              <div class="dl-meta reveal">
-                <span data-i18n="dl.lin.meta1" data-dl-size>Size: 22.7 MB</span>
-                <span data-i18n="dl.lin.meta2">Ubuntu 22.04+ / Debian</span>
-              </div>
-              <div class="sha-row reveal">
-                <code data-dl-sha title="0c45a7dcd58afe6742f7f0c9c57cfe17e2be236105af8e49aa59db8c94645ed1">SHA256: 0c45a7dcd58afe6742f7f0c9c57cfe17e2be236105af8e49aa59db8c94645ed1</code>
-                <button type="button" class="copy-mini" data-copy="0c45a7dcd58afe6742f7f0c9c57cfe17e2be236105af8e49aa59db8c94645ed1">Copy</button>
-              </div>
-              <a href="downloads/KuroPass-linux-x86_64.tar.gz?v=1.0.3" class="btn btn-cobalt btn-block" download="KuroPass-linux-x86_64.tar.gz" data-i18n="dl.lin.cta" data-dl-link>
-                Download KuroPass-linux-x86_64.tar.gz
-              </a>
-            </article>
-
-            <article class="dl-card reveal" data-os="windows" data-platform="windows-x64">
-              <div class="dl-card-head">
-                <h3 data-i18n="dl.winbin.title">Windows Desktop &amp; CLI</h3>
                 <span class="dl-arch">Windows x64</span>
               </div>
-              <p class="dl-desc" data-i18n="dl.winbin.desc">
-                Unzip and launch KuroPass. Includes Flutter desktop client, veyl_ffi.dll, CLI, daemon, and Chrome Native Messaging host installer.
+              <p class="kp-dl-card-desc" data-i18n="dl.winbin.desc">
+                Unzip and launch KuroPass. Includes desktop vault, Rust FFI core, CLI, daemon, and Chrome Native Messaging host setup.
               </p>
-              <div data-ui class="ui-bento-inner">
-                <div class="ui-head">
-                  <span class="ui-title">KuroPass.exe</span>
-                  <span class="ui-tag ui-tag-cobalt">x64 Release</span>
+              <ul class="kp-dl-specs">
+                <li>KuroPass.exe</li>
+                <li>CLI &amp; Daemon</li>
+                <li>Chrome Bridge</li>
+              </ul>
+              <div class="kp-dl-card-foot">
+                <div class="kp-dl-meta-row">
+                  <span data-i18n="dl.winbin.meta1" data-dl-size>Size: 34.9 MB</span>
+                  <span data-i18n="dl.winbin.meta2">Windows 10/11 x64</span>
                 </div>
-                <pre class="ui-code">Target:   x86_64-pc-windows-msvc
-FFI:      veyl_ffi.dll (x64)
-Daemon:   kuropassd.exe + kuropass.exe
-Browser:  kuropass-native-host.exe (HKCU)
-Archive:  KuroPass-windows-x64.zip</pre>
-                <div class="ui-head">
-                  <span class="ui-sub">Named Pipe Native Host</span>
-                  <span class="ui-sub">Windows 10/11</span>
-                </div>
+                <a href="downloads/KuroPass-windows-x64.zip?v=1.0.3" class="btn btn-light btn-block" download="KuroPass-windows-x64.zip" data-i18n="dl.winbin.cta" data-dl-link>
+                  Download KuroPass-windows-x64.zip
+                </a>
+                <details class="kp-dl-sha-fold">
+                  <summary>SHA-256 checksum</summary>
+                  <div class="sha-row">
+                    <code data-dl-sha title="99679297ee194b8eb90d5f1d8df3dc2c73c82de5e7862740140ff4d81fde8134">SHA256: 99679297ee194b8eb90d5f1d8df3dc2c73c82de5e7862740140ff4d81fde8134</code>
+                    <button type="button" class="copy-mini" data-copy="99679297ee194b8eb90d5f1d8df3dc2c73c82de5e7862740140ff4d81fde8134">Copy</button>
+                  </div>
+                </details>
               </div>
-              <div class="dl-meta reveal">
-                <span data-i18n="dl.winbin.meta1" data-dl-size>Size: 34.9 MB</span>
-                <span data-i18n="dl.winbin.meta2">Windows x64</span>
-              </div>
-              <div class="sha-row reveal">
-                <code data-dl-sha title="ce4f29884e61b697f416622f326c4567cc050687abe6d66cad2a75290aa0bc33">SHA256: ce4f29884e61b697f416622f326c4567cc050687abe6d66cad2a75290aa0bc33</code>
-                <button type="button" class="copy-mini" data-copy="ce4f29884e61b697f416622f326c4567cc050687abe6d66cad2a75290aa0bc33">Copy</button>
-              </div>
-              <a href="downloads/KuroPass-windows-x64.zip?v=1.0.3" class="btn btn-cobalt btn-block" download="KuroPass-windows-x64.zip" data-i18n="dl.winbin.cta" data-dl-link>
-                Download KuroPass-windows-x64.zip
-              </a>
-            </article>
-          </div>
-
-          <div class="grid-2 mt-20">
-            <article class="dl-card reveal" data-os="macos" data-platform="macos-cli-arm64">
-              <div class="dl-card-head">
-                <h3 data-i18n="dl.maccli.title">macOS CLI &amp; Daemon</h3>
-                <span class="dl-arch">Apple Silicon (arm64)</span>
-              </div>
-              <p class="dl-desc" data-i18n="dl.maccli.desc">
-                Standalone CLI, zero-plaintext proxy daemon, self-hosted sync relay, and Chrome Native Messaging host with ./install.sh.
-              </p>
-              <div data-ui class="ui-bento-inner">
-                <div class="ui-head">
-                  <span class="ui-title">kuropass · kuropassd</span>
-                  <span class="ui-tag ui-tag-cobalt">CLI &amp; MCP</span>
-                </div>
-                <pre class="ui-code">CLI:      kuropass (vault, share, hook, mcp)
-Daemon:   kuropassd (HTTP proxy + Socket)
-Relay:    kuropass-relay (self-host E2EE)
-Browser:  kuropass-native-host (MV3)
-Install:  ./install.sh (~/.local/bin)</pre>
-                <div class="ui-head">
-                  <span class="ui-sub">SHA-256 Self-Update Ready</span>
-                  <span class="ui-sub">macOS 13+ arm64</span>
-                </div>
-              </div>
-              <div class="dl-meta reveal">
-                <span data-i18n="dl.maccli.meta1" data-dl-size>Size: 16.6 MB</span>
-                <span data-i18n="dl.maccli.meta2">Terminal / CI / MCP</span>
-              </div>
-              <div class="sha-row reveal">
-                <code data-dl-sha title="0cc36431dcdffa423df68b5119c0b5b3776b6f194445cdf84c0d8617441aa824">SHA256: 0cc36431dcdffa423df68b5119c0b5b3776b6f194445cdf84c0d8617441aa824</code>
-                <button type="button" class="copy-mini" data-copy="0cc36431dcdffa423df68b5119c0b5b3776b6f194445cdf84c0d8617441aa824">Copy</button>
-              </div>
-              <a href="downloads/KuroPass-cli-macos-arm64.tar.gz?v=1.0.3" class="btn btn-cobalt btn-block" download="KuroPass-cli-macos-arm64.tar.gz" data-i18n="dl.maccli.cta" data-dl-link>
-                Download KuroPass-cli-macos-arm64.tar.gz
-              </a>
             </article>
 
-            <article class="dl-card reveal" data-os="linux" data-platform="linux-cli-x86_64">
-              <div class="dl-card-head">
-                <h3 data-i18n="dl.lincli.title">Linux CLI &amp; Daemon</h3>
-                <span class="dl-arch">x86_64 Static Libc</span>
+            <article class="kp-dl-card" data-os="linux" data-platform="linux-x86_64">
+              <div class="kp-dl-card-head">
+                <div class="kp-dl-card-title">
+                  <h3 data-i18n="dl.lin.title">Linux Desktop</h3>
+                </div>
+                <span class="dl-arch">x86_64 GTK3</span>
               </div>
-              <p class="dl-desc" data-i18n="dl.lincli.desc">
-                Headless CLI, zero-plaintext proxy daemon, self-hosted sync relay, and Chrome Native Messaging host for servers and CI runners.
+              <p class="kp-dl-card-desc" data-i18n="dl.lin.desc">
+                Extract and run ./install.sh to register kuropass-gui and kuropass:// deep links with bundled Rust FFI and GTK3 runtime.
               </p>
-              <div data-ui class="ui-bento-inner">
-                <div class="ui-head">
-                  <span class="ui-title">kuropass · kuropassd</span>
-                  <span class="ui-tag ui-tag-cobalt">Server &amp; CI Ready</span>
+              <ul class="kp-dl-specs">
+                <li>kuropass-gui</li>
+                <li>X11 &amp; D-Bus</li>
+                <li>./install.sh</li>
+              </ul>
+              <div class="kp-dl-card-foot">
+                <div class="kp-dl-meta-row">
+                  <span data-i18n="dl.lin.meta1" data-dl-size>Size: 22.7 MB</span>
+                  <span data-i18n="dl.lin.meta2">Ubuntu 22.04+ / Debian</span>
                 </div>
-                <pre class="ui-code">CLI:      kuropass (vault, share, hook, mcp)
-Daemon:   kuropassd (HTTP proxy + Socket)
-Relay:    kuropass-relay (self-host E2EE)
-Browser:  kuropass-native-host (MV3)
-Install:  ./install.sh (~/.local/bin)</pre>
-                <div class="ui-head">
-                  <span class="ui-sub">Zero GUI Dependencies</span>
-                  <span class="ui-sub">Ubuntu 22.04+</span>
-                </div>
+                <a href="downloads/KuroPass-linux-x86_64.tar.gz?v=1.0.3" class="btn btn-light btn-block" download="KuroPass-linux-x86_64.tar.gz" data-i18n="dl.lin.cta" data-dl-link>
+                  Download KuroPass-linux-x86_64.tar.gz
+                </a>
+                <details class="kp-dl-sha-fold">
+                  <summary>SHA-256 checksum</summary>
+                  <div class="sha-row">
+                    <code data-dl-sha title="29b4dc7607f2a512acd1616f974d9c15322af545d0e7dd166de84547c10ffaff">SHA256: 29b4dc7607f2a512acd1616f974d9c15322af545d0e7dd166de84547c10ffaff</code>
+                    <button type="button" class="copy-mini" data-copy="29b4dc7607f2a512acd1616f974d9c15322af545d0e7dd166de84547c10ffaff">Copy</button>
+                  </div>
+                </details>
               </div>
-              <div class="dl-meta reveal">
-                <span data-i18n="dl.lincli.meta1" data-dl-size>Size: 18.6 MB</span>
-                <span data-i18n="dl.lincli.meta2">Headless / Server / CI</span>
-              </div>
-              <div class="sha-row reveal">
-                <code data-dl-sha title="a659996514d6f30f6c11c4b0ba7b21dbafcb8fdb7adf1cea4dc6dc4f55d0bf0b">SHA256: a659996514d6f30f6c11c4b0ba7b21dbafcb8fdb7adf1cea4dc6dc4f55d0bf0b</code>
-                <button type="button" class="copy-mini" data-copy="a659996514d6f30f6c11c4b0ba7b21dbafcb8fdb7adf1cea4dc6dc4f55d0bf0b">Copy</button>
-              </div>
-              <a href="downloads/KuroPass-cli-linux-x86_64.tar.gz?v=1.0.3" class="btn btn-cobalt btn-block" download="KuroPass-cli-linux-x86_64.tar.gz" data-i18n="dl.lincli.cta" data-dl-link>
-                Download KuroPass-cli-linux-x86_64.tar.gz
-              </a>
             </article>
-          </div>
 
-          <div class="grid-2 mt-20">
-            <article class="dl-card reveal" data-os="android" data-platform="android-arm64">
-              <div class="dl-card-head">
-                <h3 data-i18n="dl.and.title">Android Release</h3>
+            <article class="kp-dl-card" data-os="android" data-platform="android-arm64">
+              <div class="kp-dl-card-head">
+                <div class="kp-dl-card-title">
+                  <h3 data-i18n="dl.and.title">Android Release</h3>
+                </div>
                 <span class="dl-arch">arm64-v8a</span>
               </div>
-              <p class="dl-desc" data-i18n="dl.and.desc">
-                Bundled native Rust FFI core, camera 2FA &amp; pairing QR scanner, Bitwarden import, and remote biometric approvals.
+              <p class="kp-dl-card-desc" data-i18n="dl.and.desc">
+                Native Rust FFI core, camera 2FA &amp; pairing QR scanner, same-Wi-Fi desktop unlock, and remote biometric approvals.
               </p>
-              <div data-ui class="ui-bento-inner">
-                <div class="ui-head">
-                  <span class="ui-title">libveyl_ffi.so</span>
-                  <span class="ui-tag ui-tag-ok">arm64-v8a JNI</span>
+              <ul class="kp-dl-specs">
+                <li>2FA QR Scanner</li>
+                <li>LAN Unlock</li>
+                <li>Biometric Lease</li>
+              </ul>
+              <div class="kp-dl-card-foot">
+                <div class="kp-dl-meta-row">
+                  <span data-i18n="dl.and.meta1" data-dl-size>Size: 42.0 MB</span>
+                  <span data-i18n="dl.and.meta2">Android 7+ (API 24)</span>
                 </div>
-                <pre class="ui-code">Target:   aarch64-linux-android (API 24+)
-Vault:    Flutter + Rust C-ABI shared lib
-Scanner:  TOTP &amp; Pairing QR camera
-Import:   Bitwarden JSON / CSV / otpauth://
-Sync:     https://sync.kuropass.com</pre>
-                <div class="ui-head">
-                  <span class="ui-sub">Biometric Approvals</span>
-                  <span class="ui-sub">Release APK</span>
-                </div>
+                <a href="downloads/KuroPass-android-arm64.apk?v=1.0.3" class="btn btn-light btn-block" download="KuroPass-android-arm64.apk" data-i18n="dl.and.cta" data-dl-link>
+                  Download KuroPass-android-arm64.apk
+                </a>
+                <details class="kp-dl-sha-fold">
+                  <summary>SHA-256 checksum</summary>
+                  <div class="sha-row">
+                    <code data-dl-sha title="ca4bc9419cc21903ea206d68782769ad99598f261ce7d3fae80e01682d74fa13">SHA256: ca4bc9419cc21903ea206d68782769ad99598f261ce7d3fae80e01682d74fa13</code>
+                    <button type="button" class="copy-mini" data-copy="ca4bc9419cc21903ea206d68782769ad99598f261ce7d3fae80e01682d74fa13">Copy</button>
+                  </div>
+                </details>
               </div>
-              <div class="dl-meta reveal">
-                <span data-i18n="dl.and.meta1" data-dl-size>Size: 42.0 MB</span>
-                <span data-i18n="dl.and.meta2">arm64-v8a</span>
-              </div>
-              <div class="sha-row reveal">
-                <code data-dl-sha title="ca4bc9419cc21903ea206d68782769ad99598f261ce7d3fae80e01682d74fa13">SHA256: ca4bc9419cc21903ea206d68782769ad99598f261ce7d3fae80e01682d74fa13</code>
-                <button type="button" class="copy-mini" data-copy="ca4bc9419cc21903ea206d68782769ad99598f261ce7d3fae80e01682d74fa13">Copy</button>
-              </div>
-              <a href="downloads/KuroPass-android-arm64.apk?v=1.0.3" class="btn btn-cobalt btn-block" download="KuroPass-android-arm64.apk" data-i18n="dl.and.cta" data-dl-link>
-                Download KuroPass-android-arm64.apk
-              </a>
             </article>
 
-            <article class="dl-card reveal" data-os="chrome" data-platform="chrome-mv3">
-              <div class="dl-card-head">
-                <h3 data-i18n="dl.chr.title">Chrome / Edge / Brave</h3>
+            <article class="kp-dl-card" data-os="chrome" data-platform="chrome-mv3">
+              <div class="kp-dl-card-head">
+                <div class="kp-dl-card-title">
+                  <h3 data-i18n="dl.chr.title">Chrome / Edge / Brave</h3>
+                </div>
                 <span class="dl-arch">Manifest V3</span>
               </div>
-              <p class="dl-desc" data-i18n="dl.chr.desc">
-                Unzip and load unpacked via chrome://extensions Developer Mode for inline shield AutoFill, TOTP copy, and capture.
+              <p class="kp-dl-card-desc" data-i18n="dl.chr.desc">
+                Unzip and load unpacked in chrome://extensions Developer Mode for inline AutoFill, TOTP copy, and login capture.
               </p>
-              <div data-ui class="ui-bento-inner">
-                <div class="ui-head">
-                  <span class="ui-title">com.kuropass.native</span>
-                  <span class="ui-tag ui-tag-cobalt">Alt+Shift+V</span>
+              <ul class="kp-dl-specs">
+                <li>Alt+Shift+V</li>
+                <li>Native Messaging</li>
+                <li>Zero Local Plaintext</li>
+              </ul>
+              <div class="kp-dl-card-foot">
+                <div class="kp-dl-meta-row">
+                  <span data-i18n="dl.chr.meta1" data-dl-size>Size: 33 KB</span>
+                  <span data-i18n="dl.chr.meta2">Shortcut: Alt+Shift+V</span>
                 </div>
-                <pre class="ui-code">Manifest: MV3 (activeTab + nativeMessaging)
-Host:     kuropass-native-host stdio bridge
-Setup:    kuropass install-chrome-host
-Actions:  Inline Shield + TOTP + Generator
-Capture:  Detects new logins &amp; password updates</pre>
-                <div class="ui-head">
-                  <span class="ui-sub">Zero Plaintext Storage</span>
-                  <span class="ui-sub">Chrome · Brave · Edge</span>
-                </div>
+                <a href="downloads/KuroPass-chrome-mv3.zip?v=1.0.3" class="btn btn-dark btn-block" download="KuroPass-chrome-mv3.zip" data-i18n="dl.chr.cta" data-dl-link>
+                  Download KuroPass-chrome-mv3.zip
+                </a>
+                <details class="kp-dl-sha-fold">
+                  <summary>SHA-256 checksum</summary>
+                  <div class="sha-row">
+                    <code data-dl-sha title="c8d6bb1fbcb4617893dabb985fdaa55fd89fd02acebb51c8399cc572b45c9cc2">SHA256: c8d6bb1fbcb4617893dabb985fdaa55fd89fd02acebb51c8399cc572b45c9cc2</code>
+                    <button type="button" class="copy-mini" data-copy="c8d6bb1fbcb4617893dabb985fdaa55fd89fd02acebb51c8399cc572b45c9cc2">Copy</button>
+                  </div>
+                </details>
               </div>
-              <div class="dl-meta reveal">
-                <span data-i18n="dl.chr.meta1" data-dl-size>Size: 33 KB</span>
-                <span data-i18n="dl.chr.meta2">Shortcut: Alt+Shift+V</span>
-              </div>
-              <div class="sha-row reveal">
-                <code data-dl-sha title="c8d6bb1fbcb4617893dabb985fdaa55fd89fd02acebb51c8399cc572b45c9cc2">SHA256: c8d6bb1fbcb4617893dabb985fdaa55fd89fd02acebb51c8399cc572b45c9cc2</code>
-                <button type="button" class="copy-mini" data-copy="c8d6bb1fbcb4617893dabb985fdaa55fd89fd02acebb51c8399cc572b45c9cc2">Copy</button>
-              </div>
-              <a href="downloads/KuroPass-chrome-mv3.zip?v=1.0.3" class="btn btn-cobalt btn-block" download="KuroPass-chrome-mv3.zip" data-i18n="dl.chr.cta" data-dl-link>
-                Download KuroPass-chrome-mv3.zip
-              </a>
-            </article>
-          </div>
-        </section>
-
-        <section aria-labelledby="sourceTitle">
-          <div class="highlights-head reveal">
-            <h2 id="sourceTitle" class="section-heading" data-i18n="dl.sec.source">Windows, iOS &amp; verification</h2>
-          </div>
-
-          <div class="grid-2">
-            <article class="surface-card reveal" data-os="windows" data-platform="windows-x64">
-              <h3 data-i18n="dl.win.title">Windows x64 &amp; Chrome Native Host</h3>
-              <p data-i18n="dl.win.desc">
-                Download the prebuilt Windows x64 Desktop &amp; CLI bundle (includes veyl_ffi.dll, kuropass, kuropassd, kuropass-relay, and Chrome Native Host installer), or build from source.
-              </p>
-              <div data-ui class="ui-bento-inner">
-                <div class="ui-head">
-                  <span class="ui-title">PowerShell (Repo Root)</span>
-                  <button type="button" class="copy-mini" data-copy=".\scripts\build_windows.ps1">Copy</button>
-                </div>
-                <pre class="ui-code">$ cargo build --release -p veyl-ffi -p veyl-cli
-.\scripts\build_windows.ps1
-.\scripts\install_chrome_host_windows.ps1
-# Output: apps\veyl_app\build\windows\x64\runner\Release
-# Bundles veyl_ffi.dll &amp; registers HKCU NativeMessagingHosts</pre>
-                <div class="ui-head">
-                  <span class="ui-sub">Windows x64 Release</span>
-                  <span class="ui-sub">Named Pipe Native Host</span>
-                </div>
-              </div>
-              <div class="dl-meta mt-10">
-                <span data-dl-size>Size: 34.9 MB</span>
-                <span>Windows x64</span>
-              </div>
-              <div class="sha-row mt-10">
-                <code data-dl-sha title="ce4f29884e61b697f416622f326c4567cc050687abe6d66cad2a75290aa0bc33">SHA256: ce4f29884e61b697f416622f326c4567cc050687abe6d66cad2a75290aa0bc33</code>
-                <button type="button" class="copy-mini" data-copy="ce4f29884e61b697f416622f326c4567cc050687abe6d66cad2a75290aa0bc33">Copy</button>
-              </div>
-              <a href="downloads/KuroPass-windows-x64.zip?v=1.0.3" class="btn btn-cobalt btn-block mt-10" download="KuroPass-windows-x64.zip" data-dl-link>
-                Download KuroPass-windows-x64.zip
-              </a>
             </article>
 
-            <article class="surface-card reveal" data-os="ios">
-              <h3 data-i18n="dl.ios.title">iOS &amp; iPadOS XCFramework</h3>
-              <p data-i18n="dl.ios.desc">
-                Compile arm64 device and simulator static libraries into VeylFfi.xcframework and assemble the iOS Release Runner.
+            <article class="kp-dl-card" data-os="macos" data-platform="macos-cli-arm64">
+              <div class="kp-dl-card-head">
+                <div class="kp-dl-card-title">
+                  <h3 data-i18n="dl.maccli.title">macOS CLI &amp; Daemon</h3>
+                </div>
+                <span class="dl-arch">arm64 Headless</span>
+              </div>
+              <p class="kp-dl-card-desc" data-i18n="dl.maccli.desc">
+                Standalone kuropass CLI, proxy daemon, self-hosted sync relay, and Chrome Native Messaging host with ./install.sh.
               </p>
-              <div data-ui class="ui-bento-inner">
-                <div class="ui-head">
-                  <span class="ui-title">Bash (Xcode + Rust)</span>
-                  <button type="button" class="copy-mini" data-copy="bash scripts/build_ios.sh">Copy</button>
+              <ul class="kp-dl-specs">
+                <li>kuropass CLI</li>
+                <li>kuropassd</li>
+                <li>kuropass-relay</li>
+              </ul>
+              <div class="kp-dl-card-foot">
+                <div class="kp-dl-meta-row">
+                  <span data-i18n="dl.maccli.meta1" data-dl-size>Size: 16.6 MB</span>
+                  <span data-i18n="dl.maccli.meta2">Terminal / CI / MCP</span>
                 </div>
-                <pre class="ui-code">bash scripts/build_ios.sh
-# Compiles aarch64-apple-ios &amp; aarch64-apple-ios-sim
-# Links libveyl_ffi.a into VeylFfi.xcframework
-# Runs flutter build ios --release
-# Output: apps/veyl_app/build/ios/iphoneos/Runner.app</pre>
-                <div class="ui-head">
-                  <span class="ui-sub">XCFramework Static Lib</span>
-                  <span class="ui-sub">iOS &amp; iPadOS</span>
+                <a href="downloads/KuroPass-cli-macos-arm64.tar.gz?v=1.0.3" class="btn btn-dark btn-block" download="KuroPass-cli-macos-arm64.tar.gz" data-i18n="dl.maccli.cta" data-dl-link>
+                  Download KuroPass-cli-macos-arm64.tar.gz
+                </a>
+                <details class="kp-dl-sha-fold">
+                  <summary>SHA-256 checksum</summary>
+                  <div class="sha-row">
+                    <code data-dl-sha title="e5eb709f42464a144e3282c7f7f2a82befa84119195c9224b007fa55bc90d5f0">SHA256: e5eb709f42464a144e3282c7f7f2a82befa84119195c9224b007fa55bc90d5f0</code>
+                    <button type="button" class="copy-mini" data-copy="e5eb709f42464a144e3282c7f7f2a82befa84119195c9224b007fa55bc90d5f0">Copy</button>
+                  </div>
+                </details>
+              </div>
+            </article>
+
+            <article class="kp-dl-card" data-os="linux" data-platform="linux-cli-x86_64">
+              <div class="kp-dl-card-head">
+                <div class="kp-dl-card-title">
+                  <h3 data-i18n="dl.lincli.title">Linux CLI &amp; Daemon</h3>
                 </div>
+                <span class="dl-arch">x86_64 Server</span>
+              </div>
+              <p class="kp-dl-card-desc" data-i18n="dl.lincli.desc">
+                Headless CLI, zero-plaintext proxy daemon, self-hosted sync relay, and Chrome bridge for servers and CI runners.
+              </p>
+              <ul class="kp-dl-specs">
+                <li>Zero GUI Deps</li>
+                <li>Self-Host Relay</li>
+                <li>CI / SSH Ready</li>
+              </ul>
+              <div class="kp-dl-card-foot">
+                <div class="kp-dl-meta-row">
+                  <span data-i18n="dl.lincli.meta1" data-dl-size>Size: 18.7 MB</span>
+                  <span data-i18n="dl.lincli.meta2">Headless / Server / CI</span>
+                </div>
+                <a href="downloads/KuroPass-cli-linux-x86_64.tar.gz?v=1.0.3" class="btn btn-dark btn-block" download="KuroPass-cli-linux-x86_64.tar.gz" data-i18n="dl.lincli.cta" data-dl-link>
+                  Download KuroPass-cli-linux-x86_64.tar.gz
+                </a>
+                <details class="kp-dl-sha-fold">
+                  <summary>SHA-256 checksum</summary>
+                  <div class="sha-row">
+                    <code data-dl-sha title="1025a83b38affd3e1c8e51f65db0c226d864a957683d15ca27b5b1e810582c73">SHA256: 1025a83b38affd3e1c8e51f65db0c226d864a957683d15ca27b5b1e810582c73</code>
+                    <button type="button" class="copy-mini" data-copy="1025a83b38affd3e1c8e51f65db0c226d864a957683d15ca27b5b1e810582c73">Copy</button>
+                  </div>
+                </details>
+              </div>
+            </article>
+
+            <article class="kp-dl-card" data-os="ios">
+              <div class="kp-dl-card-head">
+                <div class="kp-dl-card-title">
+                  <h3 data-i18n="dl.ios.title">iOS &amp; iPadOS</h3>
+                </div>
+                <span class="dl-arch">Source Build</span>
+              </div>
+              <p class="kp-dl-card-desc" data-i18n="dl.ios.desc">
+                Build VeylFfi.xcframework and install directly onto your iPhone or iPad with Xcode + Rust from the open-source repo.
+              </p>
+              <ul class="kp-dl-specs">
+                <li>Face ID Unlock</li>
+                <li>XCFramework</li>
+                <li>MIT / Apache-2.0</li>
+              </ul>
+              <div class="kp-dl-card-foot">
+                <div class="kp-dl-meta-row">
+                  <span>Xcode 15+ &amp; Rust</span>
+                  <span>iOS 15+</span>
+                </div>
+                <button type="button" class="btn btn-dark btn-block" data-copy="bash scripts/build_ios.sh">
+                  Copy: bash scripts/build_ios.sh
+                </button>
               </div>
             </article>
           </div>
         </section>
 
         <section aria-labelledby="verifyTitle">
-          <div class="highlights-head reveal">
+          <div class="highlights-head">
             <div>
-              <h2 id="verifyTitle" class="section-heading" data-i18n="dl.verify.title">Verify release checksums &amp; register browser host</h2>
-              <p class="section-sub" data-i18n="dl.verify.sub">Compare downloaded binaries against the published SHA-256 manifest before launching.</p>
+              <h2 id="verifyTitle" class="section-heading" data-i18n="dl.verify.title">Published SHA-256 checksums</h2>
+              <p class="section-sub" data-i18n="dl.verify.sub">Verify any downloaded archive with <code>shasum -a 256 -c checksums.txt</code> before installing.</p>
             </div>
+            <a href="downloads/checksums.txt" class="text-link">Download raw checksums.txt →</a>
           </div>
-          <div class="data-table-wrap reveal">
+          <div class="data-table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
@@ -497,43 +439,43 @@ Capture:  Detects new logins &amp; password updates</pre>
                 </tr>
               </thead>
               <tbody id="checksumTableBody">
-                <tr class="reveal">
+                <tr>
                   <td class="nowrap-cell"><code>KuroPass-macos-arm64.zip</code></td>
                   <td class="nowrap-cell">macOS 13+ arm64</td>
                   <td class="nowrap-cell">15.4 MB</td>
-                  <td class="nowrap-cell"><code>c6832fdb855965b60694a3278fa2bc4d23fe682b8e207647b321cae4ae5114b5</code></td>
+                  <td class="nowrap-cell"><code>d2867994b9011eac3effb5793328884d87092be0884d95b71294caebb5dd688c</code></td>
                 </tr>
-                <tr class="reveal">
+                <tr>
                   <td class="nowrap-cell"><code>KuroPass-cli-macos-arm64.tar.gz</code></td>
                   <td class="nowrap-cell">macOS arm64 CLI &amp; Daemon</td>
                   <td class="nowrap-cell">16.6 MB</td>
-                  <td class="nowrap-cell"><code>0cc36431dcdffa423df68b5119c0b5b3776b6f194445cdf84c0d8617441aa824</code></td>
+                  <td class="nowrap-cell"><code>e5eb709f42464a144e3282c7f7f2a82befa84119195c9224b007fa55bc90d5f0</code></td>
                 </tr>
-                <tr class="reveal">
+                <tr>
                   <td class="nowrap-cell"><code>KuroPass-linux-x86_64.tar.gz</code></td>
                   <td class="nowrap-cell">Linux x86_64 Desktop GUI</td>
                   <td class="nowrap-cell">22.7 MB</td>
-                  <td class="nowrap-cell"><code>0c45a7dcd58afe6742f7f0c9c57cfe17e2be236105af8e49aa59db8c94645ed1</code></td>
+                  <td class="nowrap-cell"><code>29b4dc7607f2a512acd1616f974d9c15322af545d0e7dd166de84547c10ffaff</code></td>
                 </tr>
-                <tr class="reveal">
+                <tr>
                   <td class="nowrap-cell"><code>KuroPass-cli-linux-x86_64.tar.gz</code></td>
                   <td class="nowrap-cell">Linux x86_64 CLI &amp; Daemon</td>
-                  <td class="nowrap-cell">18.6 MB</td>
-                  <td class="nowrap-cell"><code>a659996514d6f30f6c11c4b0ba7b21dbafcb8fdb7adf1cea4dc6dc4f55d0bf0b</code></td>
+                  <td class="nowrap-cell">18.7 MB</td>
+                  <td class="nowrap-cell"><code>1025a83b38affd3e1c8e51f65db0c226d864a957683d15ca27b5b1e810582c73</code></td>
                 </tr>
-                <tr class="reveal">
+                <tr>
                   <td class="nowrap-cell"><code>KuroPass-windows-x64.zip</code></td>
                   <td class="nowrap-cell">Windows x64</td>
                   <td class="nowrap-cell">34.9 MB</td>
-                  <td class="nowrap-cell"><code>ce4f29884e61b697f416622f326c4567cc050687abe6d66cad2a75290aa0bc33</code></td>
+                  <td class="nowrap-cell"><code>99679297ee194b8eb90d5f1d8df3dc2c73c82de5e7862740140ff4d81fde8134</code></td>
                 </tr>
-                <tr class="reveal">
+                <tr>
                   <td class="nowrap-cell"><code>KuroPass-android-arm64.apk</code></td>
                   <td class="nowrap-cell">Android arm64-v8a</td>
                   <td class="nowrap-cell">42.0 MB</td>
                   <td class="nowrap-cell"><code>ca4bc9419cc21903ea206d68782769ad99598f261ce7d3fae80e01682d74fa13</code></td>
                 </tr>
-                <tr class="reveal">
+                <tr>
                   <td class="nowrap-cell"><code>KuroPass-chrome-mv3.zip</code></td>
                   <td class="nowrap-cell">Chrome / Edge MV3</td>
                   <td class="nowrap-cell">33 KB</td>
@@ -555,10 +497,10 @@ Capture:  Detects new logins &amp; password updates</pre>
             <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
             <span>KUROPASS</span>
           </a>
-          <p class="footer-brand-note" data-i18n="footer.tagline">Open-Core Rust (MIT / Apache-2.0) · Zero-plaintext password manager &amp; AI Agent gateway</p>
+          <p class="footer-brand-note" data-i18n="footer.tagline">Open-Source Rust Password Manager &amp; AI Secret Firewall (MIT / Apache-2.0)</p>
         </div>
         <div>
-          <h2 class="footer-group-title" data-i18n="footer.groupProduct">Password Manager</h2>
+          <p class="footer-group-title" data-i18n="footer.groupProduct">Product</p>
           <div class="footer-group-links">
             <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
             <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
@@ -569,7 +511,7 @@ Capture:  Detects new logins &amp; password updates</pre>
           </div>
         </div>
         <div>
-          <h2 class="footer-group-title" data-i18n="footer.groupResources">Guides &amp; Specs</h2>
+          <p class="footer-group-title" data-i18n="footer.groupResources">Guides &amp; Specs</p>
           <div class="footer-group-links">
             <a href="secrets-management.html" data-i18n="footer.secrets">Secrets Management</a>
             <a href="compare.html" data-i18n="footer.compare">Compare Vaults</a>
@@ -580,12 +522,13 @@ Capture:  Detects new logins &amp; password updates</pre>
           </div>
         </div>
         <div>
-          <h2 class="footer-group-title" data-i18n="footer.groupTools">Verify &amp; Locale</h2>
+          <p class="footer-group-title" data-i18n="footer.groupTools">Verify &amp; Locale</p>
           <div class="footer-group-links">
             <a href="privacy.html" data-i18n="footer.privacy">Privacy Policy</a>
+            <a href="terms.html" data-i18n="footer.terms">Terms &amp; Refunds</a>
             <a href="downloads/checksums.txt" data-i18n="footer.checksums">SHA-256 Checksums</a>
             <a href="https://sync.kuropass.com/_veyl/sync/health" data-i18n="footer.health">Relay Health</a>
-            <a href="zh/" hreflang="zh-CN" data-i18n="footer.zhSite">简体中文版</a>
+            <a href="zh/" hreflang="zh-CN" data-i18n="footer.zhSite">简体中文站</a>
           </div>
         </div>
       </div>
@@ -597,7 +540,7 @@ Capture:  Detects new logins &amp; password updates</pre>
   </footer>
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-  <script src="i18n.js?v=12"></script>
-  <script src="app.js?v=10"></script>
+  <script src="i18n.js?v=14"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

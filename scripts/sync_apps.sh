@@ -646,9 +646,10 @@ for platform_key, filename, i18n_key, _index_label, _index_arch in specs:
 
 dl_html_path.write_text(dl_html, encoding="utf-8")
 
-# 2. Update index.html
+# 2. Update index.html (optional if summary hash lines exist)
 index_html_path = web_dir / "index.html"
 index_html = index_html_path.read_text(encoding="utf-8")
+index_changed = False
 for platform_key, _filename, _i18n_key, label, arch in specs:
     info = platforms.get(platform_key)
     if not info:
@@ -661,9 +662,10 @@ for platform_key, _filename, _i18n_key, label, arch in specs:
         index_html,
         count=1,
     )
-    if count != 1:
-        raise RuntimeError(f"Expected 1 summary line for {label} in index.html, got {count}")
-index_html_path.write_text(index_html, encoding="utf-8")
+    if count:
+        index_changed = True
+if index_changed:
+    index_html_path.write_text(index_html, encoding="utf-8")
 
 # 3. Update i18n.js
 i18n_path = web_dir / "i18n.js"

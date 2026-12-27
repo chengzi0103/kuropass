@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KuroPass — Open-Source Rust Password Manager &amp; AI Agent Vault</title>
-  <meta name="description" content="Zero-plaintext Rust password manager with Passkeys, 2FA TOTP, Chrome AutoFill, self-hostable zero-knowledge sync, and RAM-only AI agent secret injection." />
+  <title>KuroPass — One fast password vault for you. An unbreakable firewall for AI.</title>
+  <meta name="description" content="Unlock 5,000 passwords in under 10 ms with under 20 MB RAM. Cross-platform AutoFill, same-Wi-Fi phone Face ID desktop unlock, split-channel secret sharing, and zero-plaintext AI API protection." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://kuropass.com/" />
   <link rel="alternate" hreflang="en" href="https://kuropass.com/" />
@@ -16,19 +16,19 @@
   <meta property="og:site_name" content="KuroPass" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:locale:alternate" content="zh_CN" />
-  <meta property="og:title" content="KuroPass — Open-Source Rust Password Manager &amp; AI Agent Vault" />
-  <meta property="og:description" content="Zero-plaintext Rust password manager with Passkeys, 2FA TOTP, Chrome AutoFill, self-hostable zero-knowledge sync, and RAM-only AI agent secret injection." />
+  <meta property="og:title" content="KuroPass — One fast password vault for you. An unbreakable firewall for AI." />
+  <meta property="og:description" content="Open-source Rust vault (<20 MB RAM, <10 ms decrypt) with AutoFill, split-channel secret sharing, and zero-plaintext AI proxy guardrails." />
   <meta property="og:url" content="https://kuropass.com/" />
   <meta property="og:image" content="https://kuropass.com/assets/og-kuropass.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="KuroPass Open-Core Rust Password Manager and AI Agent Vault" />
+  <meta property="og:image:alt" content="KuroPass Open-Source Password Vault and AI Secret Firewall" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="KuroPass — Open-Source Rust Password Manager &amp; AI Agent Vault" />
-  <meta name="twitter:description" content="Zero-plaintext Rust password manager with Passkeys, 2FA TOTP, Chrome AutoFill, and RAM-only AI agent secret injection." />
+  <meta name="twitter:title" content="KuroPass — One fast password vault for you. An unbreakable firewall for AI." />
+  <meta name="twitter:description" content="Unlock 5,000 items in <10 ms, <20 MB RAM, split-channel secret sharing, and zero-plaintext AI key protection." />
   <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
   <link rel="icon" type="image/png" href="favicon.png" />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=15" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -36,8 +36,8 @@
       {
         "@type": "Organization",
         "name": "KuroPass",
-        "alternateName": ["KuroPass Secrets Manager", "KuroPass 密钥管理器", "KuroPass Password Manager"],
-        "disambiguatingDescription": "KuroPass (kuropass.com) is an independent open-core Rust zero-plaintext password manager, developer secrets vault, and AI agent MCP gateway — unrelated to Kuro Games' player account portal ('Kuro Pass').",
+        "alternateName": ["KuroPass Secrets Manager", "KuroPass Password Manager"],
+        "disambiguatingDescription": "KuroPass (kuropass.com) is an independent open-core Rust password manager, developer secrets vault, and AI agent MCP gateway — unrelated to Kuro Games' player account portal ('Kuro Pass').",
         "url": "https://kuropass.com/",
         "logo": "https://kuropass.com/assets/kuropass-icon.png",
         "sameAs": [
@@ -53,81 +53,46 @@
       {
         "@type": "SoftwareApplication",
         "name": "KuroPass Password & Secrets Manager",
-        "alternateName": ["KuroPass Secrets Manager", "KuroPass 密钥管理器", "Veyl"],
-        "disambiguatingDescription": "Open-core Rust zero-plaintext secrets management, API key vault, password manager, and AI agent MCP proxy at https://kuropass.com (not affiliated with Kuro Games).",
         "applicationCategory": "SecurityApplication",
         "applicationSubCategory": "PasswordManager",
         "operatingSystem": "macOS, iOS, Android, Windows, Linux",
-        "keywords": "secrets management, 密钥管理, API key manager, AI agent secrets, MCP secrets gateway, .env replacement, password manager, Rust, Argon2id, XChaCha20-Poly1305",
         "license": "https://spdx.org/licenses/MIT.html",
         "url": "https://kuropass.com/",
-        "downloadUrl": "https://kuropass.com/downloads.html",
-        "featureList": [
-          "Argon2id (m=64 MiB) + HKDF-SHA256 + XChaCha20-Poly1305 encrypted vault",
-          "Passkeys (WebAuthn ES256), live TOTP 2FA codes, Chrome MV3 AutoFill, and same-LAN phone Face ID remote unlock",
-          "Zero-plaintext AI agent proxy (127.0.0.1:4789), 16 stdio MCP tools, global Agent Skill, and autonomous .kuropass.toml onboarding",
-          "Unified desktop App & CLI passwordless IPC (0600 Unix socket) with Policy A2 guardrails",
-          "Password-only Argon2id (64 MiB) key derivation and optional KPR1 offline recovery code",
-          "Self-hostable zero-knowledge sync relay (sync.kuropass.com / veyl-relay)"
-        ]
+        "downloadUrl": "https://kuropass.com/downloads.html"
       },
       {
         "@type": "FAQPage",
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Is KuroPass an open-source password manager?",
+            "name": "Can I use KuroPass as an everyday password manager even if I don't code?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. KuroPass uses an open-core Rust workspace (MIT / Apache-2.0) covering vault cryptography, SQLite storage, policy evaluation, proxy injection, MCP server, and the veyl-relay sync server."
+              "text": "Yes. KuroPass is first a lightweight (<20 MB RAM), open-source password and 2FA manager with Chrome AutoFill, Passkeys, and same-Wi-Fi phone Face ID desktop unlock — the AI features stay completely out of your way."
             }
           },
           {
             "@type": "Question",
-            "name": "How does KuroPass encrypt passwords locally and in the cloud?",
+            "name": "How do high-risk write approvals and amount limits actually work?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Every vault entry is encrypted client-side using XChaCha20-Poly1305 with a 192-bit nonce and contextual AAD binding (vault_id, item_id, revision). Keys derive from Argon2id (64 MiB) plus HKDF-SHA256 with a hard anti-downgrade KDF floor and optional offline KPR1 recovery, leaving zero plaintext titles or URIs in local SQLite or on sync relays."
+              "text": "AI agents only receive dummy placeholders (veyl_ph_...) and send traffic through the local proxy. The policy engine checks host allowlists and JSON body caps (rejecting over-limit calls with 403), while sensitive writes inside limits pause the HTTP connection until you grant a 5-minute lease in KuroPass Approvals."
             }
           },
           {
             "@type": "Question",
-            "name": "How is KuroPass different from 1Password and Bitwarden?",
+            "name": "Why is KuroPass secret sharing safer than pasting credentials in chat?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Unlike closed-source 1Password, KuroPass publishes its Rust cryptography crates under MIT/Apache-2.0 and lets you self-host sync. Unlike Electron-based Bitwarden desktop, the KuroPass daemon uses under 20 MB RSS and adds RAM-only AI agent proxy injection so coding models never read raw secrets."
+              "text": "KuroPass uses split-channel encryption (.kuroshare and up to 64 MiB web drops): the decryption key travels strictly in the URL #fragment plus a separate share code so servers never see it, and accepted items land in a sandboxed SharedIn vault that cannot overwrite your own secrets."
             }
           },
           {
             "@type": "Question",
-            "name": "Can AI coding agents like Claude Code, Codex, or Cursor use KuroPass safely?",
+            "name": "Is KuroPass free forever, and what happens if a paid plan expires?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Run kuropass install-mcp --client all and kuropass install-skill --client all to connect 16 zero-plaintext MCP tools and protocol instructions across Claude Code, Codex, Cursor, Claude Desktop, and Antigravity. Agents autonomously onboard .env files into encrypted storage, write .kuropass.toml, generate CSPRNG dev secrets, and call APIs via opaque veyl_ph_ handles while the local proxy injects real keys in RAM and scrubs stdout/stderr."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Can I unlock my desktop KuroPass vault from my phone on the same Wi-Fi?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. When your Mac or desktop is on the same Wi-Fi, the mobile KuroPass app auto-discovers same-account devices using a privacy-preserving account_tag and masked email hint, then unlocks your computer in one tap via Face ID and an ephemeral X25519 E2EE challenge. Proxy and MCP endpoints stay strictly restricted to 127.0.0.1."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Can I migrate from Bitwarden, 1Password, Chrome, or Google Authenticator?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. You can import Bitwarden JSON/CSV exports with zero-trace cleanup via scripts/migrate_bitwarden.sh, scan Google Authenticator otpauth-migration:// QR codes, auto-classify .env files with kuropass import-env, and move local ~/.ssh keys into encrypted custody."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Can I self-host my own zero-knowledge password sync server?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. Compile veyl-relay with Cargo and run the single Axum + SQLite binary on your own infrastructure, or use the free public sync.kuropass.com relay which stores only opaque AEAD envelopes."
+              "text": "Local vaults, browser AutoFill, local AI proxy, and single-binary self-hosting are free forever with zero caps. Official cloud sync includes a 60-day free trial (up to 2 devices). Pro is $24/yr ($15/yr Founder lock-in for the first 500 seats), and expired plans remain Fail-Open forever."
             }
           }
         ]
@@ -136,7 +101,7 @@
   }
   </script>
 </head>
-<body data-page="home">
+<body data-page="home" data-static-lang="en">
   <header class="topbar">
     <div class="wrap topbar-inner">
       <a href="index.html" class="brand">
@@ -144,22 +109,15 @@
         <span>KuroPass</span>
       </a>
       <nav class="nav-links" aria-label="Main navigation">
-        <a href="index.html" aria-current="page" data-i18n="nav.home">Home</a>
-        <a href="compare.html" data-i18n="nav.compare">Compare</a>
-        <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
-        <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
-        <a href="security.html" data-i18n="nav.security">Security</a>
-        <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
-        <a href="sync.html" data-i18n="nav.sync">Sync</a>
-        <a href="account.html" data-i18n="nav.account">Account</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a href="compare.html">Compare</a>
+        <a href="docs.html">Docs</a>
+        <a href="account.html">Account</a>
       </nav>
       <div class="topbar-actions">
-        <a href="sync.html" class="relay-pill" title="Zero-knowledge sync relay">
-          <span class="status-dot" id="relayDot"></span>
-          <span id="relayPillText" data-i18n="relay.checking">Checking sync.kuropass.com…</span>
-        </a>
-        <button type="button" class="lang-btn" id="langToggleBtn" data-i18n="nav.langToggle" aria-label="Switch language">中文</button>
-        <a href="downloads.html" class="btn btn-light btn-sm" data-i18n="nav.cta">Get KuroPass</a>
+        <a href="zh/" class="lang-btn" hreflang="zh-CN" aria-label="切换简体中文站">中文</a>
+        <a href="downloads.html" class="btn btn-light btn-sm">Download</a>
         <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="Open menu" aria-expanded="false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <line x1="4" y1="7" x2="20" y2="7"></line>
@@ -172,386 +130,540 @@
   </header>
 
   <nav class="mobile-drawer hidden" id="mobileDrawer" aria-label="Mobile navigation">
-    <a href="index.html" data-i18n="nav.home">Home</a>
-    <a href="compare.html" data-i18n="nav.compare">Compare</a>
-    <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
-    <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
-    <a href="security.html" data-i18n="nav.security">Security</a>
-    <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
-    <a href="sync.html" data-i18n="nav.sync">Sync</a>
-    <a href="account.html" data-i18n="nav.account">Account</a>
+    <a href="pricing.html">Pricing</a>
+    <a href="downloads.html">Downloads</a>
+    <a href="compare.html">Compare</a>
+    <a href="docs.html">Docs</a>
+    <a href="account.html">Account</a>
     <div class="mobile-drawer-row">
-      <button type="button" class="btn btn-dark btn-block" id="mobileLangBtn" data-i18n="nav.langToggle">中文</button>
-      <a href="downloads.html" class="btn btn-light btn-block" data-i18n="nav.cta">Get KuroPass</a>
+      <a href="zh/" class="btn btn-dark btn-block" hreflang="zh-CN">中文</a>
+      <a href="downloads.html" class="btn btn-light btn-block">Download</a>
     </div>
   </nav>
 
   <main>
-    <section class="hero-stage">
+    <!-- ACT 1: OPENING PUNCH + REAL BENCHMARK NUMBERS -->
+    <section class="kp-hero">
       <div class="wrap">
-        <div class="hero-head">
-          <svg class="wordmark-svg hero-reveal" viewBox="0 0 446 64" fill="none" aria-hidden="true">
-            <path fill-rule="evenodd" clip-rule="evenodd" d="M4 4H16V30L38 4H51L28 31L52 60H38L16 34V60H4V4ZM58 4H70V42C70 48 74 50 80 50C86 50 90 48 90 42V4H102V44C102 55 93 60 80 60C67 60 58 55 58 44V4ZM112 4H140C151 4 157 11 157 21C157 29 152 35 144 37L158 60H144L131 38H124V60H112V4ZM124 14V28H138C143 28 145 25 145 21C145 17 143 14 138 14H124ZM168 20C168 9 177 4 193 4C209 4 218 9 218 20V44C218 55 209 60 193 60C177 60 168 55 168 44V20ZM180 21C180 16 184 14 193 14C202 14 206 16 206 21V43C206 48 202 50 193 50C184 50 180 48 180 43V21ZM228 4H256C267 4 274 11 274 22C274 33 267 40 256 40H240V60H228V4ZM240 14V30H254C259 30 262 27 262 22C262 17 259 14 254 14H240ZM299 4H315L334 60H321L317 47H297L293 60H280L299 4ZM307 18L300 37H314L307 18ZM344 19C344 9 352 4 365 4C377 4 385 9 386 19H374C373 15 370 13 365 13C359 13 356 15 356 19C356 23 360 25 368 27C379 30 387 34 387 45C387 55 378 60 365 60C351 60 343 54 342 44H354C355 48 359 51 365 51C371 51 375 49 375 45C375 41 371 39 363 37C352 34 344 30 344 19ZM398 19C398 9 406 4 419 4C431 4 439 9 440 19H428C427 15 424 13 419 13C413 13 410 15 410 19C410 23 414 25 422 27C433 30 441 34 441 45C441 55 432 60 419 60C405 60 397 54 396 44H408C409 48 413 51 419 51C425 51 429 49 429 45C429 41 425 39 417 37C406 34 398 30 398 19Z" fill="currentColor" />
-          </svg>
-          <h1 class="hero-title" data-i18n="home.hero.title">Zero-plaintext password manager for humans &amp; AI agents</h1>
-          <p class="hero-sub" data-i18n="home.hero.sub">
-            Replace plaintext .env files with zero-plaintext encryption. Humans get native cross-device AutoFill and 2FA; AI agents see placeholder handles only while a local proxy injects keys in RAM.
+        <div class="kp-hero-copy">
+          <h1 class="kp-hero-title">One fast password vault for you. An unbreakable firewall for AI.</h1>
+          <p class="kp-hero-sub">
+            AutoFill logins, Passkeys, and 2FA across desktop, mobile, and Chrome — let Claude or Cursor use your API keys without ever seeing plaintext, and share secrets safely with zero server exposure.
           </p>
-          <div class="hero-actions hero-reveal">
-            <a href="downloads.html" class="btn btn-light" data-i18n="home.hero.ctaPrimary">Download KuroPass</a>
-            <a href="docs.html" class="btn btn-dark" data-i18n="home.hero.ctaSecondary">Read CLI &amp; MCP docs</a>
+          <div class="kp-hero-cta">
+            <a href="downloads.html" class="btn btn-light">Download v1.0.3 Free</a>
+            <a href="pricing.html" class="btn btn-dark">Founder Lock-In $15/yr</a>
           </div>
-          <p class="hero-proof" data-i18n="home.hero.proof">
-            Open-core Rust · Argon2id + XChaCha20-Poly1305 · macOS, iOS, Android, Windows &amp; Chrome
+          <p class="kp-hero-platforms">
+            Local vault &amp; self-hosting free forever · macOS · Windows · Linux · iPhone · Android · Chrome
           </p>
         </div>
 
-        <div class="hero-showcase" id="heroShowcase" tabindex="0" aria-label="Interactive runtime preview">
-          <div data-ui class="reveal">
-            <div class="ui-head">
-              <span class="ui-title" id="heroLeftHead">kuropass run -- claude</span>
-              <span class="ui-tag ui-tag-ok" id="heroLeftTag">Zero Plaintext</span>
-            </div>
-            <div class="ui-code-box">
-              <div class="ui-code-label" id="heroLeftCode1Label">Subprocess RAM Environment (Git Auto-Bound)</div>
-              <pre class="ui-code" id="heroLeftCode1">$ kuropass run -- claude</pre>
-            </div>
-            <div class="ui-code-box">
-              <div class="ui-code-label" id="heroLeftCode2Label">~/.kuropass/kuropass.db (Disk Envelope)</div>
-              <pre class="ui-code" id="heroLeftCode2">nonce: 7f91a2c4801de53b... (192-bit)</pre>
-            </div>
+        <div class="kp-metrics" aria-label="Verified engineering benchmarks">
+          <div class="kp-metric-item">
+            <span class="kp-metric-num">&lt; 10 ms</span>
+            <span class="kp-metric-label">Unlock &amp; search 5,000 items</span>
+            <span class="kp-metric-sub">Pure Rust native core — instant response</span>
           </div>
-
-          <div class="mode-controller reveal">
-            <div>
-              <h2 id="heroModeTitle">Agent Zero-Plaintext</h2>
-              <p id="heroModeDesc">Subprocesses and LLMs receive random veyl_ph_ handles. Real secrets exist only in proxy RAM for allowlisted hosts.</p>
-            </div>
-            <div class="mode-list" role="group" aria-label="Architecture modes">
-              <button type="button" class="mode-item is-active" data-mode-idx="0" data-i18n="home.mode.0.title" aria-pressed="true">Agent Zero-Plaintext</button>
-              <button type="button" class="mode-item" data-mode-idx="1" data-i18n="home.mode.1.title" aria-pressed="false">Biometric Task Leases</button>
-              <button type="button" class="mode-item" data-mode-idx="2" data-i18n="home.mode.2.title" aria-pressed="false">Zero-Knowledge Sync</button>
-              <button type="button" class="mode-item" data-mode-idx="3" data-i18n="home.mode.3.title" aria-pressed="false">Git Auto-Bind &amp; Redact</button>
-            </div>
+          <div class="kp-metric-item">
+            <span class="kp-metric-num">&lt; 20 MB</span>
+            <span class="kp-metric-label">Background daemon RAM</span>
+            <span class="kp-metric-sub">Roughly 1/10 the footprint of Electron vaults</span>
           </div>
-
-          <div data-ui class="reveal">
-            <div class="ui-head">
-              <span class="ui-title" id="heroRightHead">127.0.0.1:4789 Proxy Gate</span>
-              <span class="ui-tag ui-tag-cobalt" id="heroRightTag">P99 &lt; 2 ms</span>
-            </div>
-            <div id="heroRightRows" class="probe-grid"></div>
+          <div class="kp-metric-item">
+            <span class="kp-metric-num">0 bytes</span>
+            <span class="kp-metric-label">Plaintext seen by AI or cloud</span>
+            <span class="kp-metric-sub">Titles, URLs, and keys stay encrypted locally</span>
+          </div>
+          <div class="kp-metric-item">
+            <span class="kp-metric-num">100%</span>
+            <span class="kp-metric-label">9 core crates open source</span>
+            <span class="kp-metric-sub">Fail-Open forever · Unlimited self-hosting</span>
           </div>
         </div>
 
-        <div class="carousel-dots" role="tablist" aria-label="Runtime mode slides">
-          <button type="button" class="carousel-dot is-active" role="tab" aria-selected="true" aria-label="Agent Zero-Plaintext" data-mode-idx="0"></button>
-          <button type="button" class="carousel-dot" role="tab" aria-selected="false" aria-label="Biometric Task Leases" data-mode-idx="1"></button>
-          <button type="button" class="carousel-dot" role="tab" aria-selected="false" aria-label="Zero-Knowledge Sync" data-mode-idx="2"></button>
-          <button type="button" class="carousel-dot" role="tab" aria-selected="false" aria-label="Git Auto-Bind &amp; Redact" data-mode-idx="3"></button>
+        <!-- ACT 2: BEFORE VS AFTER -->
+        <div class="kp-ba-grid" aria-label="Before and after using KuroPass">
+          <article class="kp-ba-card">
+            <div class="kp-ba-head">
+              <h2>Why legacy vaults &amp; .env break down</h2>
+              <span class="kp-pill kp-pill-danger">Real risks</span>
+            </div>
+            <ul class="kp-ba-list">
+              <li>
+                <span class="kp-ba-mark is-bad" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </span>
+                <div>
+                  <strong>Closed-source lock-in or bloated Electron apps</strong>
+                  <span>Mandatory 34-char Secret Keys on new devices, forced proprietary clouds, or hundreds of megabytes of RAM.</span>
+                </div>
+              </li>
+              <li>
+                <span class="kp-ba-mark is-bad" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </span>
+                <div>
+                  <strong>Live OpenAI &amp; Stripe keys sitting in plaintext .env</strong>
+                  <span>One stack trace or indirect prompt injection dumps real production credentials into model logs or attacker hosts.</span>
+                </div>
+              </li>
+              <li>
+                <span class="kp-ba-mark is-bad" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </span>
+                <div>
+                  <strong>Pasting passwords and keys in Slack or email</strong>
+                  <span>Plaintext stays in chat history forever, and offboarding a contractor forces full key rotation everywhere.</span>
+                </div>
+              </li>
+            </ul>
+          </article>
+
+          <article class="kp-ba-card is-good">
+            <div class="kp-ba-head">
+              <h2>How KuroPass solves all three at once</h2>
+              <span class="kp-pill kp-pill-mint">Simple &amp; airtight</span>
+            </div>
+            <ul class="kp-ba-list">
+              <li>
+                <span class="kp-ba-mark is-good" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                <div>
+                  <strong>One ultra-light vault for logins, 2FA &amp; phone Face ID unlock</strong>
+                  <span>AutoFill with <code>Alt+Shift+V</code> in Chrome, and unlock your Mac in one tap with iPhone Face ID on the same Wi-Fi.</span>
+                </div>
+              </li>
+              <li>
+                <span class="kp-ba-mark is-good" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                <div>
+                  <strong>Three local guardrails keep real keys away from AI</strong>
+                  <span>Dummy handles only, allowlisted RAM injection (&lt;2 ms), hard JSON amount caps, and interactive approval leases.</span>
+                </div>
+              </li>
+              <li>
+                <span class="kp-ba-mark is-good" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                <div>
+                  <strong>Split-channel sharing &amp; 1-second contractor revocation</strong>
+                  <span>Decryption keys travel strictly in URL <code>#fragment</code> (never sent to servers) and land in a sandboxed <code>SharedIn</code> layer.</span>
+                </div>
+              </li>
+            </ul>
+          </article>
         </div>
       </div>
     </section>
 
-    <div class="sheet">
-      <div class="wrap sheet-stack">
-        <section aria-labelledby="bentoTitle">
-          <div class="bento-grid">
-            <div class="bento-lead reveal">
-              <h2 id="bentoTitle" data-i18n="home.bento.leadTitle">Start anywhere. Ship without plaintext.</h2>
-              <p data-i18n="home.bento.leadSub">One audited Rust vault core powers native Mac, iPhone, Android, Windows, Chrome AutoFill, and your AI agent runtime.</p>
+    <!-- ACT 3A: PERSONAL VAULT + SAME-LAN FACE ID UNLOCK -->
+    <section class="kp-band kp-band-alt" aria-labelledby="featVaultEn">
+      <div class="wrap">
+        <div class="kp-split">
+          <div>
+            <h2 id="featVaultEn" class="kp-sec-title">1. A daily password &amp; 2FA vault built for speed</h2>
+            <p class="kp-sec-lead">
+              Whether you write code or not, everyday logins should feel instant — native speed across every device with zero Electron drag.
+            </p>
+            <ul class="kp-feature-list">
+              <li>
+                <span class="kp-feat-ico" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+                </span>
+                <div>
+                  <strong>Native browser AutoFill, Passkeys &amp; live TOTP</strong>
+                  <p>Chrome, Edge, and Brave extension fills usernames, passwords, and 2FA codes via <code>Alt+Shift+V</code> and manages <code>~/.ssh</code> keys in the same vault.</p>
+                </div>
+              </li>
+              <li>
+                <span class="kp-feat-ico" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>
+                </span>
+                <div>
+                  <strong>Unlock your Mac with iPhone Face ID on the same Wi-Fi</strong>
+                  <p>Skip retyping your long master password. Your phone discovers your desktop locally via ephemeral X25519 E2EE — unlock once for browser, app, and CLI.</p>
+                </div>
+              </li>
+              <li>
+                <span class="kp-feat-ico" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+                </span>
+                <div>
+                  <strong>1-minute zero-trace migration</strong>
+                  <p>Import Bitwarden, 1Password, Chrome passwords, and Google Authenticator QR codes directly — temporary export files are shredded automatically.</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <div class="kp-panel">
+            <div class="kp-panel-head">
+              <span class="kp-panel-title">Chrome AutoFill · github.com/login</span>
+              <span class="kp-pill kp-pill-mint">Alt+Shift+V</span>
             </div>
-
-            <article class="bento-card reveal">
-              <h3 data-i18n="home.bento.c1.title">Cross-platform Vault &amp; Phone Face ID Unlock</h3>
-              <p data-i18n="home.bento.c1.sub">Live TOTP, Passkeys, and 1-tap same-Wi-Fi phone Face ID remote unlock for locked computers.</p>
-              <div data-ui class="ui-bento-inner">
-                <div class="ui-head">
-                  <span class="ui-title">Same-LAN E2EE Unlock</span>
-                  <span class="ui-tag ui-tag-ok">Face ID · X25519</span>
+            <div class="kp-mock-form">
+              <div class="kp-mock-field is-active">
+                <div>
+                  <div class="kp-mock-label">Username</div>
+                  <div>dev@acme.io</div>
                 </div>
-                <pre class="ui-code">Peer:   MacBook Pro (dev***@example.com)
-Match:  Same account_tag · 120s challenge
-Code:   482-915 (or 1-tap auto-discovery)
-Guard:  Proxy/MCP locked to 127.0.0.1</pre>
-                <div class="ui-head">
-                  <span class="ui-sub">Mac · iPhone · Android · Win</span>
-                  <span class="ui-sub">&lt; 10 ms 5,000 items</span>
-                </div>
+                <span class="kp-pill kp-pill-mint">Matched</span>
               </div>
-            </article>
-
-            <article class="bento-card reveal">
-              <h3 data-i18n="home.bento.c2.title">Autonomous .kuropass.toml &amp; Passwordless CLI</h3>
-              <p data-i18n="home.bento.c2.sub">Unlock the desktop app once; AI and CLI onboard .env files, bind worktrees, and run passwordlessly.</p>
-              <div data-ui class="ui-bento-inner">
-                <div class="ui-head">
-                  <span class="ui-title">0600 Unix IPC · Pure Rust</span>
-                  <span class="ui-tag ui-tag-cobalt">&lt; 0.5 ms</span>
+              <div class="kp-mock-field">
+                <div>
+                  <div class="kp-mock-label">Password</div>
+                  <div>••••••••••••••••••••</div>
                 </div>
-                <pre class="ui-code">$ kuropass install-mcp --client all
-$ kuropass install-skill --client all
-$ kuropass project onboard --trust
-$ kuropass run -- claude  # 0 prompts, no .env</pre>
-                <div class="ui-head">
-                  <span class="ui-sub">.kuropass.toml + TOFU</span>
-                  <span class="ui-sub">Prod Guardrail On</span>
-                </div>
+                <span class="kp-mock-label">RAM-only fill</span>
               </div>
-            </article>
-
-            <article class="bento-card reveal">
-              <h3 data-i18n="home.bento.c3.title">Native Chrome MV3 AutoFill</h3>
-              <p data-i18n="home.bento.c3.sub">Inline page shield, credential capture, and Alt+Shift+V quick fill over Native Messaging.</p>
-              <div data-ui class="ui-bento-inner">
-                <div class="ui-head">
-                  <span class="ui-title">com.kuropass.native</span>
-                  <span class="ui-tag ui-tag-cobalt">Alt+Shift+V</span>
+              <div class="kp-mock-field">
+                <div>
+                  <div class="kp-mock-label">Built-in 2FA code</div>
+                  <div class="kp-totp-code">482 915</div>
                 </div>
-                <pre class="ui-code">Target: github.com/login
-Fill:   username + password + 2FA
-Bridge: Unix / Named Pipe (RAM only)
-Capture: Prompt on new login submit</pre>
-                <div class="ui-head">
-                  <span class="ui-sub">Chrome · Edge · Brave</span>
-                  <span class="ui-sub">Manifest V3</span>
-                </div>
+                <span class="kp-mock-label tabular">24s left</span>
               </div>
-            </article>
-
-            <article class="bento-card reveal">
-              <h3 data-i18n="home.bento.c4.title">A vault your AI agent can use</h3>
-              <p data-i18n="home.bento.c4.sub">Test live proxy guardrails across read calls, capped refunds, and blocked exfiltration.</p>
-              <div data-ui class="ui-bento-inner" data-sim-root>
-                <div class="ui-head">
-                  <div class="sim-controls" role="group" aria-label="Policy simulator scenarios">
-                    <button type="button" class="sim-btn" data-sim="allow">GET models</button>
-                    <button type="button" class="sim-btn is-active" data-sim="approval">POST refund</button>
-                    <button type="button" class="sim-btn" data-sim="block">Evil host</button>
-                  </div>
-                  <span class="ui-tag ui-tag-warn" data-sim-badge>REQUIRE_APPROVAL</span>
-                </div>
-                <pre class="ui-code" data-sim-req></pre>
-                <pre class="ui-code c-muted" data-sim-res></pre>
-              </div>
-            </article>
-
-            <article class="bento-card reveal">
-              <h3 data-i18n="home.bento.c5.title">Zero-server .kuroshare</h3>
-              <p data-i18n="home.bento.c5.sub">Encrypted payload files travel separately from #fragment keys and land in low-trust isolation.</p>
-              <div data-ui class="ui-bento-inner">
-                <div class="ui-head">
-                  <span class="ui-title">Split-Channel Share</span>
-                  <span class="ui-tag ui-tag-ok">E2EE Sandboxed</span>
-                </div>
-                <pre class="ui-code">$ kuropass share export --repo team/app
-File: staging.kuroshare (XChaCha20)
-Key:  #kuroshare=7Q9m... (via chat)
-Role: delegated_proxy · expires 7d</pre>
-                <div class="ui-head">
-                  <span class="ui-sub">Zero Relay Exposure</span>
-                  <span class="ui-sub">Low-Trust Layer</span>
-                </div>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        <section aria-labelledby="pillarsTitle">
-          <div class="pillars-grid">
-            <div class="pillar-lead reveal">
-              <h2 id="pillarsTitle" data-i18n="home.pillars.leadTitle">Rust from crypto to proxy</h2>
-              <p data-i18n="home.pillars.leadSub">Nine audited crates. Under 20 MB daemon RSS. Five thousand items decrypted in under 10 ms.</p>
             </div>
-
-            <article class="pillar-item reveal">
-              <svg class="pillar-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <polygon points="16,3 27.5,9.5 27.5,22.5 16,29 4.5,22.5 4.5,9.5" fill="rgba(92, 209, 184, 0.14)" stroke="#5CD1B8" stroke-width="1.75" stroke-linejoin="round" />
-                <circle cx="16" cy="16" r="3" fill="#5CD1B8" />
-              </svg>
-              <h3 data-i18n="home.pillars.p1.title">Argon2id + XChaCha20-Poly1305</h3>
-              <p data-i18n="home.pillars.p1.desc">Password-only zero-knowledge KDF (64 MiB floor), length-prefixed AAD envelopes, offline KPR1 recovery, and zero plaintext metadata in SQLite.</p>
-              <a href="security.html" class="text-link" data-i18n="home.pillars.p1.link">Inspect security model</a>
-            </article>
-
-            <article class="pillar-item reveal">
-              <svg class="pillar-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <polygon points="16,3 29,16 16,29 3,16" fill="rgba(244, 242, 236, 0.1)" stroke="#F4F2EC" stroke-width="1.75" stroke-linejoin="round" />
-                <rect x="13" y="13" width="6" height="6" rx="1" stroke="#5CD1B8" stroke-width="1.5" />
-              </svg>
-              <h3 data-i18n="home.pillars.p2.title">Zero-Plaintext Proxy, Skill &amp; 16 MCP Tools</h3>
-              <p data-i18n="home.pillars.p2.desc">Agents autonomously onboard .env files, generate dev secrets, and call APIs via 16 zero-plaintext MCP tools while Aho-Corasick scrubs stdout.</p>
-              <a href="docs.html" class="text-link" data-i18n="home.pillars.p2.link">Explore CLI &amp; MCP</a>
-            </article>
-
-            <article class="pillar-item reveal">
-              <svg class="pillar-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <circle cx="16" cy="16" r="12.5" stroke="#A1A1AA" stroke-width="1.75" />
-                <circle cx="16" cy="16" r="5" fill="#F4F2EC" />
-              </svg>
-              <h3 data-i18n="home.pillars.p3.title">Zero-Knowledge Sync Relay</h3>
-              <p data-i18n="home.pillars.p3.desc">sync.kuropass.com persists opaque ciphertexts only, or deploy kuropass-relay on your own infrastructure.</p>
-              <a href="sync.html" class="text-link" data-i18n="home.pillars.p3.link">Check sync relay</a>
-            </article>
-          </div>
-        </section>
-
-        <section aria-labelledby="hlTitle">
-          <div class="highlights-head reveal">
-            <h2 id="hlTitle" class="section-heading" data-i18n="home.hl.title">Live sync relay &amp; native releases</h2>
-            <a href="downloads.html" class="text-link" data-i18n="home.hl.link">Browse all downloads</a>
-          </div>
-          <div class="highlights-grid">
-            <article class="surface-card reveal">
-              <h3 data-i18n="home.hl.leftTitle">Multi-device encrypted sync across Mac, Linux, Android, iOS &amp; Windows</h3>
-              <p data-i18n="home.hl.leftDesc">Clients sync directly with sync.kuropass.com using blind revision cursors and download SHA-256 verified installers from kuropass.com.</p>
-              <div data-ui class="ui-bento-inner">
-                <div class="ui-head">
-                  <span class="ui-title">sync.kuropass.com</span>
-                  <span class="ui-tag ui-tag-ok" id="probeState">Online &amp; Healthy</span>
-                </div>
-                <pre class="ui-code">Service:  <span id="probeService">kuropass-relay</span>
-Mode:     <span id="probeZk">Enabled (Ciphertext Only)</span>
-Latency:  <span id="probeLatency">-- ms</span>
-macOS:     c6832fdb85... (15.4 MB arm64)
-macOS CLI: 0cc36431dc... (16.6 MB arm64)
-Linux GUI: 0c45a7dcd5... (22.7 MB x86_64)
-Linux CLI: a659996514... (18.6 MB x86_64)
-Windows:   ce4f29884e... (34.9 MB x64)
-Android:   ca4bc9419c... (42.0 MB arm64-v8a)
-Chrome:    c8d6bb1fbc... (33 KB MV3)</pre>
+            <div class="kp-mock-phone">
+              <div>
+                <strong>Unlock MacBook Pro from iPhone</strong>
+                <span>Same-Wi-Fi E2EE (no cloud hop) · Proxy &amp; MCP locked to localhost</span>
               </div>
-              <div class="surface-actions">
-                <a href="downloads.html" class="btn btn-light btn-sm" data-i18n="home.hl.leftBtn">Open Download Center</a>
-                <a href="sync.html" class="btn btn-dark btn-sm" data-i18n="home.hl.leftBtn2">Inspect Relay Health</a>
-              </div>
-            </article>
-
-            <div class="highlights-stack">
-              <article class="editorial-note reveal">
-                <h3 data-i18n="home.hl.r1Title">Zero-trace Bitwarden &amp; 2FA migration</h3>
-                <p data-i18n="home.hl.r1Desc">Run scripts/migrate_bitwarden.sh to decrypt locally, import items and Google Authenticator otpauth-migration:// URIs, and wipe temp files on exit.</p>
-                <a href="docs.html#migration" class="text-link" data-i18n="home.pillars.p2.link">Explore CLI &amp; MCP</a>
-              </article>
-              <article class="editorial-note reveal">
-                <h3 data-i18n="home.hl.r2Title">Tamper-evident SHA-256 audit hash chain</h3>
-                <p data-i18n="home.hl.r2Desc">Every proxy allow, policy denial, and biometric lease chains to prev_hash. Run kuropass audit-verify anytime to verify ledger integrity.</p>
-                <a href="security.html" class="text-link" data-i18n="home.pillars.p1.link">Inspect security model</a>
-              </article>
+              <span class="kp-pill kp-pill-mint">Face ID</span>
             </div>
           </div>
-        </section>
-
-        <section aria-labelledby="guidesTitle">
-          <div class="highlights-head reveal">
-            <div>
-              <h2 id="guidesTitle" class="section-heading" data-i18n="home.guides.title">Password Manager Guides &amp; FAQ</h2>
-              <p class="section-sub" data-i18n="home.guides.sub">Inspect how KuroPass compares against legacy vaults, isolates AI agent keys, and imports existing libraries cleanly.</p>
-            </div>
-            <a href="faq.html" class="text-link" data-i18n="home.faq.more">Browse all 16 Q&amp;As</a>
-          </div>
-
-          <div class="hub-links-grid-4">
-            <a href="secrets-management.html" class="hub-card reveal">
-              <h3 data-i18n="home.guides.c0Title">Zero-Plaintext Secrets Management</h3>
-              <p data-i18n="home.guides.c0Sub">Unify API keys, .env replacements, GitHub tokens &amp; SSH keys (vs Doppler, Infisical, Vault).</p>
-              <span class="text-link" data-i18n="home.guides.c0Link">Read secrets guide</span>
-            </a>
-            <a href="compare.html" class="hub-card reveal">
-              <h3 data-i18n="home.guides.c1Title">KuroPass vs 1Password &amp; Bitwarden</h3>
-              <p data-i18n="home.guides.c1Sub">Deep architecture comparison across runtime AI proxy isolation, password-only Argon2id + KPR1, Git worktree TOFU, and Fail-Open self-hosting.</p>
-              <span class="text-link" data-i18n="home.guides.c1Link">Read comparison</span>
-            </a>
-            <a href="ai-agent-secrets.html" class="hub-card reveal">
-              <h3 data-i18n="home.guides.c2Title">AI Agent Secrets &amp; MCP Proxy</h3>
-              <p data-i18n="home.guides.c2Sub">Replace plaintext .env files with veyl_ph_ handles, allowlisted RAM injection, and Face ID write leases.</p>
-              <span class="text-link" data-i18n="home.guides.c2Link">Inspect agent gateway</span>
-            </a>
-            <a href="migrate.html" class="hub-card reveal">
-              <h3 data-i18n="home.guides.c3Title">Zero-Trace Migration Guide</h3>
-              <p data-i18n="home.guides.c3Sub">Move Bitwarden vaults, Google Authenticator QR codes, CSV exports, and .env secrets in minutes.</p>
-              <span class="text-link" data-i18n="home.guides.c3Link">Follow migration steps</span>
-            </a>
-          </div>
-
-          <div class="highlights-head reveal">
-            <h3 class="section-heading section-heading-sm" data-i18n="home.faq.title">Frequently asked questions</h3>
-          </div>
-          <div class="faq-list reveal">
-            <details class="faq-item">
-              <summary>Is KuroPass an open-source password manager?</summary>
-              <div class="faq-answer">
-                <p>Yes. KuroPass uses an open-core Rust workspace (MIT / Apache-2.0) covering vault cryptography, SQLite storage, policy evaluation, proxy injection, MCP server, and the veyl-relay sync server.</p>
-              </div>
-            </details>
-            <details class="faq-item">
-              <summary>How does KuroPass encrypt passwords locally and in the cloud?</summary>
-              <div class="faq-answer">
-                <p>Every vault entry is encrypted client-side using XChaCha20-Poly1305 with a 192-bit nonce and contextual AAD binding (<code>vault_id || item_id || rev</code>). Keys derive from Argon2id (64 MiB) plus HKDF-SHA256 with a hard anti-downgrade KDF floor and optional offline KPR1 recovery, leaving zero plaintext titles or URIs on disk or relays.</p>
-              </div>
-            </details>
-            <details class="faq-item">
-              <summary>How is KuroPass different from 1Password and Bitwarden?</summary>
-              <div class="faq-answer">
-                <p>Unlike closed-source 1Password, KuroPass publishes its Rust cryptography crates under MIT/Apache-2.0 and supports self-hosted sync. Unlike Electron-based Bitwarden desktop, the KuroPass daemon uses under 20 MB RSS and adds RAM-only AI agent proxy injection so coding models never read raw secrets.</p>
-              </div>
-            </details>
-            <details class="faq-item">
-              <summary>Can AI coding agents like Claude Code, Codex, or Cursor use KuroPass safely?</summary>
-              <div class="faq-answer">
-                <p>Yes. Run <code>kuropass install-mcp --client all</code> and <code>kuropass install-skill --client all</code> to enable 16 zero-plaintext MCP tools and a global Agent Skill across Claude Code, Codex, Cursor, Claude Desktop, and Antigravity. Agents autonomously onboard workspaces, generate CSPRNG dev secrets inside the vault, and call APIs using <code>veyl_ph_</code> handles while the local proxy injects real keys in RAM and scrubs stdout/stderr.</p>
-              </div>
-            </details>
-            <details class="faq-item">
-              <summary>Can I unlock my desktop KuroPass vault from my phone on the same Wi-Fi?</summary>
-              <div class="faq-answer">
-                <p>Yes. When your computer and phone share a Wi-Fi network, mobile KuroPass automatically discovers same-account desktops via a privacy-preserving <code>account_tag</code> and masked email hint (never leaking your full address). Tap once with Face ID (or scan the lock-screen QR code) to unlock over an ephemeral X25519 E2EE 120s challenge, while local proxy and MCP endpoints remain strictly locked to <code>127.0.0.1</code>.</p>
-              </div>
-            </details>
-            <details class="faq-item">
-              <summary>Can I migrate from Bitwarden, 1Password, Chrome, or Google Authenticator?</summary>
-              <div class="faq-answer">
-                <p>Yes. Run <code>scripts/migrate_bitwarden.sh</code> for zero-trace Bitwarden migration, scan Google Authenticator <code>otpauth-migration://</code> QR codes, auto-classify <code>.env</code> files with <code>kuropass import-env</code>, and import local <code>~/.ssh</code> keys cleanly.</p>
-              </div>
-            </details>
-            <details class="faq-item">
-              <summary>Can I self-host my own zero-knowledge password sync server?</summary>
-              <div class="faq-answer">
-                <p>Yes. Build <code>veyl-relay</code> with Cargo and run the single Axum + SQLite binary on your own infrastructure, or sync for free every 30s with the public <code>sync.kuropass.com</code> relay.</p>
-              </div>
-            </details>
-          </div>
-        </section>
-
-        <section class="cta-banner reveal" aria-labelledby="ctaTitle">
-          <div data-ui class="ui-peek cta-peek cta-peek-tl" aria-hidden="true">
-            <span class="ui-title">macOS Vault</span>
-            <pre class="ui-code">Touch ID · 10 ms</pre>
-          </div>
-          <div data-ui class="ui-peek cta-peek cta-peek-tr" aria-hidden="true">
-            <span class="ui-title">Face ID Lease</span>
-            <pre class="ui-code">POST /v1/refunds</pre>
-          </div>
-          <div data-ui class="ui-peek cta-peek cta-peek-bl" aria-hidden="true">
-            <span class="ui-title">Chrome MV3</span>
-            <pre class="ui-code">Alt+Shift+V</pre>
-          </div>
-          <div data-ui class="ui-peek cta-peek cta-peek-br" aria-hidden="true">
-            <span class="ui-title">kuropass mcp</span>
-            <pre class="ui-code">16 Safe Tools</pre>
-          </div>
-
-          <div class="cta-banner-inner">
-            <h2 id="ctaTitle" data-i18n="home.cta.title">Lock down every secret with KUROPASS</h2>
-            <p data-i18n="home.cta.sub">Install the macOS desktop vault, Android APK, Chrome MV3 extension, and Rust CLI in minutes.</p>
-            <div class="hero-actions">
-              <a href="downloads.html" class="btn btn-light" data-i18n="home.cta.btn1">Download KuroPass</a>
-              <a href="docs.html" class="btn btn-dark" data-i18n="home.cta.btn2">Read CLI &amp; MCP docs</a>
-            </div>
-          </div>
-        </section>
+        </div>
       </div>
-    </div>
+    </section>
+
+    <!-- ACT 3B: AI SECRET FIREWALL + 3 GATES -->
+    <section class="kp-band" id="how-it-works" aria-labelledby="featAiEn">
+      <div class="wrap">
+        <div class="kp-split kp-split-reverse">
+          <div>
+            <h2 id="featAiEn" class="kp-sec-title">2. Three local guardrails for AI coding agents</h2>
+            <p class="kp-sec-lead">
+              Works natively with Claude Code, Codex, Cursor, Claude Desktop, and Antigravity — replacing plaintext <code>.env</code> with sub-0.5 ms Git worktree auto-binding.
+            </p>
+            <ul class="kp-feature-list">
+              <li>
+                <span class="kp-feat-ico" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                </span>
+                <div>
+                  <strong>Gate 1 · Dummy handles + strict host allowlist</strong>
+                  <p>Agents only see <code>veyl_ph_...</code> placeholders. Real keys are injected in RAM (&lt;2 ms) only for allowlisted hosts; foreign domains get blocked with HTTP 403.</p>
+                </div>
+              </li>
+              <li>
+                <span class="kp-feat-ico" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+                </span>
+                <div>
+                  <strong>Gate 2 · JSON amount caps + pause-for-approval leases</strong>
+                  <p>Over-limit payloads (e.g., refund &gt; $500) are hard-denied with 403; sensitive writes within bounds pause the HTTP call until you approve a 5-minute lease in KuroPass.</p>
+                </div>
+              </li>
+              <li>
+                <span class="kp-feat-ico" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18M3 12h12M3 17h8"/></svg>
+                </span>
+                <div>
+                  <strong>Gate 3 · 4-encoding stdout scrubbing + TOFU repo pinning</strong>
+                  <p>Strips raw, Base64, Base64URL, and percent-encoded secret echoes in real time, and blocks spoofed <code>.git/config</code> zip archives automatically.</p>
+                </div>
+              </li>
+            </ul>
+            <div class="kp-cmd-bar">
+              <code>curl -fsSL https://kuropass.com/install.sh | sh</code>
+              <button type="button" class="copy-mini" data-copy="curl -fsSL https://kuropass.com/install.sh | sh && kuropass install-mcp --client all && kuropass install-skill --client all">Copy CLI + MCP</button>
+            </div>
+          </div>
+
+          <div class="kp-split-visual">
+            <div class="kp-story-demo" data-story-demo>
+              <div class="kp-panel-head">
+                <span class="kp-panel-title">Interactive demo: how the 3 guardrails respond</span>
+                <span class="kp-pill kp-pill-mint">Live in core</span>
+              </div>
+              <div class="kp-story-tabs" role="group" aria-label="Choose a scenario to see how KuroPass responds">
+                <button type="button" class="kp-story-tab" data-story-key="normal" aria-pressed="false">Normal OpenAI call</button>
+                <button type="button" class="kp-story-tab is-active" data-story-key="refund" aria-pressed="true">Sensitive refund ($300)</button>
+                <button type="button" class="kp-story-tab" data-story-key="steal" aria-pressed="false">Over-cap $650 / Exfil</button>
+              </div>
+              <div class="kp-story-box">
+                <div class="kp-story-step">
+                  <div class="kp-story-step-head">
+                    <span class="kp-story-step-label">What happens</span>
+                  </div>
+                  <p data-story-what>Your AI assistant attempts a $300 Stripe refund — within your $500 cap, but flagged as a sensitive write action.</p>
+                </div>
+                <div class="kp-story-step is-result is-warn" data-story-result-box>
+                  <div class="kp-story-step-head">
+                    <span class="kp-story-step-label">What KuroPass does</span>
+                    <span class="kp-pill kp-pill-warn" data-story-badge>Paused · Awaiting approval</span>
+                  </div>
+                  <p data-story-result>The proxy holds the HTTP connection (up to 120s) and surfaces the caller, host, and path in KuroPass Approvals — injecting the key only after you grant a 5-minute lease.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 3C: SPLIT-CHANNEL SECRET SHARING (.kuroshare & 1s REVOKE) -->
+    <section class="kp-band kp-band-alt" aria-labelledby="featShareEn">
+      <div class="wrap">
+        <div class="kp-split">
+          <div>
+            <h2 id="featShareEn" class="kp-sec-title">3. Share secrets safely without pasting plaintext in chat</h2>
+            <p class="kp-sec-lead">
+              Sending credentials, staging keys, or config files shouldn't rely on deleting chat messages. KuroPass splits ciphertext from decryption keys so servers stay blind.
+            </p>
+            <ul class="kp-feature-list">
+              <li>
+                <span class="kp-feat-ico" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                </span>
+                <div>
+                  <strong>Split-channel encryption up to 64 MiB</strong>
+                  <p>Export offline <code>.kuroshare</code> files or drop up to 64 MiB via <a href="share.html" class="text-link">kuropass.com/share.html</a>. Keys travel strictly in the URL <code>#fragment</code> + share code — never sent to servers.</p>
+                </div>
+              </li>
+              <li>
+                <span class="kp-feat-ico" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+                </span>
+                <div>
+                  <strong>Sandboxed SharedIn isolation prevents key shadowing</strong>
+                  <p>Accepted shares land strictly inside a low-trust <code>SharedIn</code> vault with <code>Personal &gt; Team &gt; SharedIn</code> precedence so external bundles can never overwrite your own keys.</p>
+                </div>
+              </li>
+              <li>
+                <span class="kp-feat-ico" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </span>
+                <div>
+                  <strong>1-second contractor revocation without rotating upstream keys</strong>
+                  <p>Team Delegated Proxy grants contractors API access without exposing raw tokens — revoke access in 1 second when the contract wraps.</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <div class="kp-share-flow">
+            <div class="kp-panel-head">
+              <span class="kp-panel-title">Split-Channel Share (.kuroshare v2)</span>
+              <span class="kp-pill kp-pill-mint">Up to 64 MiB · TTL &amp; Claim Caps</span>
+            </div>
+            <div class="kp-share-channels">
+              <div class="kp-share-box">
+                <span class="kp-pill kp-pill-neutral">Channel A · Ciphertext</span>
+                <strong>Encrypted bundle or web drop</strong>
+                <p>The relay only holds unreadable ciphertext that self-expires on schedule.</p>
+              </div>
+              <div class="kp-share-box is-key">
+                <span class="kp-pill kp-pill-mint">Channel B · Key</span>
+                <strong>#fragment + Share Code</strong>
+                <p>Under RFC 3986, browsers never transmit anything after <code>#</code> to HTTP servers.</p>
+              </div>
+            </div>
+            <div class="kp-share-url">https://kuropass.com/share.html?id=sh_9f2a<em>#kuroshare=7Q9mK2...</em></div>
+            <div class="kp-share-sandbox">
+              <span><strong>Zero shadowing:</strong> imports land in immutable <code>SharedIn</code></span>
+              <span class="kp-pill kp-pill-mint">Personal keys safe</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 4: HONEST HEAD-TO-HEAD BENCHMARK TABLE -->
+    <section class="kp-band" aria-labelledby="vsTitleEn">
+      <div class="wrap">
+        <div class="kp-faq-head">
+          <div>
+            <h2 id="vsTitleEn" class="kp-sec-title">Side by side against legacy commercial &amp; open-source vaults</h2>
+            <p class="kp-sec-lead">Verified engineering facts — no hand-waving, see where KuroPass pulls ahead.</p>
+          </div>
+          <a href="compare.html" class="text-link">Read full 12-point comparison →</a>
+        </div>
+
+        <div class="kp-vs-wrap">
+          <table class="kp-vs-table">
+            <thead>
+              <tr>
+                <th>Dimension</th>
+                <th class="is-kuro">KuroPass</th>
+                <th>Closed-Source Cloud Vaults</th>
+                <th>Open-Source Electron Vaults</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Open-source &amp; auditability</td>
+                <td class="is-kuro">9 Rust core crates (MIT / Apache-2.0)</td>
+                <td>Closed-source proprietary</td>
+                <td>Open source (GPLv3 / AGPL)</td>
+              </tr>
+              <tr>
+                <td>Desktop memory footprint</td>
+                <td class="is-kuro">&lt; 20 MB native Rust (&lt; 10 ms 5k unlock)</td>
+                <td>Native apps</td>
+                <td>Electron wrapper (hundreds of MB)</td>
+              </tr>
+              <tr>
+                <td>AI agent key protection</td>
+                <td class="is-kuro">RAM proxy handles + policy approvals + 4-encoding redactor</td>
+                <td>Plaintext CLI env injection</td>
+                <td>Plaintext CLI env injection</td>
+              </tr>
+              <tr>
+                <td>Secret sharing</td>
+                <td class="is-kuro">#fragment zero-server split-channel + SharedIn sandbox</td>
+                <td>Cloud-hosted share links</td>
+                <td>Server-mediated Send links</td>
+              </tr>
+              <tr>
+                <td>Expiry &amp; self-hosting</td>
+                <td class="is-kuro">Fail-Open forever · Single-binary unlimited self-host</td>
+                <td>Cloud-only · frozen on lapse</td>
+                <td>Docker self-hosting supported</td>
+              </tr>
+              <tr>
+                <td>Personal pricing</td>
+                <td class="is-kuro">Free locally · Pro $24/yr (Founder $15/yr)</td>
+                <td>~$36 / yr</td>
+                <td>~$10 / yr</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 5: TRANSPARENT PRICING STRIP -->
+    <section class="kp-band kp-band-alt" aria-labelledby="homePriceTitleEn">
+      <div class="wrap">
+        <div class="kp-faq-head">
+          <div>
+            <h2 id="homePriceTitleEn" class="kp-sec-title">Honest pricing: cryptography stays free forever</h2>
+            <p class="kp-sec-lead">Pay only for managed real-time sync or team delegation — expired accounts never lock your local vault.</p>
+          </div>
+          <a href="pricing.html" class="text-link">See full plans &amp; currency toggle →</a>
+        </div>
+
+        <div class="kp-price-strip">
+          <article class="kp-pcard">
+            <div class="kp-pcard-head">
+              <h3>Free</h3>
+              <span class="kp-pill kp-pill-mint">Forever</span>
+            </div>
+            <div class="kp-pcard-price">
+              <span class="kp-pcard-num">$0</span>
+              <span class="kp-pcard-unit">forever</span>
+            </div>
+            <p class="kp-pcard-desc">Full local vault, browser AutoFill, local AI firewall, and unlimited self-hosting.</p>
+            <ul class="kp-pcard-list">
+              <li><strong>Local vault</strong>: logins, Passkeys, 2FA, Chrome MV3</li>
+              <li><strong>AI firewall</strong>: 16 MCP tools + global Agent Skill</li>
+              <li><strong>Official cloud</strong>: <strong>60-day free trial</strong> (≤ 2 devices · 100 MB)</li>
+              <li><strong>Self-hosting</strong>: single binary, zero artificial limits</li>
+            </ul>
+            <div class="kp-pcard-foot">
+              <a href="downloads.html" class="btn btn-dark btn-block">Download Free</a>
+            </div>
+          </article>
+
+          <article class="kp-pcard is-hero-plan">
+            <div class="kp-pcard-head">
+              <h3>Pro Founder</h3>
+              <span class="kp-pill kp-pill-mint">500 Global Seats</span>
+            </div>
+            <div class="kp-pcard-price">
+              <span class="kp-pcard-num">$15</span>
+              <span class="kp-pcard-strike">$24</span>
+              <span class="kp-pcard-unit">/ yr locked forever</span>
+            </div>
+            <p class="kp-pcard-desc">Less than half the cost of legacy cloud vaults — with instant 10-device sync and 1 GB cloud storage.</p>
+            <ul class="kp-pcard-list">
+              <li><strong>Up to 10 devices</strong> with real-time WSS push sync</li>
+              <li><strong>1 GB encrypted vault</strong> + <strong>365-day</strong> history rollback</li>
+              <li><strong>64 MiB secret drops</strong> (30 days / 100 claims)</li>
+              <li><strong>14-day full refund</strong> · Fail-Open data sovereignty</li>
+            </ul>
+            <div class="kp-pcard-foot">
+              <a href="account.html?lang=en&amp;plan=founder_annual#billing" class="btn btn-light btn-block">Claim $15/yr Founder Seat</a>
+            </div>
+          </article>
+
+          <article class="kp-pcard">
+            <div class="kp-pcard-head">
+              <h3>Team</h3>
+              <span class="kp-pill kp-pill-neutral">+2 Free Guests / Seat</span>
+            </div>
+            <div class="kp-pcard-price">
+              <span class="kp-pcard-num">$6.5</span>
+              <span class="kp-pcard-unit">/ seat / mo (annual)</span>
+            </div>
+            <p class="kp-pcard-desc">Built for 2–50 engineer AI teams and contractors who need instant revocation.</p>
+            <ul class="kp-pcard-list">
+              <li><strong>Unlimited devices</strong> + <strong>10 GB / paid seat</strong></li>
+              <li><strong>Delegated Proxy</strong>: <strong>1-second revocation</strong>, no key rotation</li>
+              <li><strong>2 free viewer/contractor seats</strong> per paid active seat</li>
+              <li><strong>E2EE shared vaults</strong> + central audit alerts</li>
+            </ul>
+            <div class="kp-pcard-foot">
+              <a href="pricing.html" class="btn btn-dark btn-block">Explore Team &amp; Enterprise</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 6: TOP 4 QUESTIONS + CLEAN FINAL CTA -->
+    <section class="kp-band" aria-labelledby="faqHomeTitleEn">
+      <div class="wrap">
+        <div class="kp-faq-head">
+          <div>
+            <h2 id="faqHomeTitleEn" class="kp-sec-title">Common questions</h2>
+          </div>
+          <a href="faq.html" class="text-link">Read all 16 technical Q&amp;As →</a>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>Can I use KuroPass as an everyday password manager even if I don't code?</summary>
+            <div class="faq-answer"><p>Yes. KuroPass is first a lightweight (&lt;20 MB RAM), open-source password and 2FA manager with Chrome AutoFill, Passkeys, and same-Wi-Fi phone Face ID desktop unlock — the AI features stay completely out of your way.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How do high-risk write approvals and amount limits actually work?</summary>
+            <div class="faq-answer"><p>AI agents only receive dummy placeholders (<code>veyl_ph_...</code>) and send traffic through the local proxy. The policy engine checks host allowlists and JSON body caps (rejecting over-limit calls with 403), while sensitive writes inside limits pause the HTTP connection until you grant a 5-minute lease in KuroPass Approvals.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Why is KuroPass secret sharing safer than pasting credentials in chat?</summary>
+            <div class="faq-answer"><p>Ciphertext and keys travel over separate channels: keys stay strictly in the URL <code>#fragment</code> plus a share code so servers never see them under RFC 3986, and accepted items land inside an isolated <code>SharedIn</code> sandbox that never overwrites your personal keys.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can servers or AI ever see my passwords? What if my plan expires?</summary>
+            <div class="faq-answer"><p>Never — every entry, title, and URL is encrypted locally with <code>Argon2id + XChaCha20-Poly1305</code> before syncing. Expired plans stay Fail-Open forever: local reading, editing, and exports never lock, and you can switch to free self-hosting anytime.</p></div>
+          </details>
+        </div>
+
+        <div class="kp-cta-clean">
+          <h2>Set up in 3 minutes. Own every secret.</h2>
+          <p>No credit card required. Verified SHA-256 releases across macOS, Windows, Linux, iPhone, Android, and Chrome.</p>
+          <div class="kp-hero-cta">
+            <a href="downloads.html" class="btn btn-light">Download v1.0.3 Free</a>
+            <a href="security.html" class="btn btn-dark">Read Security Whitepaper</a>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
@@ -562,38 +674,38 @@ Chrome:    c8d6bb1fbc... (33 KB MV3)</pre>
             <img src="assets/kuropass-icon.png" alt="KuroPass" class="brand-icon" />
             <span>KUROPASS</span>
           </a>
-          <p class="footer-brand-note" data-i18n="footer.tagline">Open-Core Rust (MIT / Apache-2.0) · Zero-plaintext password manager &amp; AI Agent gateway</p>
+          <p class="footer-brand-note">Open-Source Password Vault &amp; AI Secret Firewall (MIT / Apache-2.0)</p>
         </div>
         <div>
-          <h2 class="footer-group-title" data-i18n="footer.groupProduct">Password Manager</h2>
+          <p class="footer-group-title">Product</p>
           <div class="footer-group-links">
-            <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
-            <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
-            <a href="security.html" data-i18n="nav.security">Security</a>
-            <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
-            <a href="sync.html" data-i18n="nav.sync">Sync</a>
-            <a href="account.html" data-i18n="nav.account">Account</a>
+            <a href="pricing.html">Pricing</a>
+            <a href="downloads.html">Downloads</a>
+            <a href="security.html">Security Whitepaper</a>
+            <a href="docs.html">CLI &amp; MCP Docs</a>
+            <a href="sync.html">Cloud Sync &amp; Self-Host</a>
+            <a href="account.html">Account &amp; Billing</a>
           </div>
         </div>
         <div>
-          <h2 class="footer-group-title" data-i18n="footer.groupResources">Guides &amp; Specs</h2>
+          <p class="footer-group-title">Guides &amp; Specs</p>
           <div class="footer-group-links">
-            <a href="secrets-management.html" data-i18n="footer.secrets">Secrets Management</a>
-            <a href="compare.html" data-i18n="footer.compare">Compare Vaults</a>
-            <a href="ai-agent-secrets.html" data-i18n="footer.aiSecrets">AI Agent Secrets</a>
-            <a href="migrate.html" data-i18n="footer.migrate">Zero-Trace Migration</a>
-            <a href="faq.html" data-i18n="footer.faq">FAQ</a>
-            <a href="llms.txt" data-i18n="footer.llms">llms.txt</a>
+            <a href="compare.html">Compare vs 1Password / Bitwarden</a>
+            <a href="ai-agent-secrets.html">AI Secret Protection</a>
+            <a href="secrets-management.html">Secrets Management</a>
+            <a href="migrate.html">1-Minute Migration</a>
+            <a href="faq.html">All 16 FAQs</a>
+            <a href="llms.txt">llms.txt</a>
           </div>
         </div>
         <div>
-          <h2 class="footer-group-title" data-i18n="footer.groupTools">Verify &amp; Locale</h2>
+          <p class="footer-group-title">Trust &amp; Locale</p>
           <div class="footer-group-links">
-            <a href="privacy.html" data-i18n="footer.privacy">Privacy Policy</a>
-            <a href="terms.html" data-i18n="footer.terms">Terms &amp; Refunds</a>
-            <a href="downloads/checksums.txt" data-i18n="footer.checksums">SHA-256 Checksums</a>
-            <a href="https://sync.kuropass.com/_veyl/sync/health" data-i18n="footer.health">Relay Health</a>
-            <a href="zh/" hreflang="zh-CN" data-i18n="footer.zhSite">简体中文版</a>
+            <a href="privacy.html">Privacy Policy</a>
+            <a href="terms.html">Terms &amp; Refunds</a>
+            <a href="downloads/checksums.txt">SHA-256 Checksums</a>
+            <a href="https://sync.kuropass.com/_veyl/sync/health">Sync Status</a>
+            <a href="zh/" hreflang="zh-CN">简体中文站</a>
           </div>
         </div>
       </div>
@@ -605,7 +717,7 @@ Chrome:    c8d6bb1fbc... (33 KB MV3)</pre>
   </footer>
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-  <script src="i18n.js?v=12"></script>
-  <script src="app.js?v=10"></script>
+  <script src="i18n.js?v=14"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

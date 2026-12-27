@@ -212,11 +212,11 @@ Official `v1.0.3` binaries and machine-readable manifests are published at [kuro
 
 | Platform | Target | Artifact | Size | SHA-256 |
 | :--- | :--- | :--- | :--- | :--- |
-| macOS Desktop | macOS 13+ arm64 | `KuroPass-macos-arm64.zip` | 15.4 MB | `c6832fdb855965b60694a3278fa2bc4d23fe682b8e207647b321cae4ae5114b5` |
-| macOS CLI & Daemon | macOS arm64 CLI | `KuroPass-cli-macos-arm64.tar.gz` | 16.6 MB | `0cc36431dcdffa423df68b5119c0b5b3776b6f194445cdf84c0d8617441aa824` |
-| Linux Desktop | Linux x86_64 GUI | `KuroPass-linux-x86_64.tar.gz` | 22.7 MB | `0c45a7dcd58afe6742f7f0c9c57cfe17e2be236105af8e49aa59db8c94645ed1` |
-| Linux CLI & Daemon | Linux x86_64 CLI | `KuroPass-cli-linux-x86_64.tar.gz` | 18.6 MB | `a659996514d6f30f6c11c4b0ba7b21dbafcb8fdb7adf1cea4dc6dc4f55d0bf0b` |
-| Windows Desktop & CLI | Windows x64 | `KuroPass-windows-x64.zip` | 34.9 MB | `ce4f29884e61b697f416622f326c4567cc050687abe6d66cad2a75290aa0bc33` |
+| macOS Desktop | macOS 13+ arm64 | `KuroPass-macos-arm64.zip` | 15.4 MB | `d2867994b9011eac3effb5793328884d87092be0884d95b71294caebb5dd688c` |
+| macOS CLI & Daemon | macOS arm64 CLI | `KuroPass-cli-macos-arm64.tar.gz` | 16.6 MB | `e5eb709f42464a144e3282c7f7f2a82befa84119195c9224b007fa55bc90d5f0` |
+| Linux Desktop | Linux x86_64 GUI | `KuroPass-linux-x86_64.tar.gz` | 22.7 MB | `29b4dc7607f2a512acd1616f974d9c15322af545d0e7dd166de84547c10ffaff` |
+| Linux CLI & Daemon | Linux x86_64 CLI | `KuroPass-cli-linux-x86_64.tar.gz` | 18.7 MB | `1025a83b38affd3e1c8e51f65db0c226d864a957683d15ca27b5b1e810582c73` |
+| Windows Desktop & CLI | Windows x64 | `KuroPass-windows-x64.zip` | 34.9 MB | `99679297ee194b8eb90d5f1d8df3dc2c73c82de5e7862740140ff4d81fde8134` |
 | Android Release | Android arm64-v8a | `KuroPass-android-arm64.apk` | 42.0 MB | `ca4bc9419cc21903ea206d68782769ad99598f261ce7d3fae80e01682d74fa13` |
 | Chrome / Edge / Brave | MV3 Extension | `KuroPass-chrome-mv3.zip` | 33 KB | `c8d6bb1fbcb4617893dabb985fdaa55fd89fd02acebb51c8399cc572b45c9cc2` |
 

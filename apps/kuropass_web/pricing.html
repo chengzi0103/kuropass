@@ -27,7 +27,7 @@
   <meta name="twitter:description" content="Never paywall cryptography. Free local AI proxy &amp; 30s sync, $15/yr Founder lock-in (500 seats), or Team with 1-second revocable Delegated Proxy." />
   <meta name="twitter:image" content="https://kuropass.com/assets/og-kuropass.png" />
   <link rel="icon" type="image/png" href="favicon.png" />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=15" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -142,22 +142,15 @@
         <span>KuroPass</span>
       </a>
       <nav class="nav-links" aria-label="Main navigation">
-        <a href="index.html" data-i18n="nav.home">Home</a>
-        <a href="compare.html" data-i18n="nav.compare">Compare</a>
-        <a href="pricing.html" aria-current="page" data-i18n="nav.pricing">Pricing</a>
-        <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
-        <a href="security.html" data-i18n="nav.security">Security</a>
-        <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
-        <a href="sync.html" data-i18n="nav.sync">Sync</a>
-        <a href="account.html" data-i18n="nav.account">Account</a>
+        <a href="pricing.html" aria-current="page">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a href="compare.html">Compare</a>
+        <a href="docs.html">Docs</a>
+        <a href="account.html">Account</a>
       </nav>
       <div class="topbar-actions">
-        <a href="sync.html" class="relay-pill" title="Zero-knowledge sync relay">
-          <span class="status-dot" id="relayDot"></span>
-          <span id="relayPillText" data-i18n="relay.checking">Checking sync.kuropass.com…</span>
-        </a>
         <a href="zh/pricing.html" class="lang-btn" hreflang="zh-CN" aria-label="切换简体中文定价页">中文</a>
-        <a href="downloads.html" class="btn btn-light btn-sm" data-i18n="nav.cta">Get KuroPass</a>
+        <a href="downloads.html" class="btn btn-light btn-sm">Download</a>
         <button type="button" class="menu-toggle" id="menuToggleBtn" aria-label="Open menu" aria-expanded="false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <line x1="4" y1="7" x2="20" y2="7"></line>
@@ -170,62 +163,32 @@
   </header>
 
   <nav class="mobile-drawer hidden" id="mobileDrawer" aria-label="Mobile navigation">
-    <a href="index.html" data-i18n="nav.home">Home</a>
-    <a href="compare.html" data-i18n="nav.compare">Compare</a>
-    <a href="pricing.html" data-i18n="nav.pricing">Pricing</a>
-    <a href="downloads.html" data-i18n="nav.downloads">Downloads</a>
-    <a href="security.html" data-i18n="nav.security">Security</a>
-    <a href="docs.html" data-i18n="nav.docs">CLI &amp; MCP</a>
-    <a href="sync.html" data-i18n="nav.sync">Sync</a>
-    <a href="account.html" data-i18n="nav.account">Account</a>
+    <a href="pricing.html">Pricing</a>
+    <a href="downloads.html">Downloads</a>
+    <a href="compare.html">Compare</a>
+    <a href="docs.html">Docs</a>
+    <a href="account.html">Account</a>
     <div class="mobile-drawer-row">
       <a href="zh/pricing.html" class="btn btn-dark btn-block" hreflang="zh-CN">中文</a>
-      <a href="downloads.html" class="btn btn-light btn-block" data-i18n="nav.cta">Get KuroPass</a>
+      <a href="downloads.html" class="btn btn-light btn-block">Download</a>
     </div>
   </nav>
 
   <main data-pricing-root data-default-currency="USD" data-pricing-lang="en">
-    <section class="subhero">
-      <div class="wrap subhero-inner">
-        <div class="seo-lead-stack">
-          <nav class="breadcrumb" aria-label="Breadcrumb">
-            <a href="index.html">Home</a>
-            <span class="breadcrumb-sep">/</span>
-            <span aria-current="page">Pricing</span>
-          </nav>
-          <span class="badge-pill">Open-Core Rust · Never Paywall Cryptography</span>
-          <h1 class="subhero-title">Simple pricing for zero-plaintext security</h1>
-          <p class="subhero-lead">
-            Encryption, Passkeys, TOTP, local AI agent proxy, and self-hosted <code>veyl-relay</code> stay free forever. Pay only for managed real-time cloud convenience or team governance.
-          </p>
-          <div class="geo-tldr">
-            <span class="geo-tldr-label">Quick Pricing Summary</span>
-            <p>
-              <strong>Free ($0)</strong> covers full local vaults, AI <code>veyl_ph_</code> proxy, unlimited self-hosting forever, plus a <strong>60-day free cloud sync trial</strong> (up to 2 devices). <strong>Pro ($24/yr)</strong>—or the <strong>500-seat Founder Lock-In ($15/yr forever)</strong>—unlocks up to 10 devices, WSS instant sync, mobile Face ID push, and cloud snapshots. <strong>Team ($6.5/seat/mo annual)</strong> includes 2 free contractor/viewer seats per paid seat and 1-second revocable <code>Delegated Proxy</code>.
-            </p>
+    <section class="kp-pricing-hero">
+      <div class="wrap">
+        <h1>Local vault &amp; self-hosting free forever.</h1>
+        <p>
+          Pay only for managed real-time cloud sync, mobile Face ID push, or team governance. Expired subscriptions never lock your local vault.
+        </p>
+        <div class="kp-founder-bar">
+          <div class="kp-founder-bar-info">
+            <span class="kp-pill kp-pill-mint" id="founderSeatsRemaining">500 Global Seats Cap</span>
+            <strong>Founder Lock-In:</strong>
+            <span class="kp-founder-bar-price" id="heroFounderPrice">$15 / yr (Std $24)</span>
+            <span>· locked forever while renewing</span>
           </div>
-          <div class="hero-actions hero-actions-start">
-            <a href="account.html?lang=en&amp;plan=founder_annual#billing" class="btn btn-light" data-checkout-cta="hero-founder">Claim Founder Seat ($15/yr)</a>
-            <a href="downloads.html" class="btn btn-dark">Start Free Download</a>
-          </div>
-        </div>
-
-        <div data-ui class="reveal">
-          <div class="ui-head">
-            <span class="ui-title">Founder Annual Lock-In (Live Now)</span>
-            <span class="ui-tag ui-tag-ok" id="founderSeatsRemaining">500 Global Seats Cap</span>
-          </div>
-          <div class="ui-code-box">
-            <div class="ui-code-label">First 500 Supporters · Renewal Rate Locked Forever</div>
-            <pre class="ui-code">Founder Rate: <span id="heroFounderPrice">$15 / yr (Std $24)</span>
-Billing Mode: Annual-only (No lifetime debt)
-Checkout:     Creem Card / Apple Pay Live Now
-Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
-          </div>
-          <div class="ui-head">
-            <span class="ui-sub">Fail-Open Guarantee: expired accounts never lock local vaults</span>
-            <a href="account.html?lang=en&amp;plan=founder_annual#billing" class="text-link" data-checkout-cta="card-founder">Instant checkout →</a>
-          </div>
+          <a href="account.html?lang=en&amp;plan=founder_annual#billing" class="btn btn-light btn-sm" data-checkout-cta="hero-founder">Claim Founder Seat ($15/yr)</a>
         </div>
       </div>
     </section>
@@ -234,12 +197,7 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
       <div class="wrap sheet-stack">
         <!-- 1. PRICING CONTROLS & 4-CARD MATRIX -->
         <section aria-labelledby="plansTitle">
-          <div class="highlights-head reveal">
-            <div>
-              <h2 id="plansTitle" class="section-heading">Choose the plan that fits your workflow</h2>
-              <p class="section-sub">Switch between annual/monthly billing or USD and China PPP regional pricing below.</p>
-            </div>
-          </div>
+          <h2 id="plansTitle" class="sr-only">Choose the plan that fits your workflow</h2>
 
           <div class="pricing-controls reveal">
             <div class="pricing-controls-left" role="group" aria-label="Billing cycle">
@@ -281,6 +239,10 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
                 </div>
                 <p class="pricing-subnote">No credit card required · MIT / Apache-2.0 core</p>
               </div>
+              <div class="pricing-card-foot">
+                <a href="downloads.html" class="btn btn-dark btn-block">Download Free</a>
+                <p class="pricing-foot-note">Or self-host <code>veyl-relay</code> with zero caps</p>
+              </div>
               <hr class="pricing-divider" />
               <ul class="pricing-list">
                 <li><strong>Full local vault</strong>: XChaCha20-Poly1305, Passkeys, TOTP, Chrome MV3 &amp; <code>~/.ssh</code></li>
@@ -290,10 +252,6 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
                 <li><strong><code>.kuroshare</code> drops</strong>: up to 5 MiB · 7 days · 5 claims</li>
                 <li><strong>Unlimited self-hosting</strong> via open-source <code>veyl-relay</code></li>
               </ul>
-              <div class="pricing-card-foot">
-                <a href="downloads.html" class="btn btn-dark btn-block">Download Free</a>
-                <p class="pricing-foot-note">Or self-host <code>veyl-relay</code> with zero caps</p>
-              </div>
             </article>
 
             <!-- PRO + FOUNDER -->
@@ -325,6 +283,10 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
                 <p class="founder-strip-meta">500 global seats cap · Permanent renewal lock-in (37.5% off)</p>
               </div>
 
+              <div class="pricing-card-foot">
+                <a href="account.html?lang=en&amp;plan=founder_annual#billing" class="btn btn-light btn-block" data-checkout-cta="pro-founder">Claim Founder ($15/yr)</a>
+                <p class="pricing-foot-note">Live via Creem (Card / Apple Pay) · <a href="account.html?lang=en&amp;plan=pro_annual#billing" class="text-link" data-checkout-cta="pro-standard">Standard Pro ($24/yr)</a> · <a href="terms.html#refund" class="text-link">14-day refund</a></p>
+              </div>
               <hr class="pricing-divider" />
               <ul class="pricing-list">
                 <li><strong>Everything in Free</strong>, plus <strong>up to 10 devices</strong> &amp; unlimited personal vaults</li>
@@ -334,10 +296,6 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
                 <li><strong>64 MiB <code>.kuroshare</code></strong> (30 days / 100 claims) + <strong>7-day Break-Glass</strong> emergency access</li>
                 <li><strong>OAuth 2.1 auto-refresh broker</strong> &amp; one-way <strong>GitHub Actions</strong> sync</li>
               </ul>
-              <div class="pricing-card-foot">
-                <a href="account.html?lang=en&amp;plan=founder_annual#billing" class="btn btn-light btn-block" data-checkout-cta="pro-founder">Claim Founder ($15/yr) · Instant Checkout</a>
-                <p class="pricing-foot-note">Live via Creem (Card / Apple Pay) · <a href="account.html?lang=en&amp;plan=pro_annual#billing" class="text-link" data-checkout-cta="pro-standard">Standard Pro ($24/yr)</a> · <a href="terms.html#refund" class="text-link">14-day refund</a></p>
-              </div>
             </article>
 
             <!-- TEAM -->
@@ -355,6 +313,10 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
                 </div>
                 <p class="pricing-subnote">Billed $78/active seat/yr · +2 free guest seats per paid seat</p>
               </div>
+              <div class="pricing-card-foot">
+                <a href="account.html?lang=en&amp;plan=team_annual#billing" class="btn btn-cobalt btn-block" data-checkout-cta="team">Start Team ($78/seat/yr)</a>
+                <p class="pricing-foot-note">For 2–50 engineer AI studios · <a href="#early-access" class="text-link" data-select-plan="team">Request Team Pilot / Invoice →</a></p>
+              </div>
               <hr class="pricing-divider" />
               <ul class="pricing-list">
                 <li><strong>Everything in Pro</strong>, plus <strong>10 GB / paid seat</strong> &amp; unlimited version history</li>
@@ -364,10 +326,6 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
                 <li><strong>Cross-member Face ID approvals</strong> (Tech Lead approves prod writes)</li>
                 <li><strong>Central audit log + Slack/Feishu/Webhook</strong> alerts &amp; multi-cloud CI sync</li>
               </ul>
-              <div class="pricing-card-foot">
-                <a href="account.html?lang=en&amp;plan=team_annual#billing" class="btn btn-cobalt btn-block" data-checkout-cta="team">Start Team ($78/seat/yr)</a>
-                <p class="pricing-foot-note">For 2–50 engineer AI studios · <a href="#early-access" class="text-link" data-select-plan="team">Request Team Pilot / Invoice →</a></p>
-              </div>
             </article>
 
             <!-- ENTERPRISE -->
@@ -384,6 +342,10 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
                 </div>
                 <p class="pricing-subnote">Annual contract or private VPC edge deployment</p>
               </div>
+              <div class="pricing-card-foot">
+                <a href="#early-access" class="btn btn-dark btn-block" data-select-plan="enterprise">Contact Engineering</a>
+                <p class="pricing-foot-note">Dedicated onboarding &amp; architecture review</p>
+              </div>
               <hr class="pricing-divider" />
               <ul class="pricing-list">
                 <li><strong>Self-Hosted VPC Edge Proxy</strong> (<code>veyl-proxy-edge</code> inside your AWS / private VPC)</li>
@@ -392,10 +354,6 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
                 <li><strong>SIEM &amp; OpenTelemetry</strong> compliance audit stream export</li>
                 <li><strong>Dedicated SLA (99.95%)</strong>, dual-approver policies &amp; priority engineering channel</li>
               </ul>
-              <div class="pricing-card-foot">
-                <a href="#early-access" class="btn btn-dark btn-block" data-select-plan="enterprise">Contact Engineering</a>
-                <p class="pricing-foot-note">Dedicated onboarding &amp; architecture review</p>
-              </div>
             </article>
           </div>
         </section>
@@ -712,7 +670,7 @@ Self-Host:    MIT / Apache-2.0 Unlimited Always</pre>
   </footer>
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-  <script src="i18n.js?v=13"></script>
-  <script src="app.js?v=11"></script>
+  <script src="i18n.js?v=14"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>
