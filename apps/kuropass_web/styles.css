@@ -2130,6 +2130,13 @@ body.portal-page .dot-err {
   margin-bottom: 12px;
 }
 
+.bill-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .portal-footer-links {
   display: flex;
   justify-content: center;

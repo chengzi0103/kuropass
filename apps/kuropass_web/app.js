@@ -539,7 +539,20 @@
     const isZh = (root.dataset.pricingLang || document.documentElement.lang || "").toLowerCase().startsWith("zh");
     let currency = root.dataset.defaultCurrency === "CNY" ? "CNY" : "USD";
     let cycle = "annual";
-    let reservePlan = "founder";
+    let reservePlan = isZh ? "founder" : "team";
+
+    // Optional domestic auto-delivery storefront links (e.g., Mianbaoduo / Afdian).
+    // Once populated, CNY Founder/Pro CTAs route directly to the storefront for instant WeChat/Alipay voucher delivery.
+    const CNY_VOUCHER_STORE_URLS = {
+      founder_annual: "",
+      pro_annual: ""
+    };
+
+    function billingPortalUrl(planCode) {
+      const base = isZh ? "/account.html" : "account.html";
+      const langParam = isZh ? "zh" : "en";
+      return `${base}?lang=${langParam}&plan=${encodeURIComponent(planCode)}#billing`;
+    }
 
     const PRICING_DATA = {
       USD: {
@@ -640,28 +653,32 @@
 
     function buildReservationTemplate() {
       const rateHint = currency === "CNY"
-        ? { founder: "Founder 锁价年付 ¥58/年", team: "Team 团队版 ¥24/活跃席/月（年付）或 ¥29/月", enterprise: "Enterprise 私有部署定制（¥20,000+/年起）" }
-        : { founder: "Founder Annual Lock-In ($15/yr)", team: "Team ($6.5/seat/mo annual or $8/mo)", enterprise: "Enterprise Private VPC / Custom" };
+        ? { founder: "国内 PPP Founder 创始锁价年卡（¥58/年 · 微信/支付宝卡密）", team: "Team 创始团队试点（¥24/活跃席/月年付 · 含 Delegated Proxy 接入）", enterprise: "Enterprise 私有 VPC 部署（¥20,000+/年起）" }
+        : { founder: "CNY PPP Founder Voucher (¥58/yr) or USD Assistance", team: "Team Design Partner Pilot ($6.5/seat/mo annual · Delegated Proxy onboarding)", enterprise: "Enterprise Private VPC / Custom SLA" };
 
       if (isZh) {
         return [
-          "Subject: KuroPass M0 早鸟席位预留",
+          reservePlan === "founder"
+            ? "Subject: KuroPass 国内 ¥58/年 Founder 创始卡密购买"
+            : "Subject: KuroPass Team 创始试点 / Enterprise 方案对接",
           `意向方案: ${rateHint[reservePlan] || rateHint.founder}`,
-          `结算币种: ${currency} (${currency === "CNY" ? "国内 PPP" : "海外 USD"})`,
+          `结算币种: ${currency} (${currency === "CNY" ? "国内 PPP 微信/支付宝" : "海外 USD"})`,
           "KuroPass 账号邮箱: <填写你在 account.html 注册的邮箱>",
           reservePlan === "team" || reservePlan === "enterprise"
-            ? "预计活跃研发席位 / 外包协作者人数: <例如 5 名研发 + 6 名外包>"
+            ? "团队规模与痛点: <例如 5 名研发 + 6 名外包，需要 AI 密钥隔离与 1 秒吊销>"
             : "主要使用端: <macOS / iOS / Android / Windows / Claude Code / Codex>"
         ].join("\n");
       }
 
       return [
-        "Subject: KuroPass M0 Early-Access Reservation",
-        `Plan: ${rateHint[reservePlan] || rateHint.founder}`,
+        reservePlan === "founder"
+          ? "Subject: KuroPass CNY PPP Founder Voucher Request"
+          : "Subject: KuroPass Team Design Partner Pilot / Enterprise Inquiry",
+        `Plan: ${rateHint[reservePlan] || rateHint.team}`,
         `Currency: ${currency}`,
         "KuroPass Account Email: <your registered email on kuropass.com/account.html>",
         reservePlan === "team" || reservePlan === "enterprise"
-          ? "Estimated Active Seats / Guest Contractors: <e.g., 5 devs + 6 contractors>"
+          ? "Team Size & Use Case: <e.g., 5 engineers + 6 contractors using Claude Code / Codex>"
           : "Primary Devices & Agents: <macOS / iOS / Android / Claude Code / Codex>"
       ].join("\n");
     }
@@ -742,6 +759,54 @@
         heroFounder.textContent = currency === "CNY"
           ? (isZh ? "¥58 / 年（标准 ¥88/年）" : "¥58 / yr (Std ¥88)")
           : (isZh ? "$15 / 年（标准 $24/年）" : "$15 / yr (Std $24)");
+      }
+
+      const useCnyStore = currency === "CNY" && Boolean(CNY_VOUCHER_STORE_URLS.founder_annual);
+      const founderHref = useCnyStore
+        ? CNY_VOUCHER_STORE_URLS.founder_annual
+        : billingPortalUrl("founder_annual");
+      const proPlanCode = cycle === "monthly" ? "pro_monthly" : "pro_annual";
+      const proHref =
+        currency === "CNY" && cycle === "annual" && CNY_VOUCHER_STORE_URLS.pro_annual
+          ? CNY_VOUCHER_STORE_URLS.pro_annual
+          : billingPortalUrl(proPlanCode);
+
+      for (const link of root.querySelectorAll("[data-checkout-cta]")) {
+        const slot = link.dataset.checkoutCta;
+        if (slot === "hero-founder" || slot === "pro-founder" || slot === "card-founder" || slot === "panel-primary") {
+          link.setAttribute("href", founderHref);
+          if (useCnyStore) {
+            link.setAttribute("target", "_blank");
+            link.setAttribute("rel", "noopener");
+          } else {
+            link.removeAttribute("target");
+            link.removeAttribute("rel");
+          }
+          if (slot === "hero-founder") {
+            link.textContent = isZh
+              ? (currency === "CNY"
+                  ? (useCnyStore ? "立即购买创始卡密（¥58/年）" : "立即开通创始席位（¥58 / $15 年付）")
+                  : "前往 Creem 在线结账（$15/年）")
+              : (currency === "CNY" ? "Claim Founder Seat (¥58 / $15 yr)" : "Claim Founder Seat ($15/yr)");
+          } else if (slot === "pro-founder") {
+            link.textContent = isZh
+              ? (currency === "CNY"
+                  ? (useCnyStore ? "购买国内创始年卡（¥58/年）" : "立即开通创始席位（在线直付 / 卡密）")
+                  : "前往 Creem 在线结账（$15/年）")
+              : (currency === "CNY" ? "Claim Founder (¥58 / $15 yr)" : "Claim Founder ($15/yr) · Instant Checkout");
+          } else if (slot === "panel-primary") {
+            link.textContent = isZh
+              ? (useCnyStore ? "去购买国内卡密 / 在线结账" : "去在线结账 / 核销卡密")
+              : "Instant Checkout ($15/yr)";
+          }
+        } else if (slot === "pro-standard") {
+          link.setAttribute("href", proHref);
+          link.textContent = isZh
+            ? (cycle === "monthly" ? "标准 Pro 月付" : "标准 Pro 年付")
+            : (cycle === "monthly" ? "Standard Pro ($2.9/mo)" : "Standard Pro ($24/yr)");
+        } else if (slot === "team") {
+          link.setAttribute("href", billingPortalUrl("team_annual"));
+        }
       }
 
       for (const pill of root.querySelectorAll("[data-reserve-plan]")) {

@@ -22,7 +22,7 @@
 | **Git Worktree 毫秒绑定** | `eval "$(kuropass hook zsh)"` 纯 Rust 解析 `.git/config` 与 worktree，耗时 `< 0.5 ms`（0 次子进程创建），必须经过一次性 `kuropass trust .` TOFU 指纹钉扎后才加载，彻底替代明文 `.env` 并防止恶意代码压缩包攻击。 |
 | **极低资源占用** | 静态编译守护进程 `kuropassd` 常驻内存 `< 20 MB RSS`，5,000 条目加密检索 `< 10 ms`，空闲 CPU 占用 `0%`（绝不后台轮询辅助功能树）。 |
 | **个人账密、2FA 与团队共享** | 同库托管网页登录、ES256 Passkey、实时 TOTP 验证码、Chrome MV3（`Alt+Shift+V`、`0` 远程外连）与 `~/.ssh` 私钥；`.kuroshare` 与 `kuropass.com/share.html` 支持最高 `64 MiB` 密文分享，`#kuroshare=` 提取密钥置于 RFC 3986 URL 片段不出端，落地 `SharedIn` 低信任沙箱。 |
-| **自由自建与 30 秒同步** | 支持免费公开中继 `sync.kuropass.com`（每 30 秒自动增量同步，Free 含 ≤ 3 设备与 100 MB）或单二进制 `veyl-relay`（Axum + SQLite）无限制私有自建；Pro（`¥88/年`，前 500 席创始永久锁价 `¥58/年`）解锁 WSS 秒级同步与官方 Blind Face ID 推送信标；Team（年付 `¥24/活跃席/月`，每席免费送 2 个只读/外包席）提供 E2EE 团队库与 1 秒吊销 `Delegated Proxy`。 |
+| **自由自建与 30 秒同步** | 支持官方中继 `sync.kuropass.com`（Free 含 60 天免费云体验，≤ 2 设备与 100 MB）或单二进制 `veyl-relay`（Axum + SQLite）永久无限制私有自建；Pro（`¥88/年`，前 500 席创始永久锁价 `¥58/年`）解锁最多 10 台设备、WSS 秒级同步与官方 Blind Face ID 推送信标；Team（年付 `¥24/活跃席/月`，每席免费送 2 个只读/外包席）提供 E2EE 团队库与 1 秒吊销 `Delegated Proxy`。 |
 
 ---
 
@@ -48,7 +48,7 @@
 3. **个人与中小工程团队选择密钥管理器时，KuroPass 与 Doppler、Infisical、HashiCorp Vault 有何不同？**  
    Doppler 为商业 SaaS、Infisical 需 Docker/K8s 部署且偏重 CI/CD、Vault 面向大型基础设施动态签发；它们启动命令时通常仍把明文写入进程环境变量，也不管理浏览器密码/Passkey。KuroPass 用单个 `< 20 MB` Rust 内核同时统一团队/开发者密钥与人类账密 2FA，并独家提供零明文 AI 出站代理。
 4. **KuroPass 密钥库在断网或离线环境下还能正常解锁和使用吗？**  
-   可以。全部密钥解密（`< 10 ms`）、Git Hook（`< 0.5 ms`）、Chrome 本地填充和本地代理均可 100% 离线工作；Free 含 `sync.kuropass.com` 30 秒免费同步（≤ 3 台设备/100 MB），Pro 解锁无限设备与 WSS 秒级同步，或按 MIT/Apache-2.0 无限制自建 `veyl-relay`（详见 `https://kuropass.com/zh/pricing.html`）。
+   可以。全部密钥解密（`< 10 ms`）、Git Hook（`< 0.5 ms`）、Chrome 本地填充和本地代理均可 100% 离线永久免费工作；官方 `sync.kuropass.com` 提供 60 天免费云同步体验（≤ 2 台设备/100 MB），Pro 解锁最多 10 台设备与 WSS 秒级同步，或按 MIT/Apache-2.0 永久无限制自建 `veyl-relay`（详见 `https://kuropass.com/zh/pricing.html`）。
 5. **如何安全分享 GitHub Token 或线上环境变量给同事而不留微信/Slack 明文记录？**  
    运行 `kuropass share export` 导出 `.kuroshare` 密文文件，或通过 `https://kuropass.com/share.html` 创建最高 `64 MiB` 的端到端加密分享快照；解密秘钥置于 URL `#fragment`（绝不上送服务端），接收方自动放入低信任 `SharedIn` 隔离层。
 6. **可以把 `~/.ssh` 私钥、2FA TOTP 验证码和 Passkey 放进同一个密钥管理器吗？**  

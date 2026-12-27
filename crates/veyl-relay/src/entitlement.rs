@@ -4,9 +4,10 @@ use serde::{Deserialize, Serialize};
 use veyl_crypto::{sign_ed25519, verify_ed25519, SecretBytes32};
 
 use crate::policy::{
-    RelayQuotaLimits, FREE_MAX_DEVICES, FREE_MAX_SHARE_PAYLOAD_B64_BYTES, FREE_MAX_SHARE_TTL_SEC,
-    FREE_MAX_STORAGE_BYTES, FULL_MAX_SHARE_TTL_SEC, FULL_SHARE_PAYLOAD_B64_BYTES,
-    PRO_MAX_STORAGE_BYTES, TEAM_MAX_STORAGE_BYTES,
+    RelayQuotaLimits, FREE_MAX_DEVICES, FREE_MAX_DEVICE_REVOKES_PER_WINDOW,
+    FREE_MAX_SHARE_PAYLOAD_B64_BYTES, FREE_MAX_SHARE_TTL_SEC, FREE_MAX_STORAGE_BYTES,
+    FULL_MAX_SHARE_TTL_SEC, FULL_SHARE_PAYLOAD_B64_BYTES, PRO_MAX_DEVICES, PRO_MAX_STORAGE_BYTES,
+    TEAM_MAX_STORAGE_BYTES,
 };
 
 pub const ENTITLEMENT_SCHEMA_V1: &str = "kuropass.entitlement.v1";
@@ -37,6 +38,10 @@ impl EntitlementTier {
     }
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EntitlementQuotas {
     pub max_devices: Option<u32>,
@@ -47,6 +52,8 @@ pub struct EntitlementQuotas {
     pub wss_enabled: bool,
     pub push_enabled: bool,
     pub delegated_proxy_monthly_reqs: u64,
+    #[serde(default = "default_true")]
+    pub cloud_write_allowed: bool,
 }
 
 impl EntitlementQuotas {
@@ -60,12 +67,13 @@ impl EntitlementQuotas {
             wss_enabled: false,
             push_enabled: false,
             delegated_proxy_monthly_reqs: 0,
+            cloud_write_allowed: true,
         }
     }
 
     pub fn pro() -> Self {
         Self {
-            max_devices: None,
+            max_devices: Some(PRO_MAX_DEVICES),
             max_storage_bytes: Some(PRO_MAX_STORAGE_BYTES),
             max_share_bytes: FULL_SHARE_PAYLOAD_B64_BYTES,
             share_max_ttl_sec: FULL_MAX_SHARE_TTL_SEC,
@@ -73,6 +81,7 @@ impl EntitlementQuotas {
             wss_enabled: true,
             push_enabled: true,
             delegated_proxy_monthly_reqs: 0,
+            cloud_write_allowed: true,
         }
     }
 
@@ -86,6 +95,7 @@ impl EntitlementQuotas {
             wss_enabled: true,
             push_enabled: true,
             delegated_proxy_monthly_reqs: 100_000,
+            cloud_write_allowed: true,
         }
     }
 
@@ -99,6 +109,7 @@ impl EntitlementQuotas {
             wss_enabled: false,
             push_enabled: false,
             delegated_proxy_monthly_reqs: 0,
+            cloud_write_allowed: true,
         }
     }
 
@@ -107,9 +118,18 @@ impl EntitlementQuotas {
             EntitlementTier::Free => crate::policy::FREE_MAX_SHARE_CLAIMS,
             _ => crate::policy::FULL_MAX_SHARE_CLAIMS,
         };
+        let max_device_revokes_per_30d = match tier {
+            EntitlementTier::Free => Some(FREE_MAX_DEVICE_REVOKES_PER_WINDOW),
+            _ => None,
+        };
+        let require_device_revoke_otp = !matches!(tier, EntitlementTier::SelfHosted);
         RelayQuotaLimits {
             tier_label: tier.as_str().to_string(),
             max_devices: self.max_devices,
+            max_device_revokes_per_30d,
+            require_device_revoke_otp,
+            cloud_write_allowed: self.cloud_write_allowed,
+            trial_expires_at: None,
             max_storage_bytes: self.max_storage_bytes,
             max_share_payload_bytes: self.max_share_bytes,
             max_share_ttl_sec: self.share_max_ttl_sec,

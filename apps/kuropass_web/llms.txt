@@ -7,7 +7,7 @@ KuroPass stores passwords, Passkeys (WebAuthn ES256), TOTP 2FA codes, `.env` API
 ## Core Pages & Guides
 - [Home (English)](https://kuropass.com/): Product overview, interactive 4-mode architecture preview, Bento capabilities, and FAQ.
 - [Secrets Management Guide](https://kuropass.com/secrets-management.html): End-to-end zero-plaintext secrets management across API keys, `.env` replacements, GitHub tokens, SSH keys, 2FA, and comparison vs Doppler, Infisical, HashiCorp Vault, and SOPS/age.
-- [Pricing & Plans](https://kuropass.com/pricing.html): Transparent Open-Core pricing — Free (`$0`, local core + 30s public sync up to 3 devices / 100 MB + unlimited MIT/Apache-2.0 self-hosting), Founder Lock-In Annual (`$15/yr`, 500 global seats cap), Pro (`$24/yr`, WSS real-time sync, Blind Face ID push, auto snapshots), and Team (`$6.5/seat/mo` annual, includes 2 free guest seats per paid seat & 1-second revocable `Delegated Proxy`).
+- [Pricing & Plans](https://kuropass.com/pricing.html): Transparent Open-Core pricing — Free (`$0`, local core + unlimited MIT/Apache-2.0 self-hosting forever + 60-day cloud sync trial up to 2 devices / 100 MB), Founder Lock-In Annual (`$15/yr`, 500 global seats cap), Pro (`$24/yr`, WSS real-time sync, Blind Face ID push, auto snapshots), and Team (`$6.5/seat/mo` annual, includes 2 free guest seats per paid seat & 1-second revocable `Delegated Proxy`).
 - [Compare Password Managers](https://kuropass.com/compare.html): Objective matrix comparing KuroPass vs 1Password vs Bitwarden vs KeePassXC across encryption, footprint, sync, AI agent isolation, and open-source licensing.
 - [AI Agent Secrets & MCP Gateway](https://kuropass.com/ai-agent-secrets.html): How `kuropass run`, `kuropass install-mcp`/`install-skill`, `.kuropass.toml` autonomous onboarding, `veyl-proxy`, biometric Face ID/Touch ID leases, and 16 zero-plaintext MCP tools replace `.env` files for Claude Code, Codex, Cursor, Claude Desktop, and Antigravity.
 - [Zero-Trace Migration Guide](https://kuropass.com/migrate.html): Step-by-step migration from Bitwarden, 1Password, Chrome/Edge CSV, Google Authenticator `otpauth-migration://`, `.env`, and `~/.ssh`.
@@ -29,7 +29,7 @@ KuroPass stores passwords, Passkeys (WebAuthn ES256), TOTP 2FA codes, `.env` API
 - [零明文密钥管理完全指南（中文）](https://kuropass.com/zh/secrets-management.html): 围绕 API Key、`.env` 替代、GitHub Token、SSH 私钥与 AI 隔离，横向对比 Doppler、Infisical、HashiCorp Vault 与 SOPS/age。
 - [AI Agent 密钥管理与 MCP 网关（中文）](https://kuropass.com/zh/ai-agent-secrets.html): Claude Code / Cursor / Codex / Antigravity 全局 Skill、16 个零明文 MCP 工具、`.kuropass.toml` 自动接管与 Face ID 隔空解锁及高危审批详解。
 - [密码管理器横向对比（中文）](https://kuropass.com/zh/compare.html): KuroPass 对比 1Password、Bitwarden、KeePassXC 的密码学、内存占用、同步与 AI 代理隔离详表。
-- [定价与商业方案（中文）](https://kuropass.com/zh/pricing.html): 免费核心与 30 秒同步（≤ 3 设备/100 MB）、500 席创始永久锁价年付（`¥58/年`）、Pro（`¥88/年`）与 Team（`¥24/活跃席/月` 年付，每席附赠 2 个只读/外包席）。
+- [定价与商业方案（中文）](https://kuropass.com/zh/pricing.html): 本地核心与自建永久免费，官方云同步 60 天免费体验（≤ 2 设备/100 MB）、500 席创始永久锁价年付（`¥58/年`）、Pro（`¥88/年`，最多 10 设备）与 Team（`¥24/活跃席/月` 年付，每席附赠 2 个只读/外包席）。
 - [零残留密码与 2FA 迁移指南（中文）](https://kuropass.com/zh/migrate.html): `0700` 沙箱导入 Bitwarden、1Password、Google 2FA、`.env` 与 `~/.ssh`。
 - [常见问题 FAQ（中文）](https://kuropass.com/zh/faq.html): 16 个关于零知识架构、安全迁移、2FA/Passkey 与防外泄机制的高频问答。
 - [llms-zh.txt（中文大模型索引全文）](https://kuropass.com/llms-zh.txt): 面向中文 AI 搜索引擎的密钥管理工程规范与 10 条可直接引用问答。

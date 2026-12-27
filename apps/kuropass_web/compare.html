@@ -105,7 +105,7 @@
             "name": "What happens to my data if I stop paying or want to move off sync.kuropass.com?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "All 9 Rust crates, clients, and kuropass-relay are dual-licensed under MIT OR Apache-2.0. Self-hosting via Docker or the single Rust binary has zero artificial limits or license checks. On managed cloud plans, KuroPass enforces Fail-Open sovereignty: expired accounts never lock local decryption, AutoFill, local AI proxy, or exports—cloud sync simply reverts to Free quotas (30s polling, up to 3 devices, 100 MB)."
+              "text": "All 9 Rust crates, clients, and kuropass-relay are dual-licensed under MIT OR Apache-2.0. Self-hosting via Docker or the single Rust binary has zero artificial limits or license checks. On managed cloud plans, KuroPass enforces Fail-Open sovereignty: expired accounts never lock local decryption, AutoFill, local AI proxy, or exports—cloud sync simply reverts to Free quotas (30s polling, up to 2 devices, 100 MB)."
             }
           }
         ]
@@ -668,7 +668,7 @@ OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1</code>
                       <span class="compare-step-dot" aria-hidden="true"></span>
                       <div class="compare-step-body">
                         <span class="compare-step-title">Single-binary MIT/Apache-2.0 relay</span>
-                        <p class="compare-step-desc">Use free 30s public sync on <code>sync.kuropass.com</code> (≤ 3 devices / 100 MB), Pro WSS, or self-host <code>kuropass-relay</code> with Docker and zero license checks or artificial limits.</p>
+                        <p class="compare-step-desc">Use free 30s public sync on <code>sync.kuropass.com</code> (≤ 2 devices / 100 MB), Pro WSS, or self-host <code>kuropass-relay</code> with Docker and zero license checks or artificial limits.</p>
                       </div>
                     </li>
                     <li class="compare-step">
@@ -1174,7 +1174,7 @@ OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1</code>
                   <td>Sync Architecture &amp; Self-Hosting</td>
                   <td class="compare-col-kuro">
                     <span class="verdict-chip verdict-ok">Free 30s + Single Binary</span>
-                    <span class="cell-detail">Self-hosted: single-binary SQLite 3 (<code>kuropass-relay</code>, user-managed backup). Managed <code>sync.kuropass.com</code>: 6h WAL backups, AES-256 key bundle, weekly bare-metal restore drills (≤3 devices/100 MB Free; Pro WSS).</span>
+                    <span class="cell-detail">Self-hosted: single-binary SQLite 3 (<code>kuropass-relay</code>, user-managed backup). Managed <code>sync.kuropass.com</code>: 6h WAL backups, AES-256 key bundle, weekly bare-metal restore drills (≤2 devices/100 MB Free; Pro WSS).</span>
                   </td>
                   <td>
                     <span class="verdict-chip verdict-bad">Cloud Only</span>
@@ -1392,7 +1392,7 @@ OPENAI_API_KEY=veyl_ph_8rN2kP9xM4vL7qW1</code>
             <details class="faq-item">
               <summary>What happens to my data if I stop paying or want to move off sync.kuropass.com?</summary>
               <div class="faq-answer">
-                <p>All 9 Rust crates, clients, and <code>kuropass-relay</code> are dual-licensed under MIT OR Apache-2.0. Self-hosting via Docker or the single Rust binary has zero artificial limits or license checks. On managed cloud plans, KuroPass enforces Fail-Open sovereignty: expired accounts never lock local decryption, AutoFill, local AI proxy, or exports — cloud sync simply reverts to Free quotas (30s polling, up to 3 devices, 100 MB).</p>
+                <p>All 9 Rust crates, clients, and <code>kuropass-relay</code> are dual-licensed under MIT OR Apache-2.0. Self-hosting via Docker or the single Rust binary has zero artificial limits or license checks. On managed cloud plans, KuroPass enforces Fail-Open sovereignty: expired accounts never lock local decryption, AutoFill, local AI proxy, or exports — cloud sync simply reverts to Free quotas (30s polling, up to 2 devices, 100 MB).</p>
               </div>
             </details>
           </div>

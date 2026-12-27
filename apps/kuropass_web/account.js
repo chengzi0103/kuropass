@@ -3,6 +3,171 @@
   const el = (id) => document.getElementById(id);
 
   const toastEl = el("toast");
+  const urlParams = new URLSearchParams(window.location.search);
+
+  function resolveInitialLang() {
+    const q = (urlParams.get("lang") || "").trim().toLowerCase();
+    if (q === "en" || q === "zh") return q;
+    const saved = (() => {
+      try {
+        return localStorage.getItem("kuropass_portal_lang") || "";
+      } catch {
+        return "";
+      }
+    })();
+    if (saved === "en" || saved === "zh") return saved;
+    return (navigator.language || "zh").toLowerCase().startsWith("zh") ? "zh" : "en";
+  }
+
+  let portalLang = resolveInitialLang();
+  const isEn = () => portalLang === "en";
+
+  function applyPortalLanguage() {
+    const en = isEn();
+    document.documentElement.lang = en ? "en" : "zh-CN";
+    document.title = en
+      ? "KuroPass — Zero-Knowledge Account & Billing Portal"
+      : "KuroPass — 零知识账号注册与主密码管理";
+
+    const setText = (id, zhText, enText) => {
+      const node = el(id);
+      if (node) node.textContent = en ? enText : zhText;
+    };
+    const setAttr = (id, attr, zhVal, enVal) => {
+      const node = el(id);
+      if (node) node.setAttribute(attr, en ? enVal : zhVal);
+    };
+
+    setText("portalLangBtn", "EN", "中文");
+    setText("portalHomeBtn", "返回首页", "Home");
+    setAttr("portalHomeBtn", "href", "/zh/", "/");
+    setText("navPricingLink", "定价与方案", "Pricing");
+    setAttr("navPricingLink", "href", "/zh/pricing.html", "/pricing.html");
+    setText("navDownloadsLink", "客户端下载", "Downloads");
+    setText("navSyncLink", "云端同步", "Sync");
+    setText("navAccountLink", "账号与密码", "Account & Billing");
+    setText("portalTitle", "零知识账号注册与主密码管理", "Zero-Knowledge Account & Billing Portal");
+    const subEl = el("portalSubtitle");
+    if (subEl) {
+      subEl.textContent = en
+        ? "Argon2id + HKDF key derivation and XChaCha20-Poly1305 wrapping run strictly in your browser. Servers only store ciphertext and salted auth hashes—never your master password."
+        : "所有 Argon2id + HKDF 密钥派生与 XChaCha20-Poly1305 密钥信封均在浏览器本地完成；服务端仅存储密文与加盐哈希，绝不触碰主密码。";
+    }
+    setText("probeRelayBtn", "检测节点", "Check Relay");
+    setText("tabRegister", "注册新账号", "Register");
+    setText("tabRotate", "修改主密码", "Change Password");
+    setText("tabReset", "忘记密码 / 重置", "Reset Account");
+    setText("tabBilling", "套餐与兑换码", "Billing & Vouchers");
+
+    setText("regEmailLabel", "账户邮箱", "Account Email");
+    setText("regOtpLabel", "邮箱 6 位安全验证码", "6-Digit Email Verification Code");
+    setText("regSendCodeBtn", "获取验证码", "Send Code");
+    setText("regPasswordLabel", "主密码 (Master Password，至少 8 位且强度 ≥ 一般)", "Master Password (min 8 chars, fair strength or higher)");
+    setAttr("regPassword", "placeholder", "输入高强度主密码或随机词组", "Enter a strong master password or passphrase");
+    setText("regTogglePwBtn", "显示", "Show");
+    setText("regGenPwBtn", "随机强密", "Generate");
+    setText("regConfirmLabel", "确认主密码", "Confirm Master Password");
+    setAttr("regConfirm", "placeholder", "再次输入主密码", "Re-enter master password");
+    setText("regSubmitBtn", "生成零知识密钥并完成注册", "Generate Zero-Knowledge Keys & Register");
+    setText("gotoBillingBtn", "去核销兑换码 / 查看套餐", "Continue to Billing & Checkout");
+    setText("gotoRotateBtn", "去修改主密码", "Change Master Password");
+
+    setText("billLogoutBtn", "退出验证状态", "Sign Out");
+    setText("billEmailLabel", "账户邮箱", "Account Email");
+    setText(
+      "billPasswordLabel",
+      "主密码 (仅在浏览器本地派生认证密钥，绝不上传明文)",
+      "Master Password (derived locally in browser; never sent in plaintext)",
+    );
+    setAttr("billPassword", "placeholder", "输入主密码以验证身份", "Enter your master password to authenticate");
+    setText("billAuthBtn", "验证身份并加载套餐与设备", "Authenticate & Load Plan / Devices");
+    setText("billGotoRegisterBtn", "30 秒免费注册 →", "Create free account in 30s →");
+    const newAccHint = el("billNewAccountHint");
+    const regJumpBtn = el("billGotoRegisterBtn");
+    if (newAccHint && regJumpBtn && newAccHint.firstChild) {
+      newAccHint.firstChild.textContent = en ? "New to KuroPass? " : "还没有 KuroPass 账号？";
+    }
+
+    setText("billCheckoutHeading", "海外 USD 官方网页结账 (Merchant of Record)", "Instant Online Checkout (USD · Card / Apple Pay)");
+    setText("billRefundLink", "14 天无理由全额退款", "14-day full refund");
+    setText("billCheckoutPlanLabel", "选择海外订阅方案 (USD)", "Select Plan (USD)");
+    setText("billCheckoutProviderLabel", "MoR 收款通道", "Checkout Provider");
+    setText("billCheckoutBtn", "前往海外官方结账 (USD)", "Proceed to Secure Checkout (USD)");
+    const planSelect = el("billCheckoutPlan");
+    if (planSelect) {
+      const optMap = en
+        ? {
+            founder_annual: "Founder Lock-In Annual ($15/yr · 500 global seats)",
+            pro_annual: "Pro Standard Annual ($24/yr)",
+            pro_monthly: "Pro Monthly ($2.9/mo)",
+            team_annual: "Team Annual ($78/seat/yr · +2 free guest seats)",
+            team_monthly: "Team Monthly ($8/seat/mo · +2 free guest seats)",
+          }
+        : {
+            founder_annual: "Founder 创始锁价年付 ($15/yr · 全球 500 席)",
+            pro_annual: "Pro 专业版年付 ($24/yr)",
+            pro_monthly: "Pro 专业版月付 ($2.9/mo)",
+            team_annual: "Team 团队版年付 ($78/seat/yr · 含2免费席)",
+            team_monthly: "Team 团队版月付 ($8/seat/mo · 含2免费席)",
+          };
+      for (const opt of planSelect.options) {
+        if (optMap[opt.value]) opt.textContent = optMap[opt.value];
+      }
+    }
+    setText("billSeatQtyLabel", "Team 付费活跃席位数 (1–500)", "Paid Team Seats (1–500)");
+    setText(
+      "billSeatQtyHint",
+      "每 1 个付费活跃席位免费附赠 2 个只读或外包代理席位。",
+      "Each paid active seat includes 2 free Viewer / Delegated-Only guest seats.",
+    );
+
+    setText("billRedeemHeading", "M0 / 兑换码核销 (面包多 / 爱发电 / 内部卡密)", "Redeem Voucher Code (CNY PPP / Partner Codes)");
+    setText("billRedeemHelpLink", "获取兑换码说明", "How vouchers work");
+    setAttr("billRedeemHelpLink", "href", "/zh/pricing.html#early-access", "/pricing.html#early-access");
+    setText("billRedeemLabel", "兑换码 (格式：KP-M0-XXXX-XXXX-XXXX)", "Voucher Code (format: KP-M0-XXXX-XXXX-XXXX)");
+    setText("billRedeemBtn", "核销兑换码", "Redeem Code");
+
+    setText("billStatusHeading", "当前权益与离线护照状态", "Current Entitlement & Offline Passport");
+    setText("billPortalBtn", "管理订阅 / 发票", "Manage Subscription / Invoices");
+    setText("billRefreshBtn", "刷新权益", "Refresh");
+    setText("billStatTierK", "当前套餐等级", "Plan Tier");
+    setText("billStatExpiryK", "到期与 7 天宽限", "Expires (+7d Grace)");
+    setText("billStatDevicesK", "已同步设备配额", "Registered Devices");
+    setText("billStatStorageK", "云端密文已用空间", "Encrypted Storage");
+    setText("billDevicesHeading", "已绑定同步设备", "Registered Sync Devices");
+    setText(
+      "billRevokeOtpLabel",
+      "解绑 / 更换设备安全验证码（6 位邮箱 OTP）",
+      "Device Unbind Verification Code (6-Digit Email OTP)",
+    );
+    setAttr(
+      "billRevokeOtp",
+      "placeholder",
+      "输入邮箱收到的 6 位验证码后点击下方解绑",
+      "Enter the 6-digit email code before unbinding a device",
+    );
+    if (!revokeCodeTimer) {
+      setText("billRevokeSendCodeBtn", "获取解绑验证码", "Send Unbind Code");
+    }
+
+    updateReturnBannerText();
+    updateSeatQtyVisibility();
+    updateCheckoutAvailabilityHint();
+    updateRevokeQuotaText();
+  }
+
+  el("portalLangBtn")?.addEventListener("click", () => {
+    portalLang = isEn() ? "zh" : "en";
+    try {
+      localStorage.setItem("kuropass_portal_lang", portalLang);
+    } catch {}
+    applyPortalLanguage();
+  });
+
+  el("billGotoRegisterBtn")?.addEventListener("click", () => {
+    activateTab("register");
+    el("regEmail")?.focus();
+  });
   const menuToggleBtn = el("menuToggleBtn");
   const mobileDrawer = el("mobileDrawer");
   if (menuToggleBtn && mobileDrawer) {
@@ -173,12 +338,64 @@
     }
   }
 
+  function updateSeatQtyVisibility() {
+    const planCode = el("billCheckoutPlan")?.value || "";
+    const row = el("billSeatQtyRow");
+    if (row) {
+      row.classList.toggle("hidden", !planCode.startsWith("team_"));
+    }
+  }
+
+  function updateReturnBannerText() {
+    const banner = el("billReturnBanner");
+    if (!banner) return;
+    const params = new URLSearchParams(window.location.search);
+    const state = (params.get("checkout") || "").trim().toLowerCase();
+    if (state !== "success") {
+      banner.classList.add("hidden");
+      return;
+    }
+    banner.textContent = isEn()
+      ? "Payment completed! Webhook activation usually finishes within a few seconds. Authenticate below with your master password to view your updated plan & offline passport."
+      : "支付已完成！Webhook 通常在数秒内自动激活权益。请在下方输入主密码验证身份，查看已生效的新套餐与离线护照。";
+    banner.classList.remove("hidden");
+  }
+
   function resolveTabFromUrl() {
     const hash = window.location.hash.replace(/^#/, "").trim().toLowerCase();
-    const param = new URLSearchParams(window.location.search).get("tab")?.trim().toLowerCase() || "";
+    const params = new URLSearchParams(window.location.search);
+    const param = params.get("tab")?.trim().toLowerCase() || "";
+    const planParam = params.get("plan")?.trim().toLowerCase() || "";
+    const checkoutParam = params.get("checkout")?.trim().toLowerCase() || "";
+    const seatsParam = parseInt(params.get("seats") || "", 10);
+    const planSelect = el("billCheckoutPlan");
+    if (planParam && planSelect) {
+      const valid = Array.from(planSelect.options).some((opt) => opt.value === planParam);
+      if (valid) planSelect.value = planParam;
+    }
+    const seatInput = el("billSeatQty");
+    if (seatInput && Number.isFinite(seatsParam) && seatsParam >= 1 && seatsParam <= 500) {
+      seatInput.value = String(seatsParam);
+    }
+    updateSeatQtyVisibility();
+    updateReturnBannerText();
+    if (checkoutParam === "success") {
+      try {
+        const lastEmail = sessionStorage.getItem("kuropass_last_checkout_email") || "";
+        if (lastEmail && el("billEmail") && !el("billEmail").value) {
+          el("billEmail").value = lastEmail;
+        }
+      } catch {}
+    }
     const target = tabs.find((t) => t.name === hash || t.name === param);
-    if (target) activateTab(target.name);
+    if (target) {
+      activateTab(target.name);
+    } else if (planParam || checkoutParam === "success") {
+      activateTab("billing");
+    }
   }
+
+  el("billCheckoutPlan")?.addEventListener("change", updateSeatQtyVisibility);
 
   for (const t of tabs) {
     t.btn?.addEventListener("click", () => activateTab(t.name));
@@ -704,6 +921,31 @@
 
   // Tab 4: Billing, Entitlements, Device Revocation, Redeem & Checkout
   let billingSession = null; // In-memory only; cleared on tab logout or relay change
+  let billingDevicePolicy = {
+    requireOtp: false,
+    revokesUsed30d: 0,
+    maxRevokes30d: null,
+  };
+  let revokeCodeTimer = null;
+
+  function updateRevokeQuotaText() {
+    const meta = el("billRevokeQuotaMeta");
+    if (!meta) return;
+    if (billingDevicePolicy.maxRevokes30d != null) {
+      meta.textContent = isEn()
+        ? `Free tier replacement quota: ${billingDevicePolicy.revokesUsed30d} / ${billingDevicePolicy.maxRevokes30d} device revocations used in the last 30 days (email OTP + alert required).`
+        : `Free 免费版 30 天换绑额度：已使用 ${billingDevicePolicy.revokesUsed30d} / ${billingDevicePolicy.maxRevokes30d} 次（解绑需邮箱 6 位 OTP 验证并发送安全提醒）。`;
+      meta.classList.remove("hidden");
+    } else if (billingDevicePolicy.requireOtp) {
+      meta.textContent = isEn()
+        ? "Unlimited device replacements on your plan (6-digit email OTP + security alert enabled)."
+        : "当前套餐不限 30 天换绑次数（解绑需邮箱 6 位 OTP 验证并发送安全提醒）。";
+      meta.classList.remove("hidden");
+    } else {
+      meta.textContent = "";
+      meta.classList.add("hidden");
+    }
+  }
 
   function formatBytes(bytes) {
     const n = Number(bytes || 0);
@@ -744,11 +986,15 @@
     const providerSelect = el("billCheckoutProvider");
     if (!hint) return;
     if (!relayHealth.online) {
-      hint.textContent = "请先确认上方同步节点在线；也可连接官方 sync.kuropass.com 查看套餐并核销 M0 兑换码。";
+      hint.textContent = isEn()
+        ? "Checking sync relay connectivity; connect to sync.kuropass.com for instant USD checkout or voucher redemption."
+        : "请先确认上方同步节点在线；也可连接官方 sync.kuropass.com 查看套餐并核销 M0 兑换码。";
       return;
     }
     if (!relayHealth.cloudEdition) {
-      hint.textContent = "当前连接为开源自建 veyl-relay 节点（无设备与容量限制），无需付费即可使用全部本地及同步能力。";
+      hint.textContent = isEn()
+        ? "Connected to an open-source self-hosted veyl-relay node (unlimited devices & storage—no paid plan required)."
+        : "当前连接为开源自建 veyl-relay 节点（无设备与容量限制），无需付费即可使用全部本地及同步能力。";
       return;
     }
     const providers = relayHealth.checkoutProviders || [];
@@ -771,21 +1017,38 @@
       }
     }
     if (providers.length === 0) {
-      hint.textContent = "当前云节点未启用在线 MoR 卡通道；个人冷启动请使用上方「M0 兑换码核销」即时激活。";
+      hint.textContent = isEn()
+        ? "Online card checkout is not configured on this relay; redeem a KP-M0 voucher code below to activate immediately."
+        : "当前云节点未启用在线 MoR 卡通道；个人冷启动请使用下方「M0 兑换码核销」即时激活。";
     } else {
-      const methods = providers.map((p) => String(p).toLowerCase()).includes("paddle")
-        ? "信用卡 / Apple Pay / PayPal"
-        : "信用卡 / Apple Pay";
-      hint.textContent = `当前节点已就绪 MoR 收款通道：${providers.map((p) => String(p).toUpperCase()).join(" / ")} · 支持 ${methods} 与 14 天全额退款。`;
+      const hasPaddle = providers.map((p) => String(p).toLowerCase()).includes("paddle");
+      const methods = isEn()
+        ? (hasPaddle ? "Card / Apple Pay / PayPal" : "Card / Apple Pay")
+        : (hasPaddle ? "信用卡 / Apple Pay / PayPal" : "信用卡 / Apple Pay");
+      const seatsNote =
+        relayHealth.founderSeatsRemaining !== null
+          ? (isEn()
+              ? ` · ${relayHealth.founderSeatsRemaining}/500 Founder seats left`
+              : ` · 创始余 ${relayHealth.founderSeatsRemaining}/500 席`)
+          : "";
+      hint.textContent = isEn()
+        ? `Live checkout provider: ${providers.map((p) => String(p).toUpperCase()).join(" / ")} (${methods}) · Instant activation + 14-day full refund${seatsNote}.`
+        : `当前节点已就绪 MoR 收款通道：${providers.map((p) => String(p).toUpperCase()).join(" / ")}（${methods}）· 支付即刻激活，支持 14 天全额退款${seatsNote}。`;
     }
   }
 
   function clearBillingSession() {
     billingSession = null;
+    billingDevicePolicy = { requireOtp: false, revokesUsed30d: 0, maxRevokes30d: null };
     el("billSessionBanner")?.classList.add("hidden");
     el("billAuthForm")?.classList.remove("hidden");
     el("billStatusCard")?.classList.add("hidden");
     el("billDevicesCard")?.classList.add("hidden");
+    el("billRevokeOtpBox")?.classList.add("hidden");
+    el("billPortalBtn")?.classList.add("hidden");
+    showMsg(el("billPortalError"), "");
+    showMsg(el("billRevokeCodeHint"), "");
+    showMsg(el("billRevokeError"), "");
   }
 
   function billingAuthHeaders() {
@@ -866,25 +1129,56 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "btn btn-ghost btn-sm";
-      btn.textContent = "解绑设备";
+      btn.textContent = isEn() ? "Unbind Device" : "解绑设备";
       btn.addEventListener("click", async () => {
+        const revErr = el("billRevokeError");
+        showMsg(revErr, "");
+        let verificationCode = null;
+        if (billingDevicePolicy.requireOtp) {
+          const rawCode = (el("billRevokeOtp")?.value || "").replace(/\D/g, "").trim();
+          if (rawCode.length !== 6) {
+            showMsg(
+              revErr,
+              isEn()
+                ? "Click 'Send Unbind Code' and enter the 6-digit email OTP first."
+                : "请先点击「获取解绑验证码」并输入邮箱收到的 6 位验证码。",
+            );
+            el("billRevokeOtp")?.focus();
+            return;
+          }
+          verificationCode = rawCode;
+        }
         btn.disabled = true;
-        btn.textContent = "解绑中…";
+        btn.textContent = isEn() ? "Unbinding…" : "解绑中…";
         try {
+          const bodyObj = verificationCode ? { verification_code: verificationCode } : {};
           await apiJson(
             `${getRelayBase()}/_veyl/devices/${encodeURIComponent(dev.device_id)}/revoke`,
             {
               method: "POST",
               headers: billingAuthHeaders(),
-              body: "{}",
+              body: JSON.stringify(bodyObj),
             },
           );
-          showToast(`已解绑设备 ${dev.device_name || dev.device_id}`);
+          if (el("billRevokeOtp")) el("billRevokeOtp").value = "";
+          showMsg(el("billRevokeCodeHint"), "");
+          showToast(
+            isEn()
+              ? `Unbound ${dev.device_name || dev.device_id} (security alert sent)`
+              : `已解绑设备 ${dev.device_name || dev.device_id}（已发送安全提醒邮件）`,
+          );
           await loadBillingOverview();
         } catch (e) {
-          showToast(e.message || "解绑失败");
+          const msg =
+            e.status === 402
+              ? (isEn()
+                  ? "Free tier allows up to 2 device replacements every 30 days. Upgrade to Pro ($15/yr Founder) for up to 10 devices and unlimited replacements."
+                  : "Free 免费版 30 天内最多解绑/换绑 2 次设备。升级 Founder/Pro 可解锁最多 10 台设备与不限次换绑。")
+              : (e.message || (isEn() ? "Failed to unbind device" : "解绑失败"));
+          showMsg(revErr, msg);
+          showToast(msg);
           btn.disabled = false;
-          btn.textContent = "解绑设备";
+          btn.textContent = isEn() ? "Unbind Device" : "解绑设备";
         }
       });
 
@@ -910,17 +1204,48 @@
     } catch {}
 
     const payload = entData?.passport?.payload || null;
+    const billingMeta = entData?.billing || null;
     const tier = payload?.tier || devData?.tier || "self_hosted";
     el("billStatusCard")?.classList.remove("hidden");
-    el("billTierVal").textContent = formatTierLabel(tier, payload?.founder_seat_no);
+    const seatSuffix =
+      tier === "team" && Number(billingMeta?.seat_quantity || 1) > 1
+        ? ` · ${billingMeta.seat_quantity} ${isEn() ? "seats" : "席"}`
+        : "";
+    el("billTierVal").textContent = `${formatTierLabel(tier, payload?.founder_seat_no)}${seatSuffix}`;
 
-    if (payload?.expires_at) {
-      el("billExpiryVal").textContent = `${formatUnixDate(payload.expires_at)} (宽限至 ${formatUnixDate(payload.grace_until)})`;
+    if (tier === "free") {
+      const trialExp = Number(payload?.expires_at || devData?.trial_expires_at || 0);
+      const writeOk = payload?.quotas?.cloud_write_allowed ?? devData?.cloud_write_allowed ?? true;
+      if (trialExp > 0) {
+        const daysLeft = Math.max(0, Math.ceil((trialExp * 1000 - Date.now()) / 86400000));
+        el("billExpiryVal").textContent = writeOk
+          ? (isEn()
+              ? `60d cloud trial until ${formatUnixDate(trialExp)} (${daysLeft}d left)`
+              : `60 天云同步免费体验至 ${formatUnixDate(trialExp)}（剩余 ${daysLeft} 天）`)
+          : (isEn()
+              ? `60d cloud trial ended ${formatUnixDate(trialExp)} (read-only · local & self-host free forever)`
+              : `60 天云体验已到期（${formatUnixDate(trialExp)} · 云端只读，本地与自建永久免费）`);
+      } else {
+        el("billExpiryVal").textContent = isEn()
+          ? "60-day Free Cloud Trial (local & self-host free forever)"
+          : "官方云同步 60 天免费体验（本地与自建永久免费）";
+      }
+    } else if (payload?.expires_at) {
+      const cancelNote = billingMeta?.cancel_at_period_end
+        ? (isEn() ? " · Cancels at period end" : " · 已取消续费，到期后降级")
+        : "";
+      el("billExpiryVal").textContent = `${formatUnixDate(payload.expires_at)} (${isEn() ? "grace until" : "宽限至"} ${formatUnixDate(payload.grace_until)})${cancelNote}`;
     } else if (tier === "self_hosted") {
-      el("billExpiryVal").textContent = "开源自建 · 无期限";
+      el("billExpiryVal").textContent = isEn() ? "Self-hosted · Unlimited" : "开源自建 · 无期限";
     } else {
-      el("billExpiryVal").textContent = "Free 永久免费基础层";
+      el("billExpiryVal").textContent = isEn() ? "Free Local Core Forever" : "本地内核永久免费";
     }
+
+    const portalBtn = el("billPortalBtn");
+    if (portalBtn) {
+      portalBtn.classList.toggle("hidden", !billingMeta?.has_customer_portal);
+    }
+    showMsg(el("billPortalError"), "");
 
     const devices = Array.isArray(devData?.devices) ? devData.devices : [];
     const maxDev = devData?.max_devices;
@@ -939,8 +1264,63 @@
       }
     }
 
+    billingDevicePolicy = {
+      requireOtp: Boolean(devData?.require_device_revoke_otp),
+      revokesUsed30d: Number(devData?.revokes_used_30d ?? 0),
+      maxRevokes30d:
+        devData?.max_device_revokes_per_30d != null
+          ? Number(devData.max_device_revokes_per_30d)
+          : null,
+    };
+    el("billRevokeOtpBox")?.classList.toggle("hidden", !billingDevicePolicy.requireOtp);
+    updateRevokeQuotaText();
+
     renderDeviceRows(devices);
   }
+
+  el("billRevokeSendCodeBtn")?.addEventListener("click", async () => {
+    const errEl = el("billRevokeError");
+    const hintEl = el("billRevokeCodeHint");
+    const btn = el("billRevokeSendCodeBtn");
+    showMsg(errEl, "");
+    showMsg(hintEl, "");
+    btn.disabled = true;
+    btn.textContent = isEn() ? "Sending…" : "发送中…";
+    try {
+      const sess = await ensureBillingSession();
+      const res = await apiJson(`${getRelayBase()}/_veyl/auth/send-code`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: sess.email, purpose: "revoke_device" }),
+      });
+      const cooldown = Number(res?.cooldown_sec || 60);
+      showMsg(
+        hintEl,
+        isEn()
+          ? `6-digit unbind verification code sent to ${sess.email} (valid 10 min).`
+          : `已向 ${sess.email} 发送 6 位设备解绑验证码（10 分钟内有效）。`,
+      );
+      el("billRevokeOtp")?.focus();
+      let left = cooldown;
+      btn.textContent = `${left}s`;
+      if (revokeCodeTimer) clearInterval(revokeCodeTimer);
+      revokeCodeTimer = setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(revokeCodeTimer);
+          revokeCodeTimer = null;
+          btn.disabled = false;
+          btn.textContent = isEn() ? "Send Unbind Code" : "获取解绑验证码";
+        } else {
+          btn.textContent = `${left}s`;
+        }
+      }, 1000);
+    } catch (e) {
+      showMsg(errEl, e.message);
+      btn.disabled = false;
+      btn.textContent = isEn() ? "Send Unbind Code" : "获取解绑验证码";
+    }
+  });
 
   el("billLogoutBtn")?.addEventListener("click", () => {
     clearBillingSession();
@@ -975,9 +1355,35 @@
       await ensureBillingSession();
       await loadBillingOverview();
       await probeRelay();
-      showToast("套餐与设备状态已刷新");
+      showToast(isEn() ? "Plan and devices refreshed" : "套餐与设备状态已刷新");
     } catch (e) {
       showToast(e.message);
+    }
+  });
+
+  el("billPortalBtn")?.addEventListener("click", async () => {
+    const errEl = el("billPortalError");
+    const btn = el("billPortalBtn");
+    showMsg(errEl, "");
+    btn.disabled = true;
+    btn.textContent = isEn() ? "Opening billing portal…" : "正在打开订阅管理…";
+    try {
+      await ensureBillingSession();
+      const res = await apiJson(`${getRelayBase()}/_cloud/v1/billing/portal`, {
+        method: "POST",
+        headers: billingAuthHeaders(),
+        body: "{}",
+      });
+      const portalUrl = res?.portal?.portal_url;
+      if (!portalUrl) {
+        throw new Error(isEn() ? "Billing portal URL missing" : "未收到订阅管理链接");
+      }
+      window.location.assign(portalUrl);
+    } catch (e) {
+      showMsg(errEl, e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = isEn() ? "Manage Subscription / Invoices" : "管理订阅 / 发票";
     }
   });
 
@@ -1035,11 +1441,27 @@
 
     const planCode = el("billCheckoutPlan")?.value || "founder_annual";
     const provider = el("billCheckoutProvider")?.value || "creem";
+    const rawSeats = parseInt(el("billSeatQty")?.value || "1", 10);
+    const seatQuantity = planCode.startsWith("team_")
+      ? Math.min(500, Math.max(1, Number.isFinite(rawSeats) ? rawSeats : 1))
+      : 1;
     btn.disabled = true;
-    btn.textContent = "正在创建安全结账会话…";
+    btn.textContent = isEn() ? "Creating secure checkout session…" : "正在创建安全结账会话…";
     try {
-      await ensureBillingSession();
-      const originUrl = window.location.href.split("#")[0];
+      const sess = await ensureBillingSession();
+      try {
+        sessionStorage.setItem("kuropass_last_checkout_email", sess.email);
+      } catch {}
+      const cleanBase = `${window.location.origin}${window.location.pathname}`;
+      const successParams = new URLSearchParams({
+        lang: portalLang,
+        checkout: "success",
+        plan: planCode,
+      });
+      const cancelParams = new URLSearchParams({
+        lang: portalLang,
+        plan: planCode,
+      });
       const res = await apiJson(`${getRelayBase()}/_cloud/v1/billing/checkout`, {
         method: "POST",
         headers: billingAuthHeaders(),
@@ -1047,26 +1469,29 @@
           plan_code: planCode,
           provider,
           currency: "USD",
-          seat_quantity: 1,
-          success_url: `${originUrl}#billing`,
-          cancel_url: `${originUrl}#billing`,
+          seat_quantity: seatQuantity,
+          success_url: `${cleanBase}?${successParams.toString()}#billing`,
+          cancel_url: `${cleanBase}?${cancelParams.toString()}#billing`,
         }),
       });
       const checkoutUrl = res?.checkout?.checkout_url;
       if (!checkoutUrl) {
-        throw new Error("未收到有效结账跳转地址");
+        throw new Error(isEn() ? "Checkout URL missing from relay response" : "未收到有效结账跳转地址");
       }
       window.location.assign(checkoutUrl);
     } catch (e) {
       const msg = e.status === 404 || e.status === 503
-        ? `当前节点尚未配置 ${provider.toUpperCase()} 在线收款环境变量，请先用上方 M0 兑换码激活或查看 pricing.html。`
+        ? (isEn()
+            ? `${provider.toUpperCase()} checkout is not configured on this relay. Redeem a voucher below or visit pricing.html.`
+            : `当前节点尚未配置 ${provider.toUpperCase()} 在线收款环境变量，请先用下方 M0 兑换码激活或查看 pricing.html。`)
         : e.message;
       showMsg(errEl, msg);
     } finally {
       btn.disabled = false;
-      btn.textContent = "前往海外官方结账 (USD)";
+      btn.textContent = isEn() ? "Proceed to Secure Checkout (USD)" : "前往海外官方结账 (USD)";
     }
   });
 
+  applyPortalLanguage();
   probeRelay();
 })();

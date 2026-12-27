@@ -44,7 +44,7 @@
           { "@type": "Question", "name": "每次登录都必须额外输入 Secret Key 吗？", "acceptedAnswer": { "@type": "Answer", "text": "不需要。KuroPass 采用纯主密码零知识派生（Argon2id 64 MiB + HKDF-SHA256），所有设备凭邮箱与主密码即可直接解锁；同时提供可选离线 128 位 Crockford Base32 KPR1 恢复码（含 7 位 CRC 校验），忘记主密码时可无损找回。" } },
           { "@type": "Question", "name": "本地数据库或同步服务器能看到账号标题或网址吗？", "acceptedAnswer": { "@type": "Answer", "text": "不能。根据磁盘零明文元数据原则，标题、用户名、网址和策略规则全部加密封装在 AEAD 密文信封内，本地 SQLite 与 sync.kuropass.com 均不可见。" } },
           { "@type": "Question", "name": "忘记主密码怎么办？", "acceptedAnswer": { "@type": "Answer", "text": "如果您保存了离线 KPR1 恢复码或已配对生物识别重置设备，可在本地重设主密码；若无法本地恢复，可通过 kuropass.com/account.html 验证邮箱验证码后安全清空旧密文并重新注册。" } },
-          { "@type": "Question", "name": "可以自建同步服务器替代官方中继吗？", "acceptedAnswer": { "@type": "Answer", "text": "可以。使用 Cargo 编译 veyl-relay 即可部署无设备/容量限制的自建节点（Axum + SQLite）；官方公共中继 sync.kuropass.com 面向个人免费提供 30 秒自动增量同步（≤ 3 台设备、100 MB），Pro 解锁无限设备与 WSS 秒级同步（详见 kuropass.com/zh/pricing.html）。" } },
+          { "@type": "Question", "name": "可以自建同步服务器替代官方中继吗？", "acceptedAnswer": { "@type": "Answer", "text": "可以。使用 Cargo 编译 veyl-relay 即可部署无设备/容量限制的自建节点（Axum + SQLite）；官方公共中继 sync.kuropass.com 面向个人免费提供 30 秒自动增量同步（≤ 2 台设备、100 MB），Pro 解锁最多 10 台设备与 WSS 秒级同步（详见 kuropass.com/zh/pricing.html）。" } },
           { "@type": "Question", "name": "KuroPass 守护进程对内存与 CPU 的占用如何？", "acceptedAnswer": { "@type": "Answer", "text": "静态编译的 kuropassd 守护进程内存低于 20 MB RSS，5,000 条目解密检索耗时小于 10 ms，Git 工作区解析耗时小于 0.5 ms，空闲背景 CPU 占用为 0%。" } },
           { "@type": "Question", "name": "KuroPass 如何防止 Claude Code、Codex 或 Cursor 泄露 API 密钥？", "acceptedAnswer": { "@type": "Answer", "text": "运行 kuropass install-mcp --client all 与 kuropass install-skill --client all 即可启用 16 个零明文 MCP 工具与全局 Skill。AI 可自主将本地 .env 加密入库、写入 .kuropass.toml 并在金库内生成开发密钥，运行期间仅接触随机 veyl_ph_ 句柄；真实密钥由 127.0.0.1:4789 代理仅在白名单内存中替换，越权域名直接返回 403。" } },
           { "@type": "Question", "name": "高危写操作的 Face ID 租约与同局域网手机隔空解锁是怎么工作的？", "acceptedAnswer": { "@type": "Answer", "text": "当 Agent 触发匹配 veyl-policy 的高危写请求时，代理推送 X25519 加密挑战由配对手机 Face ID 签发限时 Ed25519 租约；同一 Wi-Fi 下，手机 App 还能通过隐私保护的 account_tag 自动匹配同账号电脑，Face ID 一键（或 kuropass unlock --phone 扫码核对 6 位码）隔空解锁电脑，且本地代理/MCP 仍硬锁 127.0.0.1。" } },
@@ -196,7 +196,7 @@
             </details>
             <details class="faq-item">
               <summary>可以自建同步服务器替代官方中继吗？</summary>
-              <div class="faq-answer"><p>可以。使用 Cargo 编译 <code>veyl-relay</code> 即可部署无限制的自建节点（Axum + SQLite）；官方公共中继 <code>sync.kuropass.com</code> 亦提供永久免费 30 秒自动增量同步（≤ 3 台设备、100 MB），Pro 解锁无限设备与 WSS 实时同步（详见 <a href="/zh/pricing.html" class="text-link">定价与方案</a>）。</p></div>
+              <div class="faq-answer"><p>可以。使用 Cargo 编译 <code>veyl-relay</code> 即可部署无限制的自建节点（Axum + SQLite）；官方公共中继 <code>sync.kuropass.com</code> 亦提供永久免费 30 秒自动增量同步（≤ 2 台设备、100 MB），Pro 解锁最多 10 台设备与 WSS 实时同步（详见 <a href="/zh/pricing.html" class="text-link">定价与方案</a>）。</p></div>
             </details>
             <details class="faq-item">
               <summary>KuroPass 守护进程对内存与 CPU 的占用如何？</summary>

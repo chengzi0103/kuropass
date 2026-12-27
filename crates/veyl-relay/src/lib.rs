@@ -182,6 +182,17 @@ impl RelayStore {
             );
             CREATE INDEX IF NOT EXISTS idx_relay_devices_active
                 ON relay_devices(account_id, revoked, last_seen_at);
+
+            CREATE TABLE IF NOT EXISTS relay_device_revokes (
+                revoke_id          TEXT PRIMARY KEY,
+                account_id         TEXT NOT NULL,
+                device_id          TEXT NOT NULL,
+                device_name        TEXT NOT NULL,
+                platform           TEXT NOT NULL,
+                revoked_at         INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_relay_device_revokes_acct_ts
+                ON relay_device_revokes(account_id, revoked_at);
             "#,
             )
             .map_err(|e| e.to_string())?;
@@ -232,7 +243,7 @@ impl RelayStore {
         h.finalize().into()
     }
 
-    fn issue_email_code(
+    pub fn issue_email_code(
         &self,
         email_norm: &str,
         purpose: &str,
@@ -587,7 +598,57 @@ impl RelayStore {
         Ok(())
     }
 
-    pub fn revoke_device(&self, account_id: &str, device_id: &str) -> Result<bool, String> {
+    pub fn get_active_device(
+        &self,
+        account_id: &str,
+        device_id: &str,
+    ) -> Result<Option<RelayDeviceRecord>, String> {
+        self.conn
+            .query_row(
+                "SELECT device_id, device_name, platform, last_seen_at, created_at
+                 FROM relay_devices
+                 WHERE account_id = ?1 AND device_id = ?2 AND revoked = 0",
+                params![account_id, device_id],
+                |r| {
+                    Ok(RelayDeviceRecord {
+                        device_id: r.get(0)?,
+                        device_name: r.get(1)?,
+                        platform: r.get(2)?,
+                        last_seen_at: r.get(3)?,
+                        created_at: r.get(4)?,
+                    })
+                },
+            )
+            .optional()
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn count_device_revokes_since(
+        &self,
+        account_id: &str,
+        since_unix: i64,
+    ) -> Result<u32, String> {
+        let count: i64 = self
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM relay_device_revokes
+                 WHERE account_id = ?1 AND revoked_at >= ?2",
+                params![account_id, since_unix],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(u32::try_from(count.max(0)).unwrap_or(u32::MAX))
+    }
+
+    pub fn revoke_device_with_audit(
+        &self,
+        account_id: &str,
+        device_id: &str,
+        now: i64,
+    ) -> Result<Option<RelayDeviceRecord>, String> {
+        let Some(dev) = self.get_active_device(account_id, device_id)? else {
+            return Ok(None);
+        };
         let changed = self
             .conn
             .execute(
@@ -595,7 +656,31 @@ impl RelayStore {
                 params![account_id, device_id],
             )
             .map_err(|e| e.to_string())?;
-        Ok(changed > 0)
+        if changed == 0 {
+            return Ok(None);
+        }
+        let revoke_id = uuid::Uuid::now_v7().to_string();
+        self.conn
+            .execute(
+                "INSERT INTO relay_device_revokes (revoke_id, account_id, device_id, device_name, platform, revoked_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    revoke_id,
+                    account_id,
+                    dev.device_id,
+                    dev.device_name,
+                    dev.platform,
+                    now
+                ],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(Some(dev))
+    }
+
+    pub fn revoke_device(&self, account_id: &str, device_id: &str) -> Result<bool, String> {
+        Ok(self
+            .revoke_device_with_audit(account_id, device_id, now_unix())?
+            .is_some())
     }
 
     pub fn account_storage_bytes(&self, account_id: &str) -> Result<u64, String> {
@@ -794,6 +879,12 @@ pub struct RegisterRequest {
 pub struct ChangePasswordRequest {
     pub new_auth_token_b64: String,
     pub bundle: SyncAccountBundle,
+}
+
+#[derive(Deserialize, Default)]
+pub struct RevokeDeviceRequest {
+    #[serde(default)]
+    pub verification_code: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -996,7 +1087,7 @@ async fn auth_send_code(
         Err(_) => return err_resp(StatusCode::BAD_REQUEST, "请输入有效的邮箱地址".into()),
     };
     let purpose = req.purpose.trim();
-    if purpose != "register" && purpose != "reset_account" {
+    if purpose != "register" && purpose != "reset_account" && purpose != "revoke_device" {
         return err_resp(StatusCode::BAD_REQUEST, "invalid purpose".into());
     }
     if !state.mailer.is_enabled() {
@@ -1028,7 +1119,7 @@ async fn auth_send_code(
                 "该邮箱已在云端注册，请切换「从其他设备登录」".into(),
             );
         }
-        if purpose == "reset_account" && !exists {
+        if (purpose == "reset_account" || purpose == "revoke_device") && !exists {
             return err_resp(StatusCode::NOT_FOUND, "未在云端找到该邮箱账号".into());
         }
 
@@ -1038,18 +1129,22 @@ async fn auth_send_code(
         }
     };
 
-    let ev = if purpose == "register" {
-        SecurityMailEvent::RegistrationCode {
+    let ev = match purpose {
+        "register" => SecurityMailEvent::RegistrationCode {
             account_email: email_norm,
             code,
             expires_minutes: 10,
-        }
-    } else {
-        SecurityMailEvent::ResetAccountCode {
+        },
+        "revoke_device" => SecurityMailEvent::DeviceRevokeCode {
             account_email: email_norm,
             code,
             expires_minutes: 10,
-        }
+        },
+        _ => SecurityMailEvent::ResetAccountCode {
+            account_email: email_norm,
+            code,
+            expires_minutes: 10,
+        },
     };
 
     if let Err(err) = state.mailer.send_now(ev).await {
@@ -1306,6 +1401,7 @@ async fn auth_reset_account(
             params![account_id, email_norm],
         )?;
         tx.execute("DELETE FROM relay_file_blobs WHERE account_id = ?1", params![account_id])?;
+        tx.execute("DELETE FROM relay_device_revokes WHERE account_id = ?1", params![account_id])?;
         tx.execute("DELETE FROM relay_items WHERE account_id = ?1", params![account_id])?;
         tx.execute("DELETE FROM relay_vaults WHERE account_id = ?1", params![account_id])?;
         tx.execute("DELETE FROM relay_accounts WHERE account_id = ?1", params![account_id])?;
@@ -2387,6 +2483,22 @@ async fn shares_send_direct(
     if let Err((st, m)) = authenticate_account(&state, &account_id, &token).await {
         return err_resp(st, m);
     }
+    let limits = match state.quota_policy.limits_for_account(&account_id).await {
+        Ok(l) => l,
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
+    };
+    if !limits.cloud_write_allowed {
+        return QuotaCheckError::new(
+            StatusCode::PAYMENT_REQUIRED,
+            QuotaRejectCode::CloudTrialExpired,
+            "60-day free cloud sync trial expired; local vault remains accessible (Fail-Open). Upgrade to Pro or switch to self-hosted veyl-relay to resume cloud shares.",
+        )
+        .with_details(json!({
+            "trial_expires_at": limits.trial_expires_at,
+            "tier": limits.tier_label,
+        }))
+        .into_response();
+    }
 
     let share_id = req.share_id.trim();
     if share_id.is_empty() || share_id.len() > 128 {
@@ -2618,6 +2730,18 @@ async fn shares_create_drop(
         Ok(l) => l,
         Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
     };
+    if !limits.cloud_write_allowed {
+        return QuotaCheckError::new(
+            StatusCode::PAYMENT_REQUIRED,
+            QuotaRejectCode::CloudTrialExpired,
+            "60-day free cloud sync trial expired; local vault remains accessible (Fail-Open). Upgrade to Pro or switch to self-hosted veyl-relay to create new cloud shares.",
+        )
+        .with_details(json!({
+            "trial_expires_at": limits.trial_expires_at,
+            "tier": limits.tier_label,
+        }))
+        .into_response();
+    }
     let effective_max_share_bytes = limits
         .max_share_payload_bytes
         .min(MAX_SHARE_PAYLOAD_B64_BYTES);
@@ -2846,17 +2970,31 @@ async fn devices_list(
         Ok(l) => l,
         Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
     };
+    let now = now_unix();
     let store = state.store.lock().await;
     let devices = match store.list_active_devices(&account_id) {
         Ok(d) => d,
         Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
     };
+    let revokes_used_30d = store
+        .count_device_revokes_since(
+            &account_id,
+            now.saturating_sub(crate::policy::FREE_DEVICE_REVOKE_WINDOW_SEC),
+        )
+        .unwrap_or(0);
     let storage_bytes = store.account_storage_bytes(&account_id).unwrap_or(0);
+    let require_device_revoke_otp =
+        limits.require_device_revoke_otp && state.require_email_verification;
     Json(json!({
         "ok": true,
         "tier": limits.tier_label,
         "devices": devices,
         "max_devices": limits.max_devices,
+        "revokes_used_30d": revokes_used_30d,
+        "max_device_revokes_per_30d": limits.max_device_revokes_per_30d,
+        "require_device_revoke_otp": require_device_revoke_otp,
+        "cloud_write_allowed": limits.cloud_write_allowed,
+        "trial_expires_at": limits.trial_expires_at,
         "storage_bytes": storage_bytes,
         "max_storage_bytes": limits.max_storage_bytes,
         "max_share_payload_bytes": limits.max_share_payload_bytes,
@@ -2870,6 +3008,7 @@ async fn devices_revoke(
     State(state): State<Arc<RelayState>>,
     headers: HeaderMap,
     AxumPath(device_id): AxumPath<String>,
+    body: Option<Json<RevokeDeviceRequest>>,
 ) -> Response {
     let (account_id, token) = match extract_auth_headers(&headers) {
         Ok(pair) => pair,
@@ -2878,15 +3017,110 @@ async fn devices_revoke(
     if let Err((st, m)) = authenticate_account(&state, &account_id, &token).await {
         return err_resp(st, m);
     }
-    let store = state.store.lock().await;
-    let revoked = match store.revoke_device(&account_id, device_id.trim()) {
-        Ok(r) => r,
+    let limits = match state.quota_policy.limits_for_account(&account_id).await {
+        Ok(l) => l,
         Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
+    };
+    let dev_id = device_id.trim();
+    let now = now_unix();
+    let since = now.saturating_sub(crate::policy::FREE_DEVICE_REVOKE_WINDOW_SEC);
+
+    let (active_dev, revokes_used_30d, email_opt) = {
+        let store = state.store.lock().await;
+        let dev = match store.get_active_device(&account_id, dev_id) {
+            Ok(d) => d,
+            Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
+        };
+        let used = match store.count_device_revokes_since(&account_id, since) {
+            Ok(c) => c,
+            Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
+        };
+        let email = match store.account_email(&account_id) {
+            Ok(e) => e,
+            Err((st, m)) => return err_resp(st, m),
+        };
+        (dev, used, email)
+    };
+
+    if active_dev.is_none() {
+        return Json(json!({
+            "ok": true,
+            "device_id": dev_id,
+            "revoked": false,
+            "revokes_used_30d": revokes_used_30d,
+            "max_device_revokes_per_30d": limits.max_device_revokes_per_30d,
+        }))
+        .into_response();
+    }
+
+    if let Err(qerr) = state
+        .quota_policy
+        .check_device_revoke(&account_id, revokes_used_30d)
+        .await
+    {
+        return qerr.into_response();
+    }
+
+    let require_otp = limits.require_device_revoke_otp && state.require_email_verification;
+    let verification_code = body
+        .and_then(|Json(req)| req.verification_code)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    let revoked_record = {
+        let store = state.store.lock().await;
+        if require_otp {
+            let Some(ref code) = verification_code else {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({
+                        "ok": false,
+                        "code": "DEVICE_REVOKE_OTP_REQUIRED",
+                        "error": "请先获取并输入邮箱 6 位解绑验证码",
+                    })),
+                )
+                    .into_response();
+            };
+            let Some(ref email) = email_opt else {
+                return err_resp(
+                    StatusCode::BAD_REQUEST,
+                    "账号未绑定邮箱，无法完成解绑验证码校验".into(),
+                );
+            };
+            if let Err((st, err_body)) =
+                store.verify_and_consume_email_code(email, "revoke_device", code)
+            {
+                return (st, Json(err_body)).into_response();
+            }
+        }
+        match store.revoke_device_with_audit(&account_id, dev_id, now) {
+            Ok(rec) => rec,
+            Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
+        }
+    };
+
+    if let Some(ref rec) = revoked_record {
+        if let Some(ref email) = email_opt {
+            state.mailer.notify_async(SecurityMailEvent::DeviceRevokedAlert {
+                account_email: email.clone(),
+                device_name: rec.device_name.clone(),
+                platform: rec.platform.clone(),
+                device_id: rec.device_id.clone(),
+            });
+        }
+    }
+
+    let updated_revokes = if revoked_record.is_some() {
+        revokes_used_30d.saturating_add(1)
+    } else {
+        revokes_used_30d
     };
     Json(json!({
         "ok": true,
-        "device_id": device_id.trim(),
-        "revoked": revoked,
+        "device_id": dev_id,
+        "revoked": revoked_record.is_some(),
+        "revokes_used_30d": updated_revokes,
+        "max_device_revokes_per_30d": limits.max_device_revokes_per_30d,
     }))
     .into_response()
 }
@@ -2938,6 +3172,22 @@ async fn sync_put_blob(
     };
     if let Err((st, m)) = authenticate_account(&state, &account_id, &token).await {
         return err_resp(st, m);
+    }
+    let limits = match state.quota_policy.limits_for_account(&account_id).await {
+        Ok(l) => l,
+        Err(e) => return err_resp(StatusCode::INTERNAL_SERVER_ERROR, e),
+    };
+    if !limits.cloud_write_allowed {
+        return QuotaCheckError::new(
+            StatusCode::PAYMENT_REQUIRED,
+            QuotaRejectCode::CloudTrialExpired,
+            "60-day free cloud sync trial expired; local vault remains accessible (Fail-Open). Upgrade to Pro or switch to self-hosted veyl-relay to upload encrypted files.",
+        )
+        .with_details(json!({
+            "trial_expires_at": limits.trial_expires_at,
+            "tier": limits.tier_label,
+        }))
+        .into_response();
     }
     let clean_blob_id = blob_id.trim().to_string();
     if clean_blob_id.is_empty() || req.vault_id.trim().is_empty() {

@@ -9,7 +9,12 @@ use serde_json::{json, Map, Value};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-pub const FREE_MAX_DEVICES: u32 = 3;
+pub const FREE_MAX_DEVICES: u32 = 2;
+pub const PRO_MAX_DEVICES: u32 = 10;
+pub const FREE_CLOUD_TRIAL_DAYS: u32 = 60;
+pub const FREE_CLOUD_TRIAL_SEC: i64 = 60 * 86_400; // 60 days
+pub const FREE_DEVICE_REVOKE_WINDOW_SEC: i64 = 30 * 86_400; // 30 days
+pub const FREE_MAX_DEVICE_REVOKES_PER_WINDOW: u32 = 2;
 pub const FREE_MAX_STORAGE_BYTES: u64 = 100 * 1024 * 1024; // 100 MiB
 pub const FREE_MAX_SHARE_PAYLOAD_B64_BYTES: usize = 5 * 1024 * 1024; // 5 MiB
 pub const FREE_MAX_SHARE_TTL_SEC: i64 = 7 * 86_400; // 7 days
@@ -21,10 +26,16 @@ pub const FULL_SHARE_PAYLOAD_B64_BYTES: usize = 64 * 1024 * 1024; // 64 MiB
 pub const FULL_MAX_SHARE_TTL_SEC: i64 = 30 * 86_400; // 30 days
 pub const FULL_MAX_SHARE_CLAIMS: i64 = 100;
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum QuotaRejectCode {
     DeviceLimitExceeded,
+    DeviceRevokeLimitExceeded,
+    CloudTrialExpired,
     StorageQuotaExceeded,
     SharePayloadTooLarge,
     ShareTtlExceeded,
@@ -45,6 +56,14 @@ pub struct RelayDeviceRecord {
 pub struct RelayQuotaLimits {
     pub tier_label: String,
     pub max_devices: Option<u32>,
+    #[serde(default)]
+    pub max_device_revokes_per_30d: Option<u32>,
+    #[serde(default)]
+    pub require_device_revoke_otp: bool,
+    #[serde(default = "default_true")]
+    pub cloud_write_allowed: bool,
+    #[serde(default)]
+    pub trial_expires_at: Option<i64>,
     pub max_storage_bytes: Option<u64>,
     pub max_share_payload_bytes: usize,
     pub max_share_ttl_sec: i64,
@@ -59,6 +78,10 @@ impl RelayQuotaLimits {
         Self {
             tier_label: "self_hosted".to_string(),
             max_devices: None,
+            max_device_revokes_per_30d: None,
+            require_device_revoke_otp: false,
+            cloud_write_allowed: true,
+            trial_expires_at: None,
             max_storage_bytes: None,
             max_share_payload_bytes: FULL_SHARE_PAYLOAD_B64_BYTES,
             max_share_ttl_sec: FULL_MAX_SHARE_TTL_SEC,
@@ -73,6 +96,10 @@ impl RelayQuotaLimits {
         Self {
             tier_label: "free".to_string(),
             max_devices: Some(FREE_MAX_DEVICES),
+            max_device_revokes_per_30d: Some(FREE_MAX_DEVICE_REVOKES_PER_WINDOW),
+            require_device_revoke_otp: true,
+            cloud_write_allowed: true,
+            trial_expires_at: None,
             max_storage_bytes: Some(FREE_MAX_STORAGE_BYTES),
             max_share_payload_bytes: FREE_MAX_SHARE_PAYLOAD_B64_BYTES,
             max_share_ttl_sec: FREE_MAX_SHARE_TTL_SEC,
@@ -86,7 +113,11 @@ impl RelayQuotaLimits {
     pub fn pro_cloud() -> Self {
         Self {
             tier_label: "pro".to_string(),
-            max_devices: None,
+            max_devices: Some(PRO_MAX_DEVICES),
+            max_device_revokes_per_30d: None,
+            require_device_revoke_otp: true,
+            cloud_write_allowed: true,
+            trial_expires_at: None,
             max_storage_bytes: Some(PRO_MAX_STORAGE_BYTES),
             max_share_payload_bytes: FULL_SHARE_PAYLOAD_B64_BYTES,
             max_share_ttl_sec: FULL_MAX_SHARE_TTL_SEC,
@@ -101,6 +132,10 @@ impl RelayQuotaLimits {
         Self {
             tier_label: "team".to_string(),
             max_devices: None,
+            max_device_revokes_per_30d: None,
+            require_device_revoke_otp: true,
+            cloud_write_allowed: true,
+            trial_expires_at: None,
             max_storage_bytes: Some(TEAM_MAX_STORAGE_BYTES),
             max_share_payload_bytes: FULL_SHARE_PAYLOAD_B64_BYTES,
             max_share_ttl_sec: FULL_MAX_SHARE_TTL_SEC,
@@ -163,6 +198,14 @@ pub trait QuotaPolicy: Send + Sync + 'static {
         device_id: &'a str,
         active_devices: &'a [RelayDeviceRecord],
     ) -> BoxFuture<'a, Result<(), QuotaCheckError>>;
+
+    fn check_device_revoke<'a>(
+        &'a self,
+        _account_id: &'a str,
+        _revokes_in_window: u32,
+    ) -> BoxFuture<'a, Result<(), QuotaCheckError>> {
+        Box::pin(async { Ok(()) })
+    }
 
     fn check_storage_push<'a>(
         &'a self,

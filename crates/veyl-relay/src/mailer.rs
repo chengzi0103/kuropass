@@ -68,6 +68,17 @@ pub enum SecurityMailEvent {
     AccountResetCompleted {
         account_email: String,
     },
+    DeviceRevokeCode {
+        account_email: String,
+        code: String,
+        expires_minutes: u32,
+    },
+    DeviceRevokedAlert {
+        account_email: String,
+        device_name: String,
+        platform: String,
+        device_id: String,
+    },
 }
 
 struct MailerInner {
@@ -841,6 +852,98 @@ fn build_event_spec(event: SecurityMailEvent, ts_str: &str) -> EmailSpec {
                     },
                 ],
                 security_note: "如非本人操作，请立即核查你的邮箱账号安全并启用邮箱二次验证。",
+            }
+        }
+        SecurityMailEvent::DeviceRevokeCode {
+            account_email,
+            code,
+            expires_minutes,
+        } => {
+            let safe_email = sanitize_meta(&account_email, 120);
+            let safe_code = sanitize_meta(&code, 12);
+            EmailSpec {
+                account_email: safe_email.clone(),
+                tone: MailTone::Warning,
+                badge: "设备解绑验证",
+                subject: "[KuroPass] 解绑或更换同步设备验证码",
+                preheader: format!(
+                    "您的 KuroPass 设备解绑验证码为 {safe_code}，{expires_minutes} 分钟内有效。"
+                ),
+                title: "验证解绑同步设备操作",
+                lead: "我们收到了解绑或更换同步设备的请求。请输入下方 6 位一次性验证码确认本次操作。",
+                otp: Some(OtpHighlight {
+                    code: safe_code,
+                    html_label: "设备解绑 6 位安全验证码",
+                    text_key: "解绑验证码",
+                    expires_minutes,
+                }),
+                rows: vec![
+                    MetaRow {
+                        label: "账号邮箱",
+                        value: safe_email,
+                        mono: true,
+                    },
+                    MetaRow {
+                        label: "操作类型",
+                        value: "解绑 / 更换已授权同步设备".to_string(),
+                        mono: false,
+                    },
+                    MetaRow {
+                        label: "有效期限",
+                        value: format!("{expires_minutes} 分钟"),
+                        mono: false,
+                    },
+                    MetaRow {
+                        label: "发送时间",
+                        value: ts_str.to_string(),
+                        mono: true,
+                    },
+                ],
+                security_note: "如非本人发起设备解绑，请勿泄露此验证码，并建议立即修改主密码以保障同步安全。",
+            }
+        }
+        SecurityMailEvent::DeviceRevokedAlert {
+            account_email,
+            device_name,
+            platform,
+            device_id,
+        } => {
+            let safe_email = sanitize_meta(&account_email, 120);
+            let safe_dev = sanitize_meta(&device_name, 80);
+            let safe_plat = sanitize_meta(&platform, 40);
+            let safe_id = sanitize_meta(&device_id, 64);
+            EmailSpec {
+                account_email: safe_email.clone(),
+                tone: MailTone::Warning,
+                badge: "设备已解绑",
+                subject: "[KuroPass 安全提醒] 已解绑一台同步设备",
+                preheader: format!("设备 {safe_dev} ({safe_plat}) 已从你的 KuroPass 云端账号解绑。"),
+                title: "已解绑一台云端同步设备",
+                lead: "一台已授权的同步设备刚刚被移出你的 KuroPass 云端设备列表；该设备本地已缓存密文不会丢失（Fail-Open），但需重新验证方可再次同步。",
+                otp: None,
+                rows: vec![
+                    MetaRow {
+                        label: "同步账号",
+                        value: safe_email,
+                        mono: true,
+                    },
+                    MetaRow {
+                        label: "被解绑设备",
+                        value: format!("{safe_dev} ({safe_plat})"),
+                        mono: false,
+                    },
+                    MetaRow {
+                        label: "设备标识",
+                        value: safe_id,
+                        mono: true,
+                    },
+                    MetaRow {
+                        label: "操作时间",
+                        value: ts_str.to_string(),
+                        mono: true,
+                    },
+                ],
+                security_note: "如非本人解绑该设备，请立即修改主密码并检查邮箱账号安全。",
             }
         }
         SecurityMailEvent::TestAlert { account_email } => {

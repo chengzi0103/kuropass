@@ -8,7 +8,7 @@
   <meta name="robots" content="noindex, follow" />
   <link rel="canonical" href="https://kuropass.com/account.html" />
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/styles.css?v=11" />
+  <link rel="stylesheet" href="/styles.css?v=12" />
 </head>
 <body class="portal-page">
   <header class="topbar">
@@ -18,25 +18,26 @@
         <span class="brand-word">KuroPass</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
-        <a href="/zh/pricing.html">定价与方案</a>
-        <a href="/downloads.html">客户端下载</a>
-        <a href="/sync.html">云端同步</a>
-        <a href="/account.html" class="nav-link-active">账号与密码</a>
+        <a href="/zh/pricing.html" id="navPricingLink">定价与方案</a>
+        <a href="/downloads.html" id="navDownloadsLink">客户端下载</a>
+        <a href="/sync.html" id="navSyncLink">云端同步</a>
+        <a href="/account.html" class="nav-link-active" id="navAccountLink">账号与密码</a>
       </nav>
       <div class="topbar-actions">
         <div class="relay-badge" id="relayStatusPill" title="零知识中继实时探活">
           <span class="dot dot-idle" id="relayDot"></span>
           <span id="relayPillText">检测中继…</span>
         </div>
-        <a href="/" class="btn btn-ghost btn-sm">返回首页</a>
+        <button type="button" class="btn btn-ghost btn-sm" id="portalLangBtn">EN</button>
+        <a href="/" class="btn btn-ghost btn-sm" id="portalHomeBtn">返回首页</a>
       </div>
     </div>
   </header>
 
   <main class="portal-wrap">
     <div class="portal-head">
-      <h1>零知识账号注册与主密码管理</h1>
-      <p>
+      <h1 id="portalTitle">零知识账号注册与主密码管理</h1>
+      <p id="portalSubtitle">
         所有 Argon2id + HKDF 密钥派生与 <code>XChaCha20-Poly1305</code> 密钥信封均在浏览器本地完成；服务端仅存储密文与加盐哈希，绝不触碰主密码。
       </p>
     </div>
@@ -75,13 +76,13 @@
     <!-- Tab 1: 注册新账号 -->
     <section class="portal-card" id="panelRegister" role="tabpanel" aria-labelledby="tabRegister">
       <div class="field">
-        <label for="regEmail">账户邮箱</label>
+        <label for="regEmail" id="regEmailLabel">账户邮箱</label>
         <input id="regEmail" type="email" class="input" placeholder="you@kuropass.com" autocomplete="email" />
       </div>
 
       <div class="field" id="regOtpSection">
         <div class="otp-header">
-          <label for="regOtp0">邮箱 6 位安全验证码</label>
+          <label for="regOtp0" id="regOtpLabel">邮箱 6 位安全验证码</label>
           <button type="button" class="btn btn-ghost btn-sm" id="regSendCodeBtn">获取验证码</button>
         </div>
         <div class="otp-grid" id="regOtpGrid" data-otp-group="reg">
@@ -100,7 +101,7 @@
       </div>
 
       <div class="field">
-        <label for="regPassword">主密码 (Master Password，至少 8 位且强度 ≥ 一般)</label>
+        <label for="regPassword" id="regPasswordLabel">主密码 (Master Password，至少 8 位且强度 ≥ 一般)</label>
         <div class="input-row">
           <input id="regPassword" type="password" class="input" placeholder="输入高强度主密码或随机词组" autocomplete="new-password" />
           <button type="button" class="btn btn-ghost btn-sm" id="regTogglePwBtn">显示</button>
@@ -122,7 +123,7 @@
       </div>
 
       <div class="field">
-        <label for="regConfirm">确认主密码</label>
+        <label for="regConfirm" id="regConfirmLabel">确认主密码</label>
         <input id="regConfirm" type="password" class="input" placeholder="再次输入主密码" autocomplete="new-password" />
       </div>
 
@@ -249,6 +250,8 @@
 
     <!-- Tab 4: 套餐与兑换码 -->
     <section class="portal-card hidden" id="panelBilling" role="tabpanel" aria-labelledby="tabBilling">
+      <div class="alert alert-success alert-mb-12 hidden" id="billReturnBanner" role="status"></div>
+
       <div class="bill-session hidden" id="billSessionBanner">
         <span id="billSessionText">已本地验证身份</span>
         <button type="button" class="btn btn-ghost btn-sm" id="billLogoutBtn">退出验证状态</button>
@@ -256,12 +259,12 @@
 
       <div id="billAuthForm">
         <div class="field">
-          <label for="billEmail">账户邮箱</label>
+          <label for="billEmail" id="billEmailLabel">账户邮箱</label>
           <input id="billEmail" type="email" class="input" placeholder="you@kuropass.com" autocomplete="email" />
         </div>
 
         <div class="field">
-          <label for="billPassword">主密码 (仅在浏览器本地派生认证密钥，绝不上传明文)</label>
+          <label for="billPassword" id="billPasswordLabel">主密码 (仅在浏览器本地派生认证密钥，绝不上传明文)</label>
           <input id="billPassword" type="password" class="input" placeholder="输入主密码以验证身份" autocomplete="current-password" />
         </div>
 
@@ -270,16 +273,58 @@
         <button type="button" class="btn btn-cobalt btn-block" id="billAuthBtn">
           验证身份并加载套餐与设备
         </button>
+
+        <p class="bill-meta" id="billNewAccountHint">
+          还没有 KuroPass 账号？<button type="button" class="btn btn-ghost btn-sm" id="billGotoRegisterBtn">30 秒免费注册 →</button>
+        </p>
+      </div>
+
+      <!-- Overseas USD checkout (live via Creem / Paddle) -->
+      <div class="bill-section" id="billCheckoutSection">
+        <div class="bill-section-head">
+          <h3 id="billCheckoutHeading">海外 USD 官方网页结账 (Merchant of Record)</h3>
+          <a href="/terms.html#refund" class="text-link link-sm" id="billRefundLink">14 天无理由全额退款</a>
+        </div>
+        <div class="checkout-row">
+          <div class="field field-flush">
+            <label for="billCheckoutPlan" id="billCheckoutPlanLabel">选择海外订阅方案 (USD)</label>
+            <select id="billCheckoutPlan" class="input">
+              <option value="founder_annual">Founder 创始锁价年付 ($15/yr · 全球 500 席)</option>
+              <option value="pro_annual">Pro 专业版年付 ($24/yr)</option>
+              <option value="pro_monthly">Pro 专业版月付 ($2.9/mo)</option>
+              <option value="team_annual">Team 团队版年付 ($78/seat/yr · 含2免费席)</option>
+              <option value="team_monthly">Team 团队版月付 ($8/seat/mo · 含2免费席)</option>
+            </select>
+          </div>
+          <div class="field field-flush">
+            <label for="billCheckoutProvider" id="billCheckoutProviderLabel">MoR 收款通道</label>
+            <select id="billCheckoutProvider" class="input">
+              <option value="creem">Creem (Card / Apple Pay)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field hidden" id="billSeatQtyRow">
+          <label for="billSeatQty" id="billSeatQtyLabel">Team 付费活跃席位数 (1–500)</label>
+          <input id="billSeatQty" type="number" min="1" max="500" step="1" value="1" class="input input-mono" />
+          <p class="bill-meta bill-meta-flush" id="billSeatQtyHint">每 1 个付费活跃席位免费附赠 2 个只读或外包代理席位。</p>
+        </div>
+        <div class="alert alert-info alert-mb-12" id="billCheckoutHint">
+          正探测当前同步节点是否已配置海外 MoR 收款通道；个人冷启动也可下方输入 M0 兑换码即时激活。
+        </div>
+        <div class="alert alert-danger hidden" id="billCheckoutError" role="alert"></div>
+        <button type="button" class="btn btn-cobalt btn-block" id="billCheckoutBtn">
+          前往海外官方结账 (USD)
+        </button>
       </div>
 
       <!-- Redeem code -->
       <div class="bill-section">
         <div class="bill-section-head">
-          <h3>M0 / 兑换码核销 (面包多 / 爱发电 / 内部卡密)</h3>
-          <a href="/zh/pricing.html#early-access" class="text-link link-sm">获取兑换码说明</a>
+          <h3 id="billRedeemHeading">M0 / 兑换码核销 (面包多 / 爱发电 / 内部卡密)</h3>
+          <a href="/zh/pricing.html#early-access" class="text-link link-sm" id="billRedeemHelpLink">获取兑换码说明</a>
         </div>
         <div class="field">
-          <label for="billRedeemCode">兑换码 (格式：KP-M0-XXXX-XXXX-XXXX)</label>
+          <label for="billRedeemCode" id="billRedeemLabel">兑换码 (格式：KP-M0-XXXX-XXXX-XXXX)</label>
           <div class="input-row">
             <input id="billRedeemCode" type="text" class="input input-mono" placeholder="KP-M0-XXXX-XXXX-XXXX" />
             <button type="button" class="btn btn-light" id="billRedeemBtn">核销兑换码</button>
@@ -292,24 +337,28 @@
       <!-- Entitlement overview -->
       <div class="bill-section hidden" id="billStatusCard">
         <div class="bill-section-head">
-          <h3>当前权益与离线护照状态</h3>
-          <button type="button" class="btn btn-ghost btn-sm" id="billRefreshBtn">刷新权益</button>
+          <h3 id="billStatusHeading">当前权益与离线护照状态</h3>
+          <div class="bill-head-actions">
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="billPortalBtn">管理订阅 / 发票</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="billRefreshBtn">刷新权益</button>
+          </div>
         </div>
+        <div class="alert alert-danger alert-mb-12 hidden" id="billPortalError" role="alert"></div>
         <div class="bill-grid">
           <div class="bill-stat">
-            <div class="bill-stat-k">当前套餐等级</div>
+            <div class="bill-stat-k" id="billStatTierK">当前套餐等级</div>
             <div class="bill-stat-v" id="billTierVal">-</div>
           </div>
           <div class="bill-stat">
-            <div class="bill-stat-k">到期与 7 天宽限</div>
+            <div class="bill-stat-k" id="billStatExpiryK">到期与 7 天宽限</div>
             <div class="bill-stat-v" id="billExpiryVal">-</div>
           </div>
           <div class="bill-stat">
-            <div class="bill-stat-k">已同步设备配额</div>
+            <div class="bill-stat-k" id="billStatDevicesK">已同步设备配额</div>
             <div class="bill-stat-v" id="billDevicesVal">-</div>
           </div>
           <div class="bill-stat">
-            <div class="bill-stat-k">云端密文已用空间</div>
+            <div class="bill-stat-k" id="billStatStorageK">云端密文已用空间</div>
             <div class="bill-stat-v" id="billStorageVal">-</div>
           </div>
         </div>
@@ -319,41 +368,19 @@
       <!-- Active devices -->
       <div class="bill-section hidden" id="billDevicesCard">
         <div class="bill-section-head">
-          <h3>已绑定同步设备</h3>
+          <h3 id="billDevicesHeading">已绑定同步设备</h3>
+        </div>
+        <p class="bill-meta bill-meta-flush" id="billRevokeQuotaMeta"></p>
+        <div class="field hidden" id="billRevokeOtpBox">
+          <div class="otp-header">
+            <label for="billRevokeOtp" id="billRevokeOtpLabel">解绑 / 更换设备安全验证码（6 位邮箱 OTP）</label>
+            <button type="button" class="btn btn-ghost btn-sm" id="billRevokeSendCodeBtn">获取解绑验证码</button>
+          </div>
+          <input id="billRevokeOtp" type="text" inputmode="numeric" maxlength="6" class="input input-mono" placeholder="输入邮箱收到的 6 位验证码后点击下方解绑" />
+          <div class="alert alert-info alert-mt-10 hidden" id="billRevokeCodeHint"></div>
+          <div class="alert alert-danger alert-mt-10 hidden" id="billRevokeError" role="alert"></div>
         </div>
         <div class="device-list" id="billDevicesList"></div>
-      </div>
-
-      <!-- Overseas USD checkout -->
-      <div class="bill-section" id="billCheckoutSection">
-        <div class="bill-section-head">
-          <h3>海外 USD 官方网页结账 (Merchant of Record)</h3>
-          <a href="/terms.html#refund" class="text-link link-sm">14 天无理由全额退款</a>
-        </div>
-        <div class="checkout-row">
-          <div class="field field-flush">
-            <label for="billCheckoutPlan">选择海外订阅方案 (USD)</label>
-            <select id="billCheckoutPlan" class="input">
-              <option value="founder_annual">Founder 创始锁价年付 ($15/yr · 全球 500 席)</option>
-              <option value="pro_annual">Pro 专业版年付 ($24/yr)</option>
-              <option value="pro_monthly">Pro 专业版月付 ($2.9/mo)</option>
-              <option value="team_annual">Team 团队版年付 ($78/seat/yr · 含2免费席)</option>
-            </select>
-          </div>
-          <div class="field field-flush">
-            <label for="billCheckoutProvider">MoR 收款通道</label>
-            <select id="billCheckoutProvider" class="input">
-              <option value="creem">Creem (Card / Apple Pay)</option>
-            </select>
-          </div>
-        </div>
-        <div class="alert alert-info alert-mb-12" id="billCheckoutHint">
-          正探测当前同步节点是否已配置海外 MoR 收款通道；个人冷启动也可上方输入 M0 兑换码即时激活。
-        </div>
-        <div class="alert alert-danger hidden" id="billCheckoutError" role="alert"></div>
-        <button type="button" class="btn btn-cobalt btn-block" id="billCheckoutBtn">
-          前往海外官方结账 (USD)
-        </button>
       </div>
     </section>
   </main>
@@ -367,6 +394,6 @@
 
   <div class="toast hidden" id="toast" role="status"></div>
   <script src="/account-crypto.bundle.js?v=4"></script>
-  <script src="/account.js?v=6"></script>
+  <script src="/account.js?v=10"></script>
 </body>
 </html>
