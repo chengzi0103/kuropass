@@ -150,10 +150,86 @@
       setText("billRevokeSendCodeBtn", "获取解绑验证码", "Send Unbind Code");
     }
 
+    setText("billDelHeading", "Team 1 秒吊销代理 (Delegated Proxy)", "Team 1-Second Revocable Proxy (Delegated)");
+    setText("billDelRefreshBtn", "刷新代理", "Refresh Proxy");
+    setText(
+      "billDelDesc",
+      "给外包、合作方或 AI Agent 签发 veyl_del_... 代理令牌，真实上游 API Key 仅以 XChaCha20-Poly1305 密文托管；随时一键 1 秒热表吊销，且响应回显 4 编码自动脱敏。",
+      "Issue veyl_del_... proxy tokens to contractors or AI agents while upstream API keys stay XChaCha20-Poly1305 encrypted at rest. Revoke in <1s via hot memory cache with 4-encoding response redaction.",
+    );
+    setText(
+      "billDelUpgradeText",
+      "Team 1 秒吊销托管代理仅对 Team 团队版 / Enterprise 企业版开放（含 100,000 次/席/月请求额度）。",
+      "Team 1-Second Revocable Delegated Proxy requires an active Team or Enterprise subscription (100,000 requests/seat/month).",
+    );
+    setText("billDelSelectTeamBtn", "选择 Team 团队版 ($78/席/年)", "Select Team Annual ($78/seat/yr)");
+    setText("delLabelText", "代理租约名称", "Grant Label");
+    setText("delGranteeText", "授权对象 (外包 / AI / 服务)", "Grantee (Contractor / Agent / CI)");
+    setText("delUpstreamUrlText", "上游目标 API 地址 (必须 HTTPS)", "Upstream API Base URL (HTTPS)");
+    setText("delUpstreamSecretText", "真实上游 API Key (提交后加密存库，永不回显)", "Real Upstream API Key (sealed at rest, never shown again)");
+    setText("delInjectModeText", "凭证注入方式", "Credential Injection");
+    setText("delPolicyPresetText", "访问策略预设", "Policy Preset");
+    setText("delTtlDaysText", "有效期 (天, 1–365)", "TTL (Days, 1–365)");
+    setText("delHeaderNameText", "自定义请求头名", "Custom Header Name");
+    setText("delHeaderPrefixText", "请求头值前缀 (可选)", "Header Value Prefix (optional)");
+    setText("delQueryParamText", "Query 参数名", "Query Parameter Name");
+    setText("delPathPrefixText", "允许的路径前缀", "Allowed Path Prefix");
+    setText("delMaxAmountText", "JSON $.amount 硬上限 (超出即 403)", "JSON $.amount Hard Cap (403 above)");
+    setText("delCustomRulesJsonText", "策略规则 JSON (PolicyRule[])", "Policy Rules JSON (PolicyRule[])");
+    setText("delCreateBtn", "签发 1 秒可吊销代理令牌 (veyl_del_...)", "Issue 1-Second Revocable Token (veyl_del_...)");
+    setText("delCreatedHeading", "代理令牌已签发 · 仅此一次明文展示", "Delegated Token Issued · Shown Once");
+    setText(
+      "delCreatedSubtitle",
+      "请立即复制给外包或 AI 配置文件。KuroPass 仅保存 SHA-256 哈希，刷新后无法再次查看明文。",
+      "Copy now into your contractor or AI agent config. KuroPass only stores its SHA-256 hash and cannot recover it later.",
+    );
+    setText("delCopyTokenBtn", "复制代理令牌", "Copy Token");
+    setText("delCopyCurlBtn", "复制 curl 调用示例", "Copy curl Example");
+    setText("delDismissCreatedBtn", "我已保存，收起明文", "I Saved It — Hide Secret");
+    setText("billDelListHeading", "已签发代理租约", "Issued Delegated Grants");
+    setText("billDelAuditHeading", "最近调用与拦截审计流水", "Recent Proxy Audit Trail");
+    const injectSel = el("delInjectMode");
+    if (injectSel) {
+      const iMap = en
+        ? {
+            bearer_header: "Authorization: Bearer",
+            custom_header: "Custom Header (e.g. X-Api-Key)",
+            query_param: "URL Query Parameter",
+          }
+        : {
+            bearer_header: "Authorization: Bearer",
+            custom_header: "自定义请求头 (X-Api-Key 等)",
+            query_param: "URL Query 参数",
+          };
+      for (const opt of injectSel.options) {
+        if (iMap[opt.value]) opt.textContent = iMap[opt.value];
+      }
+    }
+    const presetSel = el("delPolicyPreset");
+    if (presetSel) {
+      const pMap = en
+        ? {
+            readonly_get: "Read-only GET",
+            get_and_post: "Allow GET + POST on path prefix",
+            refund_cap: "Capped Write (POST JSON $.amount max)",
+            custom_json: "Custom PolicyRule[] JSON",
+          }
+        : {
+            readonly_get: "仅允许只读 GET",
+            get_and_post: "允许 GET + POST 指定路径",
+            refund_cap: "限额写入 (POST JSON $.amount 上限)",
+            custom_json: "自定义 JSON PolicyRule[]",
+          };
+      for (const opt of presetSel.options) {
+        if (pMap[opt.value]) opt.textContent = pMap[opt.value];
+      }
+    }
+
     updateReturnBannerText();
     updateSeatQtyVisibility();
     updateCheckoutAvailabilityHint();
     updateRevokeQuotaText();
+    syncDelegatedFormVisibility();
   }
 
   el("portalLangBtn")?.addEventListener("click", () => {
@@ -921,6 +997,7 @@
 
   // Tab 4: Billing, Entitlements, Device Revocation, Redeem & Checkout
   let billingSession = null; // In-memory only; cleared on tab logout or relay change
+  let lastDelegatedCreated = null;
   let billingDevicePolicy = {
     requireOtp: false,
     revokesUsed30d: 0,
@@ -1040,15 +1117,20 @@
   function clearBillingSession() {
     billingSession = null;
     billingDevicePolicy = { requireOtp: false, revokesUsed30d: 0, maxRevokes30d: null };
+    lastDelegatedCreated = null;
     el("billSessionBanner")?.classList.add("hidden");
     el("billAuthForm")?.classList.remove("hidden");
     el("billStatusCard")?.classList.add("hidden");
     el("billDevicesCard")?.classList.add("hidden");
+    el("billDelegatedCard")?.classList.add("hidden");
+    el("billDelCreatedBox")?.classList.add("hidden");
     el("billRevokeOtpBox")?.classList.add("hidden");
     el("billPortalBtn")?.classList.add("hidden");
     showMsg(el("billPortalError"), "");
     showMsg(el("billRevokeCodeHint"), "");
     showMsg(el("billRevokeError"), "");
+    showMsg(el("delCreateError"), "");
+    showMsg(el("delListError"), "");
   }
 
   function billingAuthHeaders() {
@@ -1276,7 +1358,442 @@
     updateRevokeQuotaText();
 
     renderDeviceRows(devices);
+    await loadDelegatedProxySection(Boolean(entData));
   }
+
+  // Team 1-Second Revocable Delegated Proxy Console
+  function syncDelegatedFormVisibility() {
+    const mode = el("delInjectMode")?.value || "bearer_header";
+    el("delCustomHeaderRow")?.classList.toggle("hidden", mode !== "custom_header");
+    el("delQueryParamRow")?.classList.toggle("hidden", mode !== "query_param");
+
+    const preset = el("delPolicyPreset")?.value || "readonly_get";
+    const isCustom = preset === "custom_json";
+    el("delSimpleRuleRow")?.classList.toggle("hidden", isCustom);
+    el("delCustomRulesRow")?.classList.toggle("hidden", !isCustom);
+    el("delMaxAmountCol")?.classList.toggle("hidden", preset !== "refund_cap");
+  }
+
+  el("delInjectMode")?.addEventListener("change", syncDelegatedFormVisibility);
+  el("delPolicyPreset")?.addEventListener("change", syncDelegatedFormVisibility);
+
+  el("billDelSelectTeamBtn")?.addEventListener("click", () => {
+    const planSelect = el("billCheckoutPlan");
+    if (planSelect) {
+      planSelect.value = "team_annual";
+      updateSeatQtyVisibility();
+    }
+    el("billCheckoutSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  function formatUnixDateTime(sec) {
+    if (!sec) return "-";
+    try {
+      return new Date(Number(sec) * 1000).toISOString().replace("T", " ").slice(0, 16) + " UTC";
+    } catch {
+      return String(sec);
+    }
+  }
+
+  function renderDelegatedGrants(grants) {
+    const listEl = el("billDelGrantList");
+    if (!listEl) return;
+    listEl.replaceChildren();
+
+    if (!grants || grants.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "bill-meta bill-meta-flush";
+      empty.textContent = isEn()
+        ? "No delegated proxy grants issued yet. Create one above to hand out a 1-second revocable veyl_del_... token."
+        : "尚未签发任何托管代理租约。可在上方创建第一条 1 秒可吊销的 veyl_del_... 令牌。";
+      listEl.appendChild(empty);
+      return;
+    }
+
+    for (const g of grants) {
+      const row = document.createElement("div");
+      row.className = "del-grant-row";
+
+      const main = document.createElement("div");
+      main.className = "del-grant-main";
+
+      const head = document.createElement("div");
+      head.className = "del-grant-head";
+
+      const title = document.createElement("div");
+      title.className = "device-title";
+      title.textContent = `${g.label} · ${g.grantee_label}`;
+
+      const badge = document.createElement("span");
+      const status = g.status || (g.revoked ? "revoked" : "active");
+      badge.className = `del-badge is-${status === "active" ? "active" : status === "revoked" ? "revoked" : "expired"}`;
+      badge.textContent =
+        status === "active"
+          ? (isEn() ? "Active" : "运行中")
+          : status === "revoked"
+            ? (isEn() ? "Revoked" : "已吊销")
+            : (isEn() ? "Expired" : "已过期");
+
+      head.appendChild(title);
+      head.appendChild(badge);
+
+      const meta1 = document.createElement("div");
+      meta1.className = "device-meta del-mono-break";
+      meta1.textContent = `${g.upstream_base_url} → ${getRelayBase()}${g.proxy_path}`;
+
+      const meta2 = document.createElement("div");
+      meta2.className = "device-meta";
+      const usedCount = Number(g.req_count || 0).toLocaleString();
+      const limitCount = Number(g.monthly_req_limit || 0).toLocaleString();
+      const lastUsed = g.last_used_at ? formatUnixDateTime(g.last_used_at) : (isEn() ? "never" : "尚未使用");
+      meta2.textContent = isEn()
+        ? `Month (${g.req_month}): ${usedCount} / ${limitCount} reqs · Expires: ${formatUnixDate(g.expires_at)} · Last used: ${lastUsed}`
+        : `本月 (${g.req_month}) 用量: ${usedCount} / ${limitCount} 次 · 到期: ${formatUnixDate(g.expires_at)} · 最近调用: ${lastUsed}`;
+
+      main.appendChild(head);
+      main.appendChild(meta1);
+      main.appendChild(meta2);
+      row.appendChild(main);
+
+      if (status === "active") {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn btn-danger btn-sm";
+        btn.textContent = isEn() ? "Revoke (<1s)" : "1 秒吊销";
+        btn.addEventListener("click", async () => {
+          showMsg(el("delListError"), "");
+          btn.disabled = true;
+          btn.textContent = isEn() ? "Revoking…" : "吊销中…";
+          try {
+            const res = await apiJson(
+              `${getRelayBase()}/_cloud/v1/delegated/grants/${encodeURIComponent(g.grant_id)}/revoke`,
+              {
+                method: "POST",
+                headers: billingAuthHeaders(),
+                body: "{}",
+              },
+            );
+            const ms = Number(res?.effective_ms ?? 0);
+            showToast(
+              isEn()
+                ? `Revoked '${g.label}' instantaneously (${ms}ms · hot cache active)`
+                : `已吊销「${g.label}」（${ms}ms 写入热缓存，立即 403 拦截）`,
+            );
+            await loadDelegatedProxySection(true);
+          } catch (e) {
+            showMsg(el("delListError"), e.message || "吊销失败");
+            btn.disabled = false;
+            btn.textContent = isEn() ? "Revoke (<1s)" : "1 秒吊销";
+          }
+        });
+        row.appendChild(btn);
+      }
+
+      listEl.appendChild(row);
+    }
+  }
+
+  function renderDelegatedAudit(entries) {
+    const listEl = el("billDelAuditList");
+    if (!listEl) return;
+    listEl.replaceChildren();
+
+    if (!entries || entries.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "bill-meta bill-meta-flush";
+      empty.textContent = isEn()
+        ? "No delegated proxy activity recorded yet."
+        : "暂无托管代理调用或拦截审计记录。";
+      listEl.appendChild(empty);
+      return;
+    }
+
+    const eventLabelMap = {
+      grant_created: isEn() ? "Created" : "签发租约",
+      grant_revoked: isEn() ? "Revoked" : "已吊销",
+      proxy_allowed: isEn() ? "Allowed" : "已放行",
+      policy_denied: isEn() ? "Policy Denied" : "策略拦截",
+      revoked_blocked: isEn() ? "Revoked Blocked" : "吊销拦截",
+      ssrf_blocked: isEn() ? "SSRF Blocked" : "SSRF 拦截",
+      quota_exceeded: isEn() ? "Quota Limit" : "超额拦截",
+      subscription_blocked: isEn() ? "Plan Expired" : "套餐过期",
+      expired_blocked: isEn() ? "Expired" : "租约过期",
+      upstream_error: isEn() ? "Upstream Err" : "上游异常",
+    };
+
+    for (const item of entries.slice(0, 20)) {
+      const row = document.createElement("div");
+      row.className = "del-audit-row";
+
+      const left = document.createElement("div");
+      left.className = "del-audit-left";
+
+      const badge = document.createElement("span");
+      const okType = item.event_type === "proxy_allowed" || item.event_type === "grant_created";
+      const warnType = item.event_type === "quota_exceeded" || item.event_type === "expired_blocked";
+      badge.className = `del-badge ${okType ? "is-active" : warnType ? "is-expired" : "is-revoked"}`;
+      badge.textContent = eventLabelMap[item.event_type] || item.event_type;
+
+      const detail = document.createElement("span");
+      detail.className = "del-audit-detail";
+      const reqPart = item.http_method && item.http_path ? `${item.http_method} ${item.http_path} · ` : "";
+      const codePart = item.status_code != null ? `HTTP ${item.status_code}` : "";
+      const latPart = item.latency_ms != null ? ` (${item.latency_ms}ms)` : "";
+      detail.textContent = `${reqPart}${codePart}${latPart} — ${item.detail}`;
+
+      left.appendChild(badge);
+      left.appendChild(detail);
+
+      const timeEl = document.createElement("span");
+      timeEl.className = "del-audit-time";
+      timeEl.textContent = formatUnixDateTime(item.created_at);
+
+      row.appendChild(left);
+      row.appendChild(timeEl);
+      listEl.appendChild(row);
+    }
+  }
+
+  async function loadDelegatedProxySection(hasCloudEdition) {
+    const card = el("billDelegatedCard");
+    if (!card) return;
+    if (!hasCloudEdition) {
+      card.classList.add("hidden");
+      return;
+    }
+
+    try {
+      const resp = await fetch(`${getRelayBase()}/_cloud/v1/delegated/grants`, {
+        method: "GET",
+        headers: billingAuthHeaders(),
+      });
+      if (!resp.ok) {
+        card.classList.add("hidden");
+        return;
+      }
+      const data = await resp.json();
+      card.classList.remove("hidden");
+
+      const enabled = Boolean(data?.enabled);
+      const quota = Number(data?.monthly_quota || 0);
+      const pill = el("billDelQuotaPill");
+      if (pill) {
+        pill.textContent = enabled
+          ? (isEn() ? `Quota: ${quota.toLocaleString()} reqs/mo` : `月配额：${quota.toLocaleString()} 次`)
+          : (isEn() ? "Team Plan Required" : "需 Team 团队版");
+        pill.classList.toggle("ok", enabled);
+        pill.classList.toggle("warn", !enabled);
+      }
+
+      el("billDelUpgradeNotice")?.classList.toggle("hidden", enabled);
+      el("billDelWorkspace")?.classList.toggle("hidden", !enabled && !(data?.grants?.length > 0));
+      el("billDelCreateForm")?.classList.toggle("hidden", !enabled);
+
+      renderDelegatedGrants(data?.grants || []);
+
+      if (enabled || (data?.grants?.length || 0) > 0) {
+        try {
+          const auditData = await apiJson(`${getRelayBase()}/_cloud/v1/delegated/audit?limit=20`, {
+            method: "GET",
+            headers: billingAuthHeaders(),
+          });
+          renderDelegatedAudit(auditData?.entries || []);
+        } catch {
+          renderDelegatedAudit([]);
+        }
+      }
+    } catch {
+      card.classList.add("hidden");
+    }
+  }
+
+  function buildDelegatedRulesFromForm() {
+    const preset = el("delPolicyPreset")?.value || "readonly_get";
+    const prefixRaw = (el("delPathPrefix")?.value || "/").trim();
+    const pathPrefix = prefixRaw.startsWith("/") ? prefixRaw : `/${prefixRaw}`;
+
+    if (preset === "readonly_get") {
+      return [
+        {
+          methods: ["GET"],
+          path_prefix: pathPrefix,
+          action: "allow",
+          max_ttl_sec: 0,
+          body_constraints: [],
+        },
+      ];
+    }
+    if (preset === "get_and_post") {
+      return [
+        {
+          methods: ["GET", "POST"],
+          path_prefix: pathPrefix,
+          action: "allow",
+          max_ttl_sec: 0,
+          body_constraints: [],
+        },
+      ];
+    }
+    if (preset === "refund_cap") {
+      const maxAmt = Number(el("delMaxAmount")?.value || "50000");
+      if (!Number.isFinite(maxAmt) || maxAmt <= 0) {
+        throw new Error(isEn() ? "Enter a valid positive $.amount cap" : "请输入大于 0 的 $.amount 上限数值");
+      }
+      return [
+        {
+          methods: ["GET"],
+          path_prefix: pathPrefix,
+          action: "allow",
+          max_ttl_sec: 0,
+          body_constraints: [],
+        },
+        {
+          methods: ["POST"],
+          path_prefix: pathPrefix,
+          action: "allow",
+          max_ttl_sec: 0,
+          body_constraints: [
+            {
+              json_path: "$.amount",
+              max_number: maxAmt,
+              min_number: 1,
+            },
+          ],
+        },
+      ];
+    }
+    const rawJson = (el("delCustomRulesJson")?.value || "").trim();
+    if (!rawJson) {
+      throw new Error(isEn() ? "Enter valid PolicyRule[] JSON" : "请输入合法的 PolicyRule[] JSON");
+    }
+    const parsed = JSON.parse(rawJson);
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      throw new Error(isEn() ? "Rules JSON must be a non-empty array" : "规则 JSON 必须为非空数组");
+    }
+    return parsed;
+  }
+
+  el("delCreateBtn")?.addEventListener("click", async () => {
+    const errEl = el("delCreateError");
+    const btn = el("delCreateBtn");
+    showMsg(errEl, "");
+
+    const label = (el("delLabel")?.value || "").trim();
+    const granteeLabel = (el("delGrantee")?.value || "").trim();
+    const upstreamBaseUrl = (el("delUpstreamUrl")?.value || "").trim();
+    const upstreamSecret = el("delUpstreamSecret")?.value || "";
+    const injectMode = el("delInjectMode")?.value || "bearer_header";
+    const ttlDays = Math.min(365, Math.max(1, parseInt(el("delTtlDays")?.value || "30", 10) || 30));
+
+    if (!label) {
+      showMsg(errEl, isEn() ? "Please enter a grant label" : "请填写代理租约名称");
+      return;
+    }
+    if (!upstreamBaseUrl) {
+      showMsg(errEl, isEn() ? "Please enter an HTTPS upstream API URL" : "请填写上游目标 API 地址");
+      return;
+    }
+    if (!upstreamSecret.trim()) {
+      showMsg(errEl, isEn() ? "Please enter the real upstream API key" : "请填写需要托管加密的真实上游 API Key");
+      return;
+    }
+
+    let rules;
+    try {
+      rules = buildDelegatedRulesFromForm();
+    } catch (e) {
+      showMsg(errEl, e.message);
+      return;
+    }
+
+    const payload = {
+      label,
+      grantee_label: granteeLabel,
+      upstream_base_url: upstreamBaseUrl,
+      upstream_secret: upstreamSecret,
+      inject_mode: injectMode,
+      rules,
+      ttl_days: ttlDays,
+    };
+    if (injectMode === "custom_header") {
+      payload.header_name = (el("delHeaderName")?.value || "").trim();
+      payload.header_prefix = el("delHeaderPrefix")?.value || "";
+    } else if (injectMode === "query_param") {
+      payload.query_param = (el("delQueryParam")?.value || "").trim();
+    }
+
+    btn.disabled = true;
+    btn.textContent = isEn() ? "Sealing secret & issuing token…" : "正在加密封装密钥并签发令牌…";
+    try {
+      await ensureBillingSession();
+      const res = await apiJson(`${getRelayBase()}/_cloud/v1/delegated/grants`, {
+        method: "POST",
+        headers: billingAuthHeaders(),
+        body: JSON.stringify(payload),
+      });
+
+      const tok = res.delegated_token || "";
+      const proxyFullUrl = `${getRelayBase()}${res.proxy_path || ""}`;
+      const samplePath = (rules[0]?.path_prefix || "/").replace(/\/+$/, "") || "/";
+      const curlCmd = `curl -H "Authorization: Bearer ${tok}" \\\n  "${proxyFullUrl}${samplePath}"`;
+
+      lastDelegatedCreated = { token: tok, proxyFullUrl, curlCmd };
+      if (el("delUpstreamSecret")) el("delUpstreamSecret").value = "";
+      if (el("delLabel")) el("delLabel").value = "";
+      if (el("delCreatedToken")) el("delCreatedToken").textContent = tok;
+      if (el("delCreatedProxyUrl")) el("delCreatedProxyUrl").textContent = proxyFullUrl;
+      if (el("delCreatedCurl")) el("delCreatedCurl").textContent = curlCmd;
+      el("billDelCreatedBox")?.classList.remove("hidden");
+      el("billDelCreatedBox")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+      showToast(isEn() ? "Delegated token issued! Copy it now." : "代理令牌已签发，请立即复制保存");
+      await loadDelegatedProxySection(true);
+    } catch (e) {
+      showMsg(errEl, e.message || "签发失败");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = isEn()
+        ? "Issue 1-Second Revocable Token (veyl_del_...)"
+        : "签发 1 秒可吊销代理令牌 (veyl_del_...)";
+    }
+  });
+
+  el("delCopyTokenBtn")?.addEventListener("click", async () => {
+    if (!lastDelegatedCreated?.token) return;
+    try {
+      await navigator.clipboard.writeText(lastDelegatedCreated.token);
+      showToast(isEn() ? "Delegated token copied" : "代理令牌已复制到剪贴板");
+    } catch {
+      showToast(isEn() ? "Copy failed — copy manually" : "请手动复制上方令牌");
+    }
+  });
+
+  el("delCopyCurlBtn")?.addEventListener("click", async () => {
+    if (!lastDelegatedCreated?.curlCmd) return;
+    try {
+      await navigator.clipboard.writeText(lastDelegatedCreated.curlCmd);
+      showToast(isEn() ? "curl example copied" : "curl 调用示例已复制");
+    } catch {
+      showToast(isEn() ? "Copy failed — copy manually" : "请手动复制上方 curl 命令");
+    }
+  });
+
+  el("delDismissCreatedBtn")?.addEventListener("click", () => {
+    lastDelegatedCreated = null;
+    if (el("delCreatedToken")) el("delCreatedToken").textContent = "-";
+    if (el("delCreatedCurl")) el("delCreatedCurl").textContent = "";
+    el("billDelCreatedBox")?.classList.add("hidden");
+  });
+
+  el("billDelRefreshBtn")?.addEventListener("click", async () => {
+    try {
+      await ensureBillingSession();
+      await loadDelegatedProxySection(true);
+      showToast(isEn() ? "Delegated proxy grants refreshed" : "托管代理与审计流水已刷新");
+    } catch (e) {
+      showToast(e.message);
+    }
+  });
 
   el("billRevokeSendCodeBtn")?.addEventListener("click", async () => {
     const errEl = el("billRevokeError");

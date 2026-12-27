@@ -8,7 +8,7 @@
   <meta name="robots" content="noindex, follow" />
   <link rel="canonical" href="https://kuropass.com/account.html" />
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="stylesheet" href="/styles.css?v=15" />
+  <link rel="stylesheet" href="/styles.css?v=16" />
 </head>
 <body class="portal-page">
   <header class="topbar">
@@ -382,6 +382,147 @@
         </div>
         <div class="device-list" id="billDevicesList"></div>
       </div>
+
+      <!-- Team 1-second revocable Delegated Proxy -->
+      <div class="bill-section hidden" id="billDelegatedCard">
+        <div class="bill-section-head">
+          <h3 id="billDelHeading">Team 1 秒吊销代理 (Delegated Proxy)</h3>
+          <div class="bill-head-actions">
+            <span class="cap-pill" id="billDelQuotaPill">-</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="billDelRefreshBtn">刷新代理</button>
+          </div>
+        </div>
+        <p class="bill-meta bill-meta-flush" id="billDelDesc">
+          给外包、合作方或 AI Agent 签发 <code>veyl_del_...</code> 代理令牌，真实上游 API Key 仅以 XChaCha20-Poly1305 密文托管；随时一键 1 秒热表吊销，且响应回显 4 编码自动脱敏。
+        </p>
+
+        <div class="alert alert-info alert-mt-10 hidden" id="billDelUpgradeNotice">
+          <div id="billDelUpgradeText">Team 1 秒吊销托管代理仅对 Team 团队版 / Enterprise 企业版开放（含 100,000 次/席/月请求额度）。</div>
+          <div class="mt-10">
+            <button type="button" class="btn btn-cobalt btn-sm" id="billDelSelectTeamBtn">选择 Team 团队版 ($78/席/年)</button>
+          </div>
+        </div>
+
+        <div id="billDelWorkspace" class="hidden">
+          <div class="del-form" id="billDelCreateForm">
+            <div class="del-grid-2">
+              <div class="field field-flush">
+                <label for="delLabel" id="delLabelText">代理租约名称</label>
+                <input id="delLabel" type="text" class="input" placeholder="如：Stripe 生产退款代理" maxlength="120" />
+              </div>
+              <div class="field field-flush">
+                <label for="delGrantee" id="delGranteeText">授权对象 (外包 / AI / 服务)</label>
+                <input id="delGrantee" type="text" class="input" placeholder="如：外包研发组 A / CI Bot" maxlength="120" />
+              </div>
+            </div>
+
+            <div class="del-grid-2">
+              <div class="field field-flush">
+                <label for="delUpstreamUrl" id="delUpstreamUrlText">上游目标 API 地址 (必须 HTTPS)</label>
+                <input id="delUpstreamUrl" type="url" class="input input-mono" placeholder="https://api.stripe.com" />
+              </div>
+              <div class="field field-flush">
+                <label for="delUpstreamSecret" id="delUpstreamSecretText">真实上游 API Key (提交后加密存库，永不回显)</label>
+                <input id="delUpstreamSecret" type="password" class="input input-mono" placeholder="sk_live_..." autocomplete="off" />
+              </div>
+            </div>
+
+            <div class="del-grid-3">
+              <div class="field field-flush">
+                <label for="delInjectMode" id="delInjectModeText">凭证注入方式</label>
+                <select id="delInjectMode" class="input">
+                  <option value="bearer_header">Authorization: Bearer</option>
+                  <option value="custom_header">自定义请求头 (X-Api-Key 等)</option>
+                  <option value="query_param">URL Query 参数</option>
+                </select>
+              </div>
+              <div class="field field-flush">
+                <label for="delPolicyPreset" id="delPolicyPresetText">访问策略预设</label>
+                <select id="delPolicyPreset" class="input">
+                  <option value="readonly_get">仅允许只读 GET</option>
+                  <option value="get_and_post">允许 GET + POST 指定路径</option>
+                  <option value="refund_cap">限额写入 (POST JSON $.amount 上限)</option>
+                  <option value="custom_json">自定义 JSON PolicyRule[]</option>
+                </select>
+              </div>
+              <div class="field field-flush">
+                <label for="delTtlDays" id="delTtlDaysText">有效期 (天, 1–365)</label>
+                <input id="delTtlDays" type="number" min="1" max="365" step="1" value="30" class="input input-mono" />
+              </div>
+            </div>
+
+            <div class="del-grid-2 hidden" id="delCustomHeaderRow">
+              <div class="field field-flush">
+                <label for="delHeaderName" id="delHeaderNameText">自定义请求头名</label>
+                <input id="delHeaderName" type="text" class="input input-mono" placeholder="X-Api-Key" />
+              </div>
+              <div class="field field-flush">
+                <label for="delHeaderPrefix" id="delHeaderPrefixText">请求头值前缀 (可选)</label>
+                <input id="delHeaderPrefix" type="text" class="input input-mono" placeholder="留空或填写 Token " />
+              </div>
+            </div>
+
+            <div class="field field-flush hidden" id="delQueryParamRow">
+              <label for="delQueryParam" id="delQueryParamText">Query 参数名</label>
+              <input id="delQueryParam" type="text" class="input input-mono" placeholder="api_key" />
+            </div>
+
+            <div class="del-grid-2" id="delSimpleRuleRow">
+              <div class="field field-flush">
+                <label for="delPathPrefix" id="delPathPrefixText">允许的路径前缀</label>
+                <input id="delPathPrefix" type="text" class="input input-mono" value="/v1/" placeholder="/v1/" />
+              </div>
+              <div class="field field-flush hidden" id="delMaxAmountCol">
+                <label for="delMaxAmount" id="delMaxAmountText">JSON $.amount 硬上限 (超出即 403)</label>
+                <input id="delMaxAmount" type="number" min="1" step="1" value="50000" class="input input-mono" />
+              </div>
+            </div>
+
+            <div class="field field-flush hidden" id="delCustomRulesRow">
+              <label for="delCustomRulesJson" id="delCustomRulesJsonText">策略规则 JSON (PolicyRule[])</label>
+              <textarea id="delCustomRulesJson" class="input input-mono del-textarea" rows="4" placeholder='[{"methods":["GET"],"path_prefix":"/v1/","action":"allow","max_ttl_sec":0,"body_constraints":[]}]'></textarea>
+            </div>
+
+            <div class="alert alert-danger hidden" id="delCreateError" role="alert"></div>
+
+            <button type="button" class="btn btn-cobalt btn-block" id="delCreateBtn">
+              签发 1 秒可吊销代理令牌 (veyl_del_...)
+            </button>
+          </div>
+
+          <div class="kit-card hidden" id="billDelCreatedBox">
+            <h4 class="del-created-title" id="delCreatedHeading">代理令牌已签发 · 仅此一次明文展示</h4>
+            <p class="kit-subtitle" id="delCreatedSubtitle">
+              请立即复制给外包或 AI 配置文件。KuroPass 仅保存 SHA-256 哈希，刷新后无法再次查看明文。
+            </p>
+            <div class="kit-row">
+              <div class="k">Delegated Token</div>
+              <div class="v del-mono-break" id="delCreatedToken">-</div>
+            </div>
+            <div class="kit-row">
+              <div class="k">Proxy Base URL</div>
+              <div class="v del-mono-break" id="delCreatedProxyUrl">-</div>
+            </div>
+            <div class="del-code-block" id="delCreatedCurl"></div>
+            <div class="kit-actions">
+              <button type="button" class="btn btn-cobalt btn-sm" id="delCopyTokenBtn">复制代理令牌</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="delCopyCurlBtn">复制 curl 调用示例</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="delDismissCreatedBtn">我已保存，收起明文</button>
+            </div>
+          </div>
+
+          <div class="del-subhead">
+            <h4 id="billDelListHeading">已签发代理租约</h4>
+          </div>
+          <div class="alert alert-danger alert-mb-12 hidden" id="delListError" role="alert"></div>
+          <div class="device-list" id="billDelGrantList"></div>
+
+          <div class="del-subhead">
+            <h4 id="billDelAuditHeading">最近调用与拦截审计流水</h4>
+          </div>
+          <div class="del-audit-list" id="billDelAuditList"></div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -394,6 +535,6 @@
 
   <div class="toast hidden" id="toast" role="status"></div>
   <script src="/account-crypto.bundle.js?v=4"></script>
-  <script src="/account.js?v=10"></script>
+  <script src="/account.js?v=11"></script>
 </body>
 </html>
